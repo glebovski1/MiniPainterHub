@@ -278,7 +278,11 @@ async function resetAppState(request) {
 }
 
 async function clearClientState(page) {
-  await page.goto("/");
+  // Unload the app without starting another feed request while the test database resets.
+  // Liveness is same-origin JSON, so storage is accessible without booting Blazor.
+  const response = await page.goto("/healthz/live");
+  expect(response?.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("application/json");
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -289,7 +293,6 @@ async function clearClientState(page) {
 async function startFreshState(page, request) {
   await clearClientState(page);
   await resetAppState(request);
-  await clearClientState(page);
 }
 
 async function authenticateViaApi(page, request, userName, password) {
