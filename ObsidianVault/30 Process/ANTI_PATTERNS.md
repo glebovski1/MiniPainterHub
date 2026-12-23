@@ -29,7 +29,7 @@ Use `MiniPainterHub.Common` for shared contracts.
 
 ## 4) Inconsistent Auth Flow
 
-Avoid changing middleware order or removing auth middleware in `Program.cs`.
+Preserve authentication and authorization order in [HttpPipeline.cs](../../MiniPainterHub.Server/Infrastructure/Startup/HttpPipeline.cs).
 
 Required order:
 - `UseAuthentication()`

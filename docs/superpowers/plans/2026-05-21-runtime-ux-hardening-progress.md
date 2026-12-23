@@ -1,5 +1,7 @@
 # MiniPainterHub Runtime UX Hardening Progress
 
+> Historical May 2026 investigation. Use the [performance guide](<../../../ObsidianVault/20 Engineering/Blazor WASM Performance Log.md>) to assess the current build.
+
 ## Goal
 
 Keep the original ASP.NET Core host plus Blazor WebAssembly WebApp architecture, accept that cold WASM Lighthouse can remain slower, and harden repeat visits plus post-startup interaction quality.

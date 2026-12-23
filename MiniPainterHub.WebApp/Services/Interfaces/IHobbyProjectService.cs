@@ -12,7 +12,7 @@ public interface IHobbyProjectService
     Task<ApiResult<PagedResult<HobbyProjectEntryDto>?>> GetDiaryAsync(int projectId, int page, int pageSize);
     Task<ApiResult<PagedResult<HobbyProjectEntryDto>?>> GetShowcaseAsync(int projectId, int page, int pageSize);
     Task<ApiResult<PagedResult<PostSummaryDto>?>> GetAvailablePostsAsync(int projectId, string? search, int page, int pageSize);
-    Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request);
+    Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request, string draftOwner);
     Task<ApiResult<HobbyProjectDto?>> UpdateAsync(int projectId, UpdateHobbyProjectDto request);
     Task<ApiResult<HobbyProjectDto?>> UpdateStatusAsync(int projectId, UpdateHobbyProjectStatusDto request);
     Task<ApiResult<HobbyProjectDto?>> ArchiveAsync(int projectId);

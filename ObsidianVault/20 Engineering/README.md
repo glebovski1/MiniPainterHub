@@ -1,41 +1,19 @@
-# Engineering Index
+# Engineering index
 
-Purpose: route MiniPainterHub engineering memory without requiring a folder scan.
+Choose the note for the task. Update this table when engineering ownership or validation commands move.
 
-When to read: architecture, layering, persistence, contracts, deployment, testing strategy, operational hardening, or engineering follow-up work.
+| Task | First reference |
+| --- | --- |
+| Understand runtime boundaries, APIs, data or services | [Architecture](ARCHITECTURE.md) |
+| Change C# or CSS | [Code style](CODE_STYLE.md) |
+| Build, test or verify a change | [Contributor checks](<../30 Process/CONTRIBUTING.md>) |
+| Run browser tests or review a screen | [Browser setup](../../e2e/README.md) and [UI quality](<../30 Process/UI_QUALITY_PLAYBOOK.md>) |
+| Recover the application, SQL data or uploaded images | [Recovery runbook](<Recovery Runbook.md>) |
+| Release, check rollback readiness or configure hosted services | [Deployment](DEPLOYMENT.md) |
+| Measure startup, rendering or cache behavior | [Blazor performance](<Blazor WASM Performance Log.md>) |
+| Change SDK or dependencies | [.NET 10 upgrade notes](DOTNET_10_UPGRADE.md) |
+| Evaluate technical follow-ups | [December review proposals](../40%20Design/Product%20Roadmap.md#technical-improvements) |
 
-Update triggers: source-of-truth architecture changes, deployment process changes, validation command changes, or newly verified engineering risks.
+## History
 
-## Current Source Of Truth
-
-- [Architecture](<ARCHITECTURE.md>) - system shape, service boundaries, persistence, API surface, client architecture, and preferred validation commands.
-- [Blazor WASM performance log](<Blazor WASM Performance Log.md>) - durable performance lessons, current metrics, WASM tradeoffs, and next optimization paths.
-- [Code style](<CODE_STYLE.md>) - local C# and repo conventions.
-- [Deployment](<DEPLOYMENT.md>) - Azure/App Service publishing, production settings, and deployment diagnostics.
-- [.NET 10 upgrade](<DOTNET_10_UPGRADE.md>) - target-framework state, package inventory, migration risks, and upgrade validation gates.
-- [Best practices](<../30 Process/BEST_PRACTICES.md>) - cross-cutting engineering guidance.
-- [Anti-patterns](<../30 Process/ANTI_PATTERNS.md>) - known pitfalls to avoid.
-
-## Tests And Quality Gates
-
-- Use [Architecture](<ARCHITECTURE.md>) for the current test project map and preferred validation commands.
-- Use [Workflow playbook](<../30 Process/WORKFLOW_PLAYBOOK.md>) for task-level validation expectations.
-- Use [UI quality playbook](<../30 Process/UI_QUALITY_PLAYBOOK.md>) for UI/browser screenshot review.
-
-## Historical Audits And Follow-Ups
-
-Historical audit notes are archived when their findings become mixed with completed work. Treat archived audit findings as prompts to verify against current code, not as source-of-truth facts.
-
-Durable follow-up themes extracted from older audits:
-
-- Token storage posture and session invalidation strategy.
-- Production secret-store ownership, rotation process, and deployment setting validation.
-- Runtime observability for auth, startup, and image/media operations.
-- Image pipeline telemetry for processing duration, variant sizes, and storage keys.
-- Comment validation and other user-input guardrails, verified against current service behavior before work begins.
-- Startup-path simplification only if current code still shows redundant environment branching.
-
-Archived context:
-
-- [Deep project audit](<../_archive/deleted/2026-04-19/20 Engineering/DEEP_AUDIT.md>)
-- [Blank testing gap placeholder](<../_archive/deleted/2026-04-19/20 Engineering/TESTING_GAP_ANALYSIS.md>)
+The [Linux migration](<Linux Migration Preplan.md>) closed in November 2026. The old Windows rollback instructions have expired. For previous audit context see the [April audit](<../_archive/deleted/2026-04-19/20 Engineering/DEEP_AUDIT.md>). Verify historical findings against the current source before scheduling work.

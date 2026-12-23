@@ -64,6 +64,8 @@ public class NavMenuTests : BunitContext
             cut.Find("[data-testid='nav-login']").Should().NotBeNull();
             cut.Find("[data-testid='nav-search-link']").GetAttribute("href").Should().Be("/search");
             cut.Find("[data-testid='nav-toggle']").Should().NotBeNull();
+            cut.Find("[data-testid='brand-mark']").GetAttribute("width").Should().Be("50");
+            cut.Find("[data-testid='brand-mark']").GetAttribute("height").Should().Be("50");
             cut.FindAll("[data-testid='nav-logout']").Should().BeEmpty();
         });
     }

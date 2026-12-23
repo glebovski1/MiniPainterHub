@@ -16,7 +16,7 @@ namespace MiniPainterHub.Server.Controllers
     [Route("api/[controller]")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitingPolicies.Search)]
-    [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+    [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
     public sealed class SearchController : ControllerBase
     {
         private readonly ISearchService _searchService;

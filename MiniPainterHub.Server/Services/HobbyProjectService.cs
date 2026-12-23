@@ -21,7 +21,7 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
     private readonly AppDbContext _dbContext;
     private readonly IAccountRestrictionService? _accountRestrictionService;
     private readonly ILogger<HobbyProjectService> _logger;
-    private readonly Dictionary<Post, ProjectRollbackState> _pendingPostRollbacks = new();
+    private readonly Dictionary<Post, PendingPostLink> _pendingPostLinks = new();
 
     public HobbyProjectService(
         AppDbContext dbContext,
@@ -38,13 +38,7 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
     {
         ArgumentNullException.ThrowIfNull(query);
         var filter = ValidateQuery(query);
-        IQueryable<HobbyProject> projects = _dbContext.HobbyProjects
-            .AsNoTracking()
-            .Where(project =>
-                !project.IsHidden
-                && project.ArchivedUtc == null
-                && project.Entries.Any(entry => !entry.Post.IsDeleted));
-
+        var projects = PublicProjects(_dbContext);
         projects = ApplyFilters(projects, filter);
         return await GetProjectPageAsync(projects, filter, ownerView: false);
     }
@@ -450,25 +444,34 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
         return await GetByIdAsync(project.Id, userId);
     }
 
+    public async Task ValidateNewPostAsync(string userId, int projectId, string? milestoneLabel)
+    {
+        EnsureUserId(userId);
+        var target = await _dbContext.HobbyProjects.AsNoTracking()
+            .Where(project => project.Id == projectId && project.OwnerUserId == userId)
+            .Select(project => new { Project = project, Count = project.Entries.Count })
+            .FirstOrDefaultAsync() ?? throw new NotFoundException("Hobby project not found.");
+        EnsureNewEntryAllowed(target.Project, target.Count);
+        NormalizeOptional(milestoneLabel, "milestoneLabel", HobbyProjectRules.MaxMilestoneLabelLength);
+    }
+
+    private static void EnsureNewEntryAllowed(HobbyProject project, int count)
+    {
+        EnsureCanAddEntry(project);
+        if (count >= HobbyProjectRules.MaxEntriesPerProject)
+        {
+            throw new ConflictException($"A project can contain at most {HobbyProjectRules.MaxEntriesPerProject} posts.");
+        }
+    }
+
     public async Task LinkNewPostAsync(string userId, Post post, int projectId, string? milestoneLabel)
     {
         EnsureUserId(userId);
         ArgumentNullException.ThrowIfNull(post);
         var project = await LoadOwnedProjectAsync(projectId, userId, includeEntries: true);
-        EnsureCanAddEntry(project);
-        if (project.Entries.Count >= HobbyProjectRules.MaxEntriesPerProject)
-        {
-            throw new ConflictException($"A project can contain at most {HobbyProjectRules.MaxEntriesPerProject} posts.");
-        }
-
-        var priorStatus = project.Status;
-        _pendingPostRollbacks[post] = new ProjectRollbackState(
-            project.Id,
-            project.Status,
-            project.CompletedUtc,
-            project.UpdatedUtc,
-            project.Entries.Count == 0,
-            priorStatus == HobbyProjectStatuses.Completed);
+        EnsureNewEntryAllowed(project, project.Entries.Count);
+        _pendingPostLinks[post] = new PendingPostLink(
+            project.Id, project.Entries.Count == 0, project.Status == HobbyProjectStatuses.Completed);
         var now = DateTime.UtcNow;
         var entry = new HobbyProjectEntry
         {
@@ -481,21 +484,6 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
         post.HobbyProjectEntry = entry;
         project.UpdatedUtc = now;
         ReopenForNewEntry(project, now);
-    }
-
-    public Task RollbackNewPostAsync(Post post)
-    {
-        ArgumentNullException.ThrowIfNull(post);
-        if (!_pendingPostRollbacks.Remove(post, out var rollback) || post.HobbyProjectEntry?.Project is not HobbyProject project)
-        {
-            return Task.CompletedTask;
-        }
-
-        project.Status = rollback.Status;
-        project.CompletedUtc = rollback.CompletedUtc;
-        project.UpdatedUtc = rollback.UpdatedUtc;
-        _logger.LogInformation("Hobby project lifecycle outcome. Action=FailedPostRolledBack; ProjectId={ProjectId}.", project.Id);
-        return Task.CompletedTask;
     }
 
     private async Task<PagedResult<HobbyProjectSummaryDto>> GetProjectPageAsync(
@@ -555,6 +543,11 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
         IQueryable<HobbyProjectEntry> entries = _dbContext.HobbyProjectEntries
             .AsNoTracking()
             .Where(entry => entry.ProjectId == projectId && !entry.Post.IsDeleted);
+        if (!ownerView)
+        {
+            // Visibility may have changed since the access check above.
+            entries = entries.Where(entry => !entry.Project.IsHidden && entry.Project.ArchivedUtc == null);
+        }
         if (showcaseOnly)
         {
             entries = entries.Where(entry => entry.ShowcaseOrder.HasValue);
@@ -626,6 +619,12 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
             PageSize = pageSize
         };
     }
+
+    internal static IQueryable<HobbyProject> PublicProjects(AppDbContext db) =>
+        db.HobbyProjects.AsNoTracking().Where(project =>
+            !project.IsHidden
+            && project.ArchivedUtc == null
+            && project.Entries.Any(entry => !entry.Post.IsDeleted));
 
     internal static IQueryable<ProjectSummaryRow> ProjectSummaryRows(IQueryable<HobbyProject> projects) =>
         projects.Select(project => new ProjectSummaryRow
@@ -1121,7 +1120,7 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
 
     private void LogCommittedNewPostLinks()
     {
-        foreach (var pending in _pendingPostRollbacks)
+        foreach (var pending in _pendingPostLinks)
         {
             var post = pending.Key;
             var state = pending.Value;
@@ -1377,30 +1376,8 @@ public sealed class HobbyProjectService : IHobbyProjectService, IHobbyProjectPos
         public bool HasVisibleEntries { get; init; }
     }
 
-    private sealed class ProjectRollbackState
+    private sealed record PendingPostLink(int ProjectId, bool WasFirstEntry, bool WasReopened)
     {
-        public ProjectRollbackState(
-            int projectId,
-            string status,
-            DateTime? completedUtc,
-            DateTime updatedUtc,
-            bool wasFirstEntry,
-            bool wasReopened)
-        {
-            ProjectId = projectId;
-            Status = status;
-            CompletedUtc = completedUtc;
-            UpdatedUtc = updatedUtc;
-            WasFirstEntry = wasFirstEntry;
-            WasReopened = wasReopened;
-        }
-
-        public int ProjectId { get; }
-        public string Status { get; }
-        public DateTime? CompletedUtc { get; }
-        public DateTime UpdatedUtc { get; }
-        public bool WasFirstEntry { get; }
-        public bool WasReopened { get; }
         public bool SuccessLogged { get; set; }
     }
 }

@@ -12,7 +12,9 @@ This document defines coding conventions for MiniPainterHub.
 ## 2) Project Layout
 
 - `MiniPainterHub.Server/Controllers`: HTTP transport concerns only.
-- `MiniPainterHub.Server/Services`: business rules and orchestration.
+- `MiniPainterHub.Server/Services` owns business rules and orchestration.
+- `MiniPainterHub.Server/Features` groups domain-specific helpers and validation.
+- `MiniPainterHub.Server/Infrastructure/Startup` owns registration and the request pipeline.
 - `MiniPainterHub.Server/Data`: EF Core context and configuration.
 - `MiniPainterHub.Server/Entities`: persistence models.
 - `MiniPainterHub.Common`: shared DTO/contracts.
@@ -74,7 +76,7 @@ Services should:
 - Keep middleware order in server pipeline:
   - `UseAuthentication()`
   - `UseAuthorization()`
-- All modifying endpoints must require authorization and service-side permission checks.
+- Protect domain mutations with authorization and service-side permission checks. Document and constrain intentionally public entry points such as registration and confirmation.
 
 ## 10) CSS Ownership
 

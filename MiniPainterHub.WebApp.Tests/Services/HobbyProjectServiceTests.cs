@@ -92,7 +92,7 @@ public sealed class HobbyProjectServiceTests
             Title = "New project",
             Description = "A complete project request.",
             Kind = HobbyProjectKinds.Miniature
-        });
+        }, "owner");
 
         handler.Requests.Select(request => (request.Method.Method, request.Uri!.AbsolutePath)).Should().Equal(
             ("GET", "/api/projects/mine"),
@@ -151,5 +151,11 @@ public sealed class HobbyProjectServiceTests
     private static ApiClient CreateApiClient(RecordingHttpMessageHandler handler) =>
         new(
             new HttpClient(handler) { BaseAddress = new Uri("https://example.test/") },
-            new NotificationRecorder());
+            new NotificationRecorder(), tokenStore: new RecordingTokenStore
+            {
+                Token = AuthenticationTests.CreateJwtToken(new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    [System.Security.Claims.ClaimTypes.NameIdentifier] = "owner"
+                })
+            });
 }

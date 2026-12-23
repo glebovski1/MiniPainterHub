@@ -2,7 +2,7 @@
 
 > A focused social platform for miniature painters to share finished work, document projects, exchange techniques, and find inspiration.
 
-MiniPainterHub is the repository behind **Roll & Paint**. It is an image-first community application built for the miniature-painting hobby: painters can publish work with paint recipes and project context, follow work in progress, discover guides and creators, talk directly, and help keep the community welcoming.
+MiniPainterHub is the repository behind **Roll & Paint**. The screenshots in this tour were captured in August 2026 with seeded miniature photography.
 
 ![The Roll & Paint home feed, showing painted miniatures and hobby activity](<ObsidianVault/50 Visual Assets/Portfolio Screenshots/01-home-feed.png>)
 
@@ -11,15 +11,16 @@ MiniPainterHub is the repository behind **Roll & Paint**. It is an image-first c
 - **Share finished work and WIP updates** with photos, tags, descriptions, paint recipes, techniques, and links to a larger project.
 - **Run hobby projects** as a dedicated space for a campaign, army, collection, or series of miniatures.
 - **Publish and explore guides** for techniques, tools, and hobby knowledge alongside community posts.
-- **Discover people and ideas** through cross-community search for posts, projects, painters, tags, and guides.
+- **Discover people and ideas** by searching posts, projects, painters and tags. Browse painting guides in their own library.
 - **Connect directly** in a compact messaging experience designed around hobby conversations.
+- **Ask for help** through private support tickets and read staff replies in the app.
 - **Moderate responsibly** with a consolidated report inbox and the tools needed to review community issues.
 
 ## Product tour
 
 ### Create a post with useful hobby context
 
-The composer supports image uploads plus the details another painter needs: scale, system, model, paints, techniques, tags, a project link, and a recipe or build log.
+Add photos, the miniature name, paints, techniques, difficulty, time spent and tags. Link the post to a project and label the milestone.
 
 ![Roll & Paint post composer with miniature details, tags, project fields, and recipe controls](<ObsidianVault/50 Visual Assets/Portfolio Screenshots/02-create-post.png>)
 
@@ -37,7 +38,7 @@ An unobtrusive image viewer lets painters study brushwork and details without lo
 
 ### Find a technique, project, or painter
 
-Search brings posts, active projects, artists, tags, and guides into one discovery surface.
+Search matches post titles, text and tags. Project results also match details such as game system and faction. Paint recipe fields and guide contents are outside global search.
 
 ![Roll & Paint search results across posts, people, tags, and projects](<ObsidianVault/50 Visual Assets/Portfolio Screenshots/05-search-discovery.png>)
 
@@ -55,37 +56,26 @@ Moderators can review reports through a single inbox, making it easier to act co
 
 ## Engineering highlights
 
-- **Backend:** ASP.NET Core 10 API and static host with authentication, authorization, validation, and operational endpoints.
-- **Frontend:** Blazor WebAssembly application with a responsive, image-led Roll & Paint interface.
-- **Data:** Entity Framework Core with SQL Server, ASP.NET Core Identity, and JWT-based API access.
-- **Real-time features:** SignalR-backed messaging and activity updates.
-- **Media:** Image processing with ImageSharp; local development storage and Azure Blob Storage support for hosted environments.
-- **Quality:** server, client, and browser-based UI-review coverage, including a full visual capture suite for shared layout changes.
+ASP.NET Core 10 hosts the Blazor WebAssembly client and API. EF Core and Identity use SQL Server. SignalR delivers chat updates. Magick.NET processes uploaded images for local storage or Azure Blob Storage.
 
 ## Run locally
 
-Prerequisites: the .NET SDK specified in [global.json](global.json) and a SQL Server or LocalDB instance available through the development configuration.
+Use the [pinned .NET SDK](global.json). Windows defaults to SQL Server LocalDB. Linux development falls back to EF InMemory when the configured connection targets LocalDB, so data disappears on restart. Use a dedicated local SQL Server database for persistent data or migration testing.
+
+From the repository root, run the following commands and open [the app](http://localhost:5176/).
 
 ```powershell
 dotnet restore MiniPainterHub.sln
-dotnet run --project MiniPainterHub.Server
+dotnet run --project MiniPainterHub.Server --launch-profile http
 ```
 
-For a populated local demonstration, use the provided development imagery from the server project directory:
+The development server migrates and seeds its database on startup. Check the effective connection and any `appsettings.Local*.json` overrides first. The default development settings allow database recreation on a legacy Identity schema conflict.
 
-```powershell
-Push-Location MiniPainterHub.Server
-dotnet run -- --seed-dev-content `
-  --avatars-dir ..\assets\dev-seed\avatars `
-  --post-images-dir ..\assets\dev-seed\post-images
-Pop-Location
-```
-
-The development configuration contains the local database connection. The seed command is for development only and uses the repository's deliberately provided demo assets.
+For the optional **destructive demo reset**, see [development data and accounts](ObsidianVault/10%20Project/README.md#demo-data). For browser tests, see [E2E setup](e2e/README.md).
 
 ## Project documentation
 
-- [Portfolio and detailed feature guide](<ObsidianVault/10 Project/README.md>)
+- [Project overview and demo data](<ObsidianVault/10 Project/README.md>)
 - [Architecture](<ObsidianVault/20 Engineering/ARCHITECTURE.md>)
 - [Deployment notes](<ObsidianVault/20 Engineering/DEPLOYMENT.md>)
 - [Screenshot provenance and visual asset index](<ObsidianVault/50 Visual Assets/README.md>)

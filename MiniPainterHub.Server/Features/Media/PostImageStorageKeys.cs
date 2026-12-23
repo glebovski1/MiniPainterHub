@@ -21,19 +21,19 @@ internal static class PostImageStorageKeys
             ["image/x-tiff"] = "tiff"
         };
 
-    public static string CreateImageKey(int postId, int imageIndex, string contentType) =>
-        CreateKey(postId, imageIndex, "image", contentType);
+    public static string CreateImageKey(Guid batchId, int imageIndex, string contentType) =>
+        CreateKey(batchId, imageIndex, "image", contentType);
 
-    public static string CreateThumbnailKey(int postId, int imageIndex, string contentType) =>
-        CreateKey(postId, imageIndex, "thumb", contentType);
+    public static string CreateThumbnailKey(Guid batchId, int imageIndex, string contentType) =>
+        CreateKey(batchId, imageIndex, "thumb", contentType);
 
-    private static string CreateKey(int postId, int imageIndex, string role, string contentType)
+    private static string CreateKey(Guid batchId, int imageIndex, string role, string contentType)
     {
         if (!ExtensionsByContentType.TryGetValue(contentType, out var extension))
         {
             throw new UnsupportedImageContentTypeException(role, contentType);
         }
 
-        return $"post-{postId}-{imageIndex}-{role}-{Guid.NewGuid():N}.{extension}";
+        return $"post-{batchId:N}-{imageIndex}-{role}-{Guid.NewGuid():N}.{extension}";
     }
 }

@@ -35,7 +35,10 @@ namespace MiniPainterHub.Server.Services
             _hobbyProjectPostLinker = hobbyProjectPostLinker;
         }
 
-        public async Task<PostDto> CreateAsync(string userId, CreatePostDto dto)
+        public Task<PostDto> CreateAsync(string userId, CreatePostDto dto) =>
+            PublishAsync(userId, dto, null, CancellationToken.None);
+
+        private async Task<PostDto> PublishAsync(string userId, CreatePostDto dto, CreateImagePostDto? upload, CancellationToken ct)
         {
             ArgumentNullException.ThrowIfNull(dto);
             ArgumentException.ThrowIfNullOrWhiteSpace(dto.Title, nameof(dto.Title));
@@ -60,6 +63,18 @@ namespace MiniPainterHub.Server.Services
                 throw new UnauthorizedAccessException("User must be authenticated to create posts.");
             }
 
+            if (dto.ProjectId.HasValue && _hobbyProjectPostLinker is null)
+            {
+                throw new InvalidOperationException("Hobby project post linking is unavailable.");
+            }
+            if (!dto.ProjectId.HasValue && !string.IsNullOrWhiteSpace(dto.MilestoneLabel))
+            {
+                throw new DomainValidationException("Invalid project link.", new Dictionary<string, string[]>
+                {
+                    ["milestoneLabel"] = new[] { "A milestone label requires a hobby project." }
+                });
+            }
+
             var newPost = new Post
             {
                 CreatedById = userId,
@@ -71,8 +86,6 @@ namespace MiniPainterHub.Server.Services
                 Techniques = NormalizeRecipeField(dto.Techniques),
                 Difficulty = NormalizeRecipeField(dto.Difficulty),
                 TimeSpent = NormalizeRecipeField(dto.TimeSpent),
-                CreatedUtc = DateTime.UtcNow,
-                UpdatedUtc = DateTime.UtcNow,
                 Images = new List<PostImage>()
             };
 
@@ -91,32 +104,47 @@ namespace MiniPainterHub.Server.Services
                 }
             }
 
-            _appDbContext.Posts.Add(newPost);
-            if (dto.ProjectId.HasValue)
+            if (upload is not null)
             {
-                if (_hobbyProjectPostLinker is null)
+                if (dto.ProjectId.HasValue)
                 {
-                    throw new InvalidOperationException("Hobby project post linking is unavailable.");
+                    await _hobbyProjectPostLinker!.ValidateNewPostAsync(userId, dto.ProjectId.Value, dto.MilestoneLabel);
                 }
-
-                await _hobbyProjectPostLinker.LinkNewPostAsync(userId, newPost, dto.ProjectId.Value, dto.MilestoneLabel);
-            }
-            else if (!string.IsNullOrWhiteSpace(dto.MilestoneLabel))
-            {
-                throw new DomainValidationException("Invalid project link.", new Dictionary<string, string[]>
-                {
-                    ["milestoneLabel"] = new[] { "A milestone label requires a hobby project." }
-                });
+                newPost.Images = await _postImageAttachmentService.StoreImagesAsync(upload, ct);
             }
 
-            await SyncTagsAsync(newPost, dto.Tags);
             try
             {
+                ct.ThrowIfCancellationRequested();
+                if (upload is not null && _accountRestrictionService is not null)
+                {
+                    // Identity may otherwise reuse the author tracked before the upload.
+                    await _appDbContext.Entry(user).ReloadAsync(ct);
+                    await _accountRestrictionService.EnsureCanCreatePostAsync(userId);
+                }
+                await SyncTagsAsync(newPost, dto.Tags);
+                if (dto.ProjectId.HasValue)
+                {
+                    await _hobbyProjectPostLinker!.LinkNewPostAsync(userId, newPost, dto.ProjectId.Value, dto.MilestoneLabel);
+                }
+
+                newPost.CreatedUtc = newPost.UpdatedUtc = DateTime.UtcNow;
+                _appDbContext.Posts.Add(newPost);
+                // One relational commit. Once started, finish it even if the client disconnects.
+                ct.ThrowIfCancellationRequested();
                 await _appDbContext.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (dto.ProjectId.HasValue && IsLikelyUniqueConstraint(ex))
+            catch (Exception ex)
             {
-                throw new ConflictException("That post is already linked to a hobby project.", ex);
+                if (upload is not null)
+                {
+                    await _postImageAttachmentService.CleanupUnpublishedAsync(newPost.Images);
+                }
+                if (ex is DbUpdateException update && dto.ProjectId.HasValue && IsLikelyUniqueConstraint(update))
+                {
+                    throw new ConflictException("That post is already linked to a hobby project.", ex);
+                }
+                throw;
             }
 
             return PostDtoMapper.ToPostDto(newPost);
@@ -173,31 +201,14 @@ namespace MiniPainterHub.Server.Services
             ValidateTopPostsQuery(count, lookback);
 
             var cutoff = DateTime.UtcNow.Subtract(lookback);
-            var topItems = await ActivePosts()
+            return await ActivePosts()
                 .Where(p => p.CreatedUtc >= cutoff)
                 .OrderByDescending(p => p.Likes.Count)
                 .ThenByDescending(p => p.CreatedUtc)
+                .ThenByDescending(p => p.Id)
                 .Take(count)
-                .Select(p => new PostSummaryPageItem(
-                    p.Id,
-                    p.Comments.Count,
-                    p.Likes.Count))
+                .SelectSummaries()
                 .ToListAsync();
-
-            if (topItems.Count == 0)
-            {
-                return Array.Empty<PostSummaryDto>();
-            }
-
-            var topIds = topItems.Select(item => item.Id).ToList();
-            var posts = await BuildPostGraphQuery()
-                .Where(p => topIds.Contains(p.Id))
-                .ToDictionaryAsync(p => p.Id);
-
-            return topItems
-                .Where(item => posts.ContainsKey(item.Id))
-                .Select(item => PostDtoMapper.ToPostSummaryDto(posts[item.Id], item.CommentCount, item.LikeCount))
-                .ToList();
         }
 
         public async Task<PostDto> GetByIdAsync(int postId)
@@ -246,7 +257,7 @@ namespace MiniPainterHub.Server.Services
             ArgumentNullException.ThrowIfNull(dto);
             _postImageAttachmentService.ValidateCreateWithImages(dto, ct);
 
-            var created = await CreateAsync(userId, new CreatePostDto
+            return await PublishAsync(userId, new CreatePostDto
             {
                 Title = dto.Title,
                 Content = dto.Content,
@@ -258,16 +269,7 @@ namespace MiniPainterHub.Server.Services
                 Tags = dto.Tags,
                 ProjectId = dto.ProjectId,
                 MilestoneLabel = dto.MilestoneLabel
-            });
-
-            if (dto.Images is null || dto.Images.Count == 0)
-            {
-                return created;
-            }
-
-            created.Images = await _postImageAttachmentService.AttachUploadedImagesAsync(created.Id, dto, ct);
-            created.ImageUrl = created.Images.OrderBy(i => i.Id).Select(i => i.ImageUrl).FirstOrDefault();
-            return created;
+            }, dto, ct);
         }
 
         public Task<List<PostImageDto>> AddImagesAsync(int postId, IEnumerable<PostImageDto> images) =>
@@ -289,34 +291,11 @@ namespace MiniPainterHub.Server.Services
                 .OrderByDescending(p => p.CreatedUtc)
                 .ThenByDescending(p => p.Id);
             var totalCount = await ordered.CountAsync();
-            var pageItems = await ordered
+            var items = await ordered
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(p => new PostSummaryPageItem(
-                    p.Id,
-                    p.Comments.Count,
-                    p.Likes.Count))
+                .SelectSummaries()
                 .ToListAsync();
-
-            if (pageItems.Count == 0)
-            {
-                return new PagedResult<PostSummaryDto>
-                {
-                    Items = Array.Empty<PostSummaryDto>(),
-                    TotalCount = totalCount,
-                    PageNumber = page,
-                    PageSize = pageSize
-                };
-            }
-
-            var pageIds = pageItems.Select(item => item.Id).ToList();
-            var posts = await BuildPostGraphQuery()
-                .Where(p => pageIds.Contains(p.Id))
-                .ToDictionaryAsync(p => p.Id);
-            var items = pageItems
-                .Where(item => posts.ContainsKey(item.Id))
-                .Select(item => PostDtoMapper.ToPostSummaryDto(posts[item.Id], item.CommentCount, item.LikeCount))
-                .ToList();
 
             return new PagedResult<PostSummaryDto>
             {
@@ -531,8 +510,6 @@ namespace MiniPainterHub.Server.Services
             return message.Contains("unique", StringComparison.OrdinalIgnoreCase)
                 || message.Contains("duplicate", StringComparison.OrdinalIgnoreCase);
         }
-
-        private sealed record PostSummaryPageItem(int Id, int CommentCount, int LikeCount);
 
     }
 }

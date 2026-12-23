@@ -19,6 +19,7 @@ namespace MiniPainterHub.Server.Features.Seo;
 
 internal sealed partial class PublicSeoDocumentService
 {
+    private sealed record CachedSitemap(long Revision, string Xml);
     private const string SitemapCacheKey = "roll-and-paint:public-sitemap";
     private const string IndexRobots = "index,follow,max-image-preview:large";
     private const string NoIndexRobots = "noindex,nofollow";
@@ -148,9 +149,10 @@ internal sealed partial class PublicSeoDocumentService
 
     public async Task<string> GetSitemapAsync(CancellationToken cancellationToken)
     {
-        if (_cache.TryGetValue(SitemapCacheKey, out string? cached) && cached is not null)
+        var revision = _db.ProjectRevision;
+        if (_cache.TryGetValue(SitemapCacheKey, out CachedSitemap? cached) && cached?.Revision == revision)
         {
-            return cached;
+            return cached.Xml;
         }
 
         var entries = StaticPages.Keys
@@ -235,7 +237,7 @@ internal sealed partial class PublicSeoDocumentService
 
         var document = new XDocument(new XDeclaration("1.0", "UTF-8", null), root);
         var xml = document.Declaration + Environment.NewLine + document.ToString(SaveOptions.DisableFormatting);
-        _cache.Set(SitemapCacheKey, xml, TimeSpan.FromMinutes(15));
+        _cache.Set(SitemapCacheKey, new CachedSitemap(revision, xml), TimeSpan.FromMinutes(15));
         return xml;
     }
 

@@ -11,6 +11,10 @@ on:
         description: Successful master-push CI run containing the sealed Linux package
         required: true
         type: string
+      allow_manual_recovery:
+        description: If the rollback expired, I confirm the app is healthy and accept manual Azure recovery
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,8 +34,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: production
     env:
-      GH_TOKEN: ${{ github.token }}
       AZURE_WEBAPP_NAME: rollandpaint-prod-ca
+      AZURE_RESOURCE_GROUP: mphp-rg
       PRODUCTION_HEALTH_URL: https://rollandpaint.com/healthz/ready
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +45,8 @@ jobs:
       - name: Resolve successful release and pinned rollback
         id: release
         env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_MANUAL_RECOVERY: ${{ inputs.allow_manual_recovery }}
           SELECTED_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.ci_run_id || github.event.workflow_run.id }}
         run: python tools/cloud/resolve_release_run.py
       - name: Download sealed release
@@ -50,53 +56,93 @@ jobs:
           run-id: ${{ steps.release.outputs.run_id }}
           name: migration-${{ steps.release.outputs.commit }}-linux-x64
           path: artifacts/release
-      - name: Download sealed rollback before changing production
+      - name: Verify sealed release
+        id: packages
+        env:
+          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
+          RELEASE_RUN: ${{ steps.release.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          digest=$(python tools/cloud/verify_release_package.py artifacts/release --commit "$RELEASE_COMMIT" --run-id "$RELEASE_RUN")
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+      - name: Download the pinned rollback from GitHub
+        if: steps.release.outputs.rollback_mode == 'artifact'
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.release.outputs.rollback_run }}
           name: migration-${{ steps.release.outputs.rollback_commit }}-linux-x64
           path: artifacts/rollback
-      - name: Verify both immutable packages
-        id: packages
+      - name: Verify the previous package against production-last-good
+        if: steps.release.outputs.rollback_mode == 'artifact'
+        id: rollback
         env:
-          RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
-          RELEASE_RUN: ${{ steps.release.outputs.run_id }}
           ROLLBACK_COMMIT: ${{ steps.release.outputs.rollback_commit }}
           ROLLBACK_RUN: ${{ steps.release.outputs.rollback_run }}
           ROLLBACK_SHA: ${{ steps.release.outputs.rollback_sha }}
         run: |
-          set -euo pipefail
-          digest=$(python tools/cloud/verify_release_package.py artifacts/release --commit "$RELEASE_COMMIT" --run-id "$RELEASE_RUN")
-          python tools/cloud/verify_release_package.py artifacts/rollback --commit "$ROLLBACK_COMMIT" --run-id "$ROLLBACK_RUN" --sha256 "$ROLLBACK_SHA"
-          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
+          python tools/cloud/verify_release_package.py artifacts/rollback \
+            --commit "$ROLLBACK_COMMIT" --run-id "$ROLLBACK_RUN" --sha256 "$ROLLBACK_SHA"
       - uses: azure/login@8c334a195cbb38e46038007b304988d888bf676a # v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Confirm a recovery path before deployment
+        id: recovery
+        env:
+          MODE: ${{ steps.release.outputs.rollback_mode }}
+          VERIFIED: ${{ steps.rollback.outcome }}
+          TAGGED_AT: ${{ steps.release.outputs.tagged_at }}
+          SUBSCRIPTION: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == artifact && "$VERIFIED" == success ]]; then
+            echo "Verified GitHub rollback package ready." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$MODE" == snapshot && "$VERIFIED" == skipped ]]; then
+            site="/subscriptions/$SUBSCRIPTION/resourceGroups/$AZURE_RESOURCE_GROUP/providers/Microsoft.Web/sites/$AZURE_WEBAPP_NAME"
+            snapshot=$(az rest --method get --url "$site/snapshots?api-version=2024-11-01" --output json |
+              python tools/cloud/check_recovery_snapshot.py)
+            test -n "$snapshot"
+            echo "snapshot=$snapshot" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub rollback expired. Manual recovery only. App Service backup $snapshot."
+            echo "Manual recovery only. App Service > $AZURE_WEBAPP_NAME > Backups > $snapshot. Restore content only after authorization." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::No verified recovery path."
+            exit 1
+          fi
       # Schema changes require their own reviewed release. This hosting pipeline
       # never applies EF migrations and never rebuilds rollback code.
       - name: Deploy verified Linux package
         id: deploy
         continue-on-error: true
-        run: az webapp deploy --resource-group mphp-rg --name "$AZURE_WEBAPP_NAME" --src-path artifacts/release/minipainterhub-linux-x64.zip --type zip --clean true --only-show-errors
+        run: az webapp deploy --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_WEBAPP_NAME" --src-path artifacts/release/minipainterhub-linux-x64.zip --type zip --clean true --only-show-errors
       - name: Verify production readiness
         id: healthy
         if: steps.deploy.outcome == 'success'
         continue-on-error: true
         run: |
           for attempt in {1..18}; do
-            if curl --fail --silent --show-error --max-time 20 "$PRODUCTION_HEALTH_URL"; then exit 0; fi
+            if status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HEALTH_URL") && [[ "$status" == 200 ]]; then exit 0; fi
             sleep 10
           done
           exit 1
-      - name: Restore the pinned Linux package on deployment or health failure
-        if: steps.deploy.outcome != 'success' || steps.healthy.outcome != 'success'
+      - name: Recover from deployment or readiness failure
+        if: steps.deploy.outcome == 'failure' || steps.healthy.outcome == 'failure'
+        env:
+          VERIFIED: ${{ steps.rollback.outcome }}
+          SNAPSHOT: ${{ steps.recovery.outputs.snapshot }}
         run: |
-          az webapp deploy --resource-group mphp-rg --name "$AZURE_WEBAPP_NAME" --src-path artifacts/rollback/minipainterhub-linux-x64.zip --type zip --clean true --only-show-errors
+          if [[ "$VERIFIED" != success ]]; then
+            echo "::error::Release failed. Manual recovery required. Review $AZURE_WEBAPP_NAME > Backups > $SNAPSHOT before authorizing a content restore. Check readiness afterward."
+            exit 1
+          fi
+          if ! az webapp deploy --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_WEBAPP_NAME" --src-path artifacts/rollback/minipainterhub-linux-x64.zip --type zip --clean true --only-show-errors; then
+            echo "::error::Rollback deployment failed. Operator intervention is required."
+            exit 1
+          fi
           for attempt in {1..18}; do
-            if curl --fail --silent --show-error --max-time 20 "$PRODUCTION_HEALTH_URL"; then
+            if status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HEALTH_URL") && [[ "$status" == 200 ]]; then
               echo "::error::Deployment failed; restored the pinned previous Linux release."
               exit 1
             fi
@@ -104,18 +150,17 @@ jobs:
           done
           echo "::error::Deployment and rollback readiness failed; operator intervention is required."
           exit 1
-      - name: Record the successful immutable release
+      - name: Record the current and previous healthy releases together
         if: steps.healthy.outcome == 'success'
         env:
           RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
           RELEASE_RUN: ${{ steps.release.outputs.run_id }}
           RELEASE_SHA: ${{ steps.packages.outputs.sha256 }}
         run: |
-          python - <<'PY'
-          import json, os, pathlib
-          pathlib.Path('release-record.json').write_text(json.dumps({'commit':os.environ['RELEASE_COMMIT'],'ciRunId':os.environ['RELEASE_RUN'],'sha256':os.environ['RELEASE_SHA']}))
-          PY
+          set -euo pipefail
+          old_tag=$(git rev-parse refs/tags/production-last-good)
+          python tools/cloud/record_release.py > "$RUNNER_TEMP/release-record.json"
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git tag --force --annotate production-last-good "$RELEASE_COMMIT" --file release-record.json
-          git push --force origin refs/tags/production-last-good
+          git tag --force --annotate production-last-good "$RELEASE_COMMIT" --file "$RUNNER_TEMP/release-record.json"
+          git push --force-with-lease="refs/tags/production-last-good:$old_tag" origin refs/tags/production-last-good

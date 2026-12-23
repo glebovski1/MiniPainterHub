@@ -127,6 +127,24 @@ public class ProgramStartupTests
     }
 
     [Fact]
+    public void SqlServerModels_RuntimeAndDesignTimeMatchMigrationSnapshot()
+    {
+        using var factory = new IntegrationTestApplicationFactory();
+        using var scope = factory.Services.CreateScope();
+        // Use the application's Identity options with SQL Server metadata, without opening a connection.
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .EnableServiceProviderCaching(false) // Keep runtime metadata independent of the factory's model cache.
+            .UseApplicationServiceProvider(scope.ServiceProvider)
+            .UseSqlServer("Server=(localdb)\\mssqllocaldb;Database=ModelOnly;", Program.ConfigureSqlServerOptions)
+            .Options;
+        using var runtime = new AppDbContext(options);
+        using var design = new DesignTimeAppDbContextFactory().CreateDbContext([]);
+
+        design.Database.HasPendingModelChanges().Should().BeFalse("the design-time model must match the snapshot");
+        runtime.Database.HasPendingModelChanges().Should().BeFalse("the application model must match the snapshot");
+    }
+
+    [Fact]
     public void DesignTimeFactory_EnablesTransientRetries()
     {
         using var db = new DesignTimeAppDbContextFactory().CreateDbContext([]);

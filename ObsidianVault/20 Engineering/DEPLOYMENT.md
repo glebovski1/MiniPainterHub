@@ -1,85 +1,82 @@
 # Deployment
 
-MiniPainterHub deploys as the existing `MiniPainterHub.Server` ASP.NET Core App Service. The hosted Blazor WebAssembly client is bundled into the server publish output, so deploy the server project only.
+Use this note for releases, rollback checks and hosted configuration. For an incident, start with the [recovery runbook](<Recovery Runbook.md>). Update this note when [CI](../../.github/workflows/ci.yml), [Deploy](../../.github/workflows/deploy.yml), the target host, deployment identity or startup requirements change.
 
-Production URL:
+The deployment target is `rollandpaint-prod-ca` on Linux App Service in Canada Central. The November closeout recorded tier B1 and origin `rollandpaint-prod-ca.azurewebsites.net`. Cloudflare fronts [rollandpaint.com](https://rollandpaint.com/). Check [public readiness](https://rollandpaint.com/healthz/ready) through that host. The [November 2026 cutover](<Linux Migration Preplan.md>) retired Windows hosting.
 
-```text
-https://rollandpaint.com
-```
-
-The Azure App Service hostname remains the operational deployment and health-check endpoint:
-
-```text
-https://minipainterhub-dqandpbghpgbfgf3.canadacentral-01.azurewebsites.net
-```
-
-## Verified local publish
-
-```powershell
-dotnet publish MiniPainterHub.Server/MiniPainterHub.Server.csproj -c Release -o output/publish
-```
+**Check the workflow revision first.** The local P0.6 workflow supports [manual recovery](#rollback) after artifact expiry. Until that revision reaches `master`, the published workflow requires the old GitHub artifact and will stop if it has expired.
 
 ## Production CI/CD path
 
-Production deployment is owned by GitHub Actions in `.github/workflows/deploy.yml`.
+The [release resolver](../../tools/cloud/resolve_release_run.py) accepts a successful push CI run for the current `master` revision. The workflow runs when the repository variable `LINUX_PRODUCTION_ENABLED=true` and uses the protected GitHub `production` environment. Keep the required production reviewer.
 
-The deploy workflow:
-
-1. Starts after the `CI` workflow succeeds on `master`, or from manual `workflow_dispatch`.
-2. Pauses on the GitHub environment named `production`.
-3. Publishes `MiniPainterHub.Server`.
-4. Applies EF Core migrations to the production SQL database with the deployment SQL connection secret.
-5. Deploys the publish folder to the existing Azure App Service with `azure/webapps-deploy@v3`.
-6. Verifies `https://minipainterhub-dqandpbghpgbfgf3.canadacentral-01.azurewebsites.net/healthz/ready` returns `200 OK`.
-
-This repository does not create the production App Service. The production app already exists in Azure and is deployed through its App Service publish profile.
+CI retains the sealed Linux ZIP and manifest for 30 days from upload. Deploy verifies the candidate and prepares a [recovery path](#rollback) before changing App Service. Only a successful upload followed by HTTP 200 from public readiness advances `production-last-good`. Schema changes require separate review.
 
 ## Required GitHub environment configuration
 
-Create or update the GitHub environment named `production`. Add required reviewer `glebovski1` so production deployment requires approval.
-
-Environment variables:
+Set the following GitHub variables on the `production` environment:
 
 ```text
-AZURE_WEBAPP_NAME=MiniPainterHub
-AZURE_WEBAPP_HOSTNAME=minipainterhub-dqandpbghpgbfgf3.canadacentral-01.azurewebsites.net
+AZURE_CLIENT_ID=<production deploy identity client ID>
+AZURE_TENANT_ID=<Azure tenant ID>
+AZURE_SUBSCRIPTION_ID=<Azure subscription ID>
 ```
 
-`AZURE_WEBAPP_NAME` is the Azure App Service resource name, not the hashed default hostname prefix. The current production App Service is named `MiniPainterHub`; Azure serves it at the hostname above.
+Verify that the Azure identity `mph-github-production` trusts `repo:glebovski1/MiniPainterHub:environment:production` and has Website Contributor on the Linux app. The Linux workflow uses OIDC in place of a publish profile.
 
-Environment secrets:
+### Rollback container access
+
+Deploy needs no Blob Storage grant. It downloads GitHub artifacts and, only for an acknowledged manual fallback, lists [App Service snapshots](https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/list-snapshots?view=rest-appservice-2024-11-01) using the existing app identity. A failed lookup stops the release. Keep the [historical archive](#release-archive) private and separate from the application's key ring.
+
+## Hosted configuration
+
+Compare the effective App Service settings with [hosted startup validation](../../MiniPainterHub.Server/Options/HostedStartupConfigurationValidator.cs) and [production defaults](../../MiniPainterHub.Server/appsettings.Production.json). The workflow deploys the package and leaves application settings to operators.
+
+| Concern | Verify before deployment |
+| --- | --- |
+| Persistence | `ConnectionStrings__DefaultConnection` points at the intended SQL database. Keep `Database__AutoMigrateOnStartup=false`. Apply approved schema changes separately. |
+| JWT | Supply `Jwt__Key`, `Jwt__Issuer` and `Jwt__Audience` through hosted configuration. |
+| Media | Configure `ImageStorage__AzureConnectionString` and `ImageStorage__AzureContainer`. Check container access through readiness and an authorized upload test. |
+| Email and OAuth | Check the sections below. Each enabled provider must agree with the HTTPS `Site__PublicOrigin`. Only set `SeedAdmin__Email` and `SeedAdmin__Password` for an intended `SeedAdmin__Enabled` bootstrap. |
+| Host and forwarding | Compare the effective `AllowedHosts` with `rollandpaint.com;www.rollandpaint.com;rollandpaint-prod-ca.azurewebsites.net`. Keep the Linux origin for App Service health checks. See [Linux release checks](#linux-release-checks). |
+
+### Shared Data Protection keys
+
+The local P1 revision removes the Windows key path from production defaults and the [configuration example](../../MiniPainterHub.Server/appsettings.Local.Production.example.json). On Linux in `Production`, [startup](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) requires the [AzureBlob provider](../../MiniPainterHub.Server/Infrastructure/Security/DataProtectionConfiguration.cs). Omitting the provider, selecting `FileSystem` or supplying missing or malformed resource URIs stops startup. Development can still run without Azure. Verify the existing App Service settings against the ring used at cutover.
 
 ```text
-AZURE_WEBAPP_PUBLISH_PROFILE=<full App Service publish profile XML>
-PRODUCTION_SQL_CONNECTION_STRING=<required SQL connection string for EF migrations>
+DataProtection__Provider=AzureBlob
+DataProtection__BlobUri=https://<private-account>.blob.core.windows.net/<private-container>/keys.xml
+DataProtection__KeyVaultKeyIdentifier=https://<vault>.vault.azure.net/keys/<wrapping-key>
 ```
 
-Use a freshly downloaded publish profile from the target App Service when rotating credentials. Do not commit publish profiles or publish settings files.
-`PRODUCTION_SQL_CONNECTION_STRING` is required. It must target the same database used by `ConnectionStrings__DefaultConnection` in App Service configuration and must be rotated with the database credentials. Requiring the explicit GitHub environment secret avoids making migrations depend on Kudu/SCM configuration discovery.
+Use the system-assigned identity or set `DataProtection__ManagedIdentityClientId` for a user-assigned identity. Keep the wrapping key URI versionless, retain old key versions and preserve the `MiniPainterHub` application name. Scope Blob Data Contributor to the private key container and Key Vault Crypto Service Encryption User to the wrapping key. Enabling the provider does not import old filesystem keys. Recovery must preserve the same ring and access to its key history.
 
-## Custom domain and canonical-host configuration
+### Custom domain and canonical host
 
-Keep `rollandpaint.com` as the only public canonical origin. In Azure App Service, bind both `rollandpaint.com` and `www.rollandpaint.com` with managed TLS certificates. Keep the current `asuid` TXT validation record alongside the Cloudflare DNS records Azure provides.
+The canonical origin is `https://rollandpaint.com`. Keep the apex and www App Service bindings, shared Cloudflare origin certificate, `asuid` ownership records, proxied DNS and Full (strict) configuration. The [production site settings](../../MiniPainterHub.Server/appsettings.Production.json) own branding and canonical redirect defaults.
 
-Configure these App Service settings:
+Verify the www redirect on page requests and check health, API, SignalR and static assets through the public host. For Search Console, verify the DNS property and submit `https://rollandpaint.com/sitemap.xml` after checking the sitemap and robots response.
 
-```text
-Site__BrandName=Roll & Paint
-Site__PublicOrigin=https://rollandpaint.com
-Site__DefaultTitle=Roll & Paint | Miniature Painting Community
-Site__DefaultDescription=A miniature painting community for sharing painted miniatures, works in progress, paint recipes, techniques, and thoughtful critique.
-Site__DefaultSocialImagePath=/brand/roll-and-paint-social.png
-Site__CanonicalRedirectsEnabled=true
-```
+### Linux release checks
 
-The application permanently redirects page requests on `www.rollandpaint.com` and the Azure hostname to the apex domain. Health, API, SignalR, framework, and static-asset paths remain available on the Azure hostname for deployment checks and platform operation.
+**22 December 2026 · P1 validated locally, unpublished.** The earlier read-only Azure review found the three hosts above, both environment variables set to `Production`, HTTPS Only, .NET 10 and the readiness path `/healthz/ready`. The app's system-assigned identity had the expected roles scoped to the key container and wrapping key. The main site allowed 22 Cloudflare ranges and denied other sources. The SCM deployment endpoint had separate, unrestricted network rules. Review SCM separately before tightening access so GitHub deployment and recovery remain available.
 
-Verify the domain-property in Google Search Console using a DNS TXT record. Submit `https://rollandpaint.com/sitemap.xml` only after the production deployment returns `200`, and keep `https://rollandpaint.com/robots.txt` crawlable.
+The local revision uses the same host list for direct requests and `X-Forwarded-Host`. With forwarding enabled, Production requires explicit DNS names. Empty lists and wildcards stop startup. An unexpected direct host returns 400. An unapproved forwarded host cannot replace the accepted host. Forwarding still trusts one hop from any proxy, so keep the main origin restricted and recheck the Cloudflare ranges before release.
+
+**Local evidence.** The Release build had zero warnings and errors. All 541 non-SQL Server tests and 345 WebApp tests passed. Server line coverage reached 82.97% against the 80% gate. The separate network-isolated Debian run repeated 30 cases from [Linux production tests](../../MiniPainterHub.Server.Tests/Infrastructure/LinuxProductionTests.cs) and [key configuration tests](../../MiniPainterHub.Server.Tests/Infrastructure/DataProtectionConfigurationTests.cs), including 11 new cases. All passed. Include both test files when publishing.
+
+The rehearsal used an in-memory database, simulated image storage and temporary filesystem keys. It checked the apex page, www redirect, origin readiness, direct and forwarded hosts, client IP selection, Google callback URL, startup failures and decryption of an external authentication cookie ticket after restarting the test host. It did not exercise real SQL Server, Cloudflare, Azure key access or a complete Google sign-in.
+
+**At the next approved release**
+
+1. Before approval, compare the effective host, proxy and shared-key settings with this section. Confirm the package excludes local overrides. Stop if the ring, identity or wrapping key differs unexpectedly. A valid but different ring can invalidate existing cookies.
+2. Follow the [post-deploy checks](#post-deploy-checks). Confirm App Service reports healthy instances and the public site has no redirect loop. Check the expected HTTPS callback and client IP handling through the real proxy path.
+3. Check startup logs for key access or decryption failures. Where an authorized test session is available, verify a still-valid protected cookie across the release restart. A readiness response alone cannot establish key continuity. If these checks fail, pause the rollout and use [rollback](#rollback). Preserve the existing keys and permissions.
 
 ## Google authentication pilot activation
 
-Google authentication ships disabled. Code deployment, database migration, and ordinary password authentication do not require Google credentials.
+Google authentication defaults to disabled. The 22 December Azure review found Google enabled with the apex public origin and no explicit Discord enablement override. Confirm actual provider availability and sign-in during the approved release. Preserve the configured credentials for any enabled provider.
 
 Before enabling the provider, create a Google OAuth web application in Testing mode and register these exact callback URIs:
 
@@ -100,21 +97,13 @@ Authentication__Google__UseFakeProvider=false
 Site__SupportEmail=<monitored public support address>
 ```
 
-Production also uses:
-
-```text
-ForwardedHeaders__Enabled=true
-ForwardedHeaders__TrustAllProxies=true
-DataProtection__KeysPath=D:\home\data-protection-keys
-```
-
-The forwarding configuration is limited to one hop in code, and production `AllowedHosts` is restricted to the apex, `www`, and App Service hostnames. `TrustAllProxies` is an Azure App Service deployment choice because inbound traffic terminates at the platform proxy; do not copy it to a deployment that accepts direct untrusted traffic. Persistent Data Protection keys keep OAuth correlation and link-intent cookies valid across application restarts.
+Check forwarding and key persistence under [hosted configuration](#hosted-configuration) before testing callback or link-intent cookies.
 
 `Authentication__Google__UseFakeProvider=true` is reserved for Development/Test automation. Startup rejects it in other environments. Real provider tokens, exchange handles, application JWTs, and client secrets must never be written to logs or committed settings.
 
 Pilot activation sequence:
 
-1. Deploy with Google disabled and apply `AddGoogleAuthentication`.
+1. On first setup, apply `AddGoogleAuthentication` through the reviewed schema process before deploying code that depends on it.
 2. Confirm the migration did not report duplicate normalized emails. It intentionally fails rather than merging duplicate accounts.
 3. Configure the Google Testing audience, consent-screen support information, callback URIs, App Service settings, and named test users.
 4. Restart the App Service and confirm `/api/auth/providers` reports Google enabled and the configured support address.
@@ -129,7 +118,7 @@ Use only the `rollandpaint.com` callback for the hosted pilot. Keep the public P
 
 ## Discord authentication pilot activation
 
-Discord authentication ships disabled and requires no database migration or Discord bot. Create an application in the Discord Developer Portal, keep bot installation and guild permissions disabled, and register these OAuth2 redirects:
+Discord ships disabled and reuses the external authentication schema. It needs no additional migration or Discord bot. Create an application in the Discord Developer Portal, keep bot installation and guild permissions disabled, and register these OAuth2 redirects:
 
 ```text
 https://localhost:7295/signin-discord
@@ -164,13 +153,13 @@ To rotate the client secret, create a replacement secret in the Discord Develope
 
 ## Password email confirmation activation
 
-Password registration requires Azure Communication Services Email in hosted environments. The first release uses the free Azure-managed sender domain; its default MailFrom address has the form `donotreply@<resource-id>.azurecomm.net`.
+Password registration requires Azure Communication Services Email in hosted environments. The pilot uses the Azure-managed sender domain. Its default MailFrom address has the form `donotreply@<resource-id>.azurecomm.net`.
 
 Provision the Azure resources before deploying the confirmation code:
 
 1. Create an Email Communication Services resource and add its one-click Azure-managed domain.
 2. Create or select an Azure Communication Services resource and connect the managed email domain under **Email > Domains**.
-3. Enable the system-assigned managed identity on the `MiniPainterHub` App Service.
+3. Enable the system-assigned managed identity on the `rollandpaint-prod-ca` App Service.
 4. On the Communication Services resource, assign that managed identity the built-in **Communication and Email Service Owner** role.
 5. Copy the Communication Services endpoint and the managed domain's default MailFrom address into these App Service settings:
 
@@ -185,62 +174,67 @@ EmailConfirmation__SenderDisplayName=Roll & Paint
 
 The application uses `DefaultAzureCredential`, so there is no ACS connection string or API key to store. Hosted startup rejects missing settings and rejects the local `DevelopmentLog` provider. Local Development/Lighthouse runs log confirmation links for manual testing; production must never log those links.
 
-The Azure-managed domain is a pilot sender with a fixed limit of 5 messages per minute and 10 per hour. MiniPainterHub additionally limits registration and resend requests to five per hour per source IP. Promote to a verified custom domain before traffic can exceed the managed-domain limit or when a branded sender is required.
+Check the configured sender quota before increasing registration volume. [Traffic shaping](../../MiniPainterHub.Server/Options/TrafficShapingOptions.cs) defaults to a shared registration and resend limit of five requests per hour per source IP.
 
-Activation sequence:
+For a first rollout to an existing database, verify delivery to a controlled mailbox, then pause **Registrations** while applying the separately reviewed `GrandfatherExistingEmailConfirmations` migration. It marks existing accounts confirmed and is intentionally one-way. Check migration history first. Deploy the compatible code and verify existing sign-in. Re-enable registrations before testing a new signup. Confirm login is blocked until confirmation succeeds, then test login and the generic resend response.
 
-1. Configure and verify ACS by sending a portal test email to a controlled mailbox.
-2. In the existing Admin site controls, disable **Registrations** so no account can be created between migration and deployment.
-3. Run the normal deploy. `GrandfatherExistingEmailConfirmations` marks every existing account confirmed before the new application is published; the migration is intentionally one-way.
-4. Register a new password account, verify that pre-confirmation login fails, open the emailed link, and verify login succeeds afterward.
-5. Verify unknown-address and known-address resend requests present the same browser response, and verify an existing password account plus a Google account can still sign in.
-6. Re-enable **Registrations** only after those checks pass.
+## Deploy a release
 
-## First deployment
+1. Check schema compatibility, the current healthy release and the [rollback options](#rollback). Keep the production reviewer and the existing `LINUX_PRODUCTION_ENABLED` gate.
+2. Use the successful push CI run for the current `master`. For a manual run select Actions > Deploy > Run workflow, choose `master` and enter `ci_run_id`. Leave `allow_manual_recovery` off for ordinary deployments.
+3. Review the run and recovery plan before approving the protected `production` job. Decline if the release or recovery point is uncertain. Review the job summary for the verified rollback package or the pre-deployment backup time.
+4. After readiness succeeds, verify the new tag and perform [post-deploy checks](#post-deploy-checks).
 
-1. Confirm the GitHub `production` environment has the variables plus both `AZURE_WEBAPP_PUBLISH_PROFILE` and `PRODUCTION_SQL_CONNECTION_STRING` secrets above.
-2. Open GitHub Actions and run `CI` or push through a PR into `master`.
-3. Wait for `CI` to pass.
-4. Open the `Deploy` workflow run.
-5. Approve the `production` environment.
-6. Confirm the deploy job completes and the `/healthz/ready` check passes.
+### Release archive
 
-Manual deploy is available from `Actions` -> `Deploy` -> `Run workflow`. The `ref` input can be `master`, a tag, or a commit SHA.
+The private [cutover package](https://github.com/glebovski1/MiniPainterHub/actions/runs/42300949444) remains protected for historical recovery. Deploy neither reads nor expands this archive. The original ZIP and manifest were verified on December 21, 2026. Keep the existing backup and hold intact.
+
+For a separately authorized historical recovery, the [archive downloader](../../tools/cloud/download_rollback.py) reads the ZIP and manifest under `linux-x64/<commit>/<ciRunId>/<sha256>/`. Use an authorized operator login and a fresh local directory. The fixed cutover record below remains valid when the production tag moves. Blob reads can incur usage charges. Never substitute this historical package for a newer release without checking compatibility.
+
+```powershell
+python tools/cloud/download_rollback.py artifacts/cutover-check `
+    --account-name mphkeys23df46cc --container-name minipainterhub-production-releases `
+    --commit 0cc015ba0462903743549ec7097a3133d01ae7fb --run-id 42300949444 `
+    --sha256 8e9b41c0e892baf9c65407533ce91c940a61036a243efbfff0e66258c089dc0a
+```
+
+### Release retention
+
+GitHub's 30-day retention starts at upload. Recording a healthy release does not extend it. App Service separately retains [automatic backups for 30 days](https://learn.microsoft.com/en-us/azure/app-service/manage-backup). A release tag stores identifiers and hashes, not package bytes.
+
+After readiness passes, the [release recorder](../../tools/cloud/record_release.py) updates both pins in one annotated `production-last-good` tag. Its top-level fields identify the current release. The optional `previous` object carries the same three fields for the prior distinct package. An identical redeploy preserves that object. The original cutover tag has only the current Linux pin. The archived Windows tag is outside this sequence. If the remote tag changes during deployment, the push fails. Reconcile the live package and both records before another deployment.
+
+**Read-only operator check.** Run the [retention check](../../tools/cloud/check_release_retention.py) with management read access when reviewing protection of the historical archive or lifecycle rules. It requires a private container with the active `releaseprotection` hold and flags lifecycle deletion of matching blobs, versions or snapshots, including tag-filtered deletion. Resolve lookup errors before proceeding. This check runs separately from the deployment identity and does not read blob contents.
+
+```powershell
+python tools/cloud/check_release_retention.py --account-name mphkeys23df46cc --resource-group rg-mph-production-security --container-name minipainterhub-production-releases
+if ($LASTEXITCODE -ne 0) { throw 'Release retention check failed' }
+```
+
+**Active protection.** Azure recorded the [reversible legal hold](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-storage-overview#legal-holds) `releaseprotection` at `2026-12-22T03:58:04Z` on `mphkeys23df46cc/minipainterhub-production-releases` only. The private `keyring` container remains outside the hold. No time-based lock was set.
+
+The hold prevents [lifecycle deletion](https://learn.microsoft.com/en-us/azure/storage/blobs/lifecycle-management-overview) and [manual deletion or overwrite](https://learn.microsoft.com/en-us/azure/storage/blobs/immutable-container-level-worm-policies) of all existing and future blobs in the release container. New paths and reads remain possible. Failed and partial candidates also accumulate until the hold is explicitly cleared.
+
+Before any separately authorized removal, inventory the protected files, check for pending lifecycle rules and arrange replacement protection. Clear only the `releaseprotection` tag on this container and verify the result. Versioning and 30-day soft delete are recovery measures and allow deletion.
 
 ## Local validation before changing the pipeline
 
+Run the [contributor checks](<../30 Process/CONTRIBUTING.md>) and the packaging checks from [CI](../../.github/workflows/ci.yml). A local publish checks build output only.
+
 ```powershell
-dotnet restore MiniPainterHub.sln
-dotnet build MiniPainterHub.sln --configuration Release
-dotnet test MiniPainterHub.Server.Tests/MiniPainterHub.Server.Tests.csproj --configuration Release
-dotnet test MiniPainterHub.WebApp.Tests/MiniPainterHub.WebApp.Tests.csproj --configuration Release
-npm --prefix e2e ci
-npm --prefix e2e run test:smoke
+dotnet publish MiniPainterHub.Server/MiniPainterHub.Server.csproj -c Release -r linux-x64 --self-contained false -p:UseAppHost=false -o output/publish
 ```
 
 ## Local emergency publish
 
-If GitHub Actions is unavailable and you have a current App Service publish settings file, publish manually with Zip Deploy:
+Use an authorized Azure CLI session and the verified sealed Linux ZIP. Retain the previous ZIP and verify its digest before changing production.
 
 ```powershell
-$publishDir = Join-Path $env:TEMP 'mph-existing-publish'
-$zipPath = Join-Path $env:TEMP 'mph-existing-publish.zip'
-Remove-Item -LiteralPath $publishDir,$zipPath -Recurse -Force -ErrorAction SilentlyContinue
-
-dotnet publish MiniPainterHub.Server/MiniPainterHub.Server.csproj --configuration Release --no-restore --output $publishDir
-Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zipPath -Force
-
-[xml]$settings = Get-Content -Raw -LiteralPath '<path-to-publish-settings-file>'
-$profile = @($settings.publishData.publishProfile) | Where-Object { $_.publishMethod -eq 'ZipDeploy' } | Select-Object -First 1
-$pair = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$($profile.userName):$($profile.userPWD)"))
-
-Invoke-WebRequest `
-  -Uri 'https://minipainterhub-dqandpbghpgbfgf3.scm.canadacentral-01.azurewebsites.net/api/zipdeploy?isAsync=true' `
-  -Method Post `
-  -Headers @{ Authorization = "Basic $pair" } `
-  -InFile $zipPath `
-  -ContentType 'application/zip' `
-  -UseBasicParsing
+python tools/cloud/verify_release_package.py '<artifact-directory>' --commit '<commit>' --run-id '<CI run ID>' --sha256 '<recorded ZIP SHA-256>'
+if ($LASTEXITCODE -ne 0) { throw 'Release package verification failed' }
+az webapp deploy --resource-group mphp-rg --name rollandpaint-prod-ca --src-path '<artifact-directory>/minipainterhub-linux-x64.zip' --type zip --clean true
+if ($LASTEXITCODE -ne 0) { throw 'ZIP deployment failed' }
+curl.exe --fail --show-error https://rollandpaint.com/healthz/ready
 ```
 
 ## Post-deploy checks
@@ -253,44 +247,59 @@ After deployment:
 4. Confirm a new password registration receives email, remains blocked before confirmation, and can log in after following the link.
 5. Confirm confirmation resend shows the same response for known and unknown addresses.
 6. Confirm an existing password account still works after the grandfather migration.
-7. When Google is enabled, complete one returning-user Google login and confirm the callback returns to HTTPS without exposing an application token in the URL.
+7. For each enabled external provider, verify a returning-user login and HTTPS callback without exposing an application token in the URL.
 8. Confirm image upload works.
-9. Confirm the database migrated successfully from GitHub Actions logs.
+9. If the release required a separate schema change, confirm the expected migration history.
 10. Confirm SignalR chat endpoints connect if chat is enabled.
-11. Confirm `www.rollandpaint.com` and the Azure-hosted root permanently redirect to `https://rollandpaint.com/`, while the Azure `/healthz/ready` endpoint still returns `200`.
+11. Confirm `www.rollandpaint.com` redirects to `https://rollandpaint.com/` and public `/healthz/ready` returns `200`.
 12. Confirm `/robots.txt` references the apex sitemap and `/sitemap.xml` includes only apex-domain public URLs.
 13. View the raw HTML source for the home page and a public detail page; confirm the title, description, canonical, Open Graph tags, JSON-LD, and semantic snapshot are present before Blazor runs.
 
-Production startup does not run EF migrations by default. If the deployment migration step is unavailable during a single-instance emergency rollout, temporarily set `Database__AutoMigrateOnStartup=true`, deploy once, then remove it after the app starts cleanly.
-
 ## Rollback
 
-The fastest rollback is to rerun the `Deploy` workflow manually with a known-good commit SHA or tag. The workflow republishes the selected server build and reruns the health check.
+For a failed release, use the [application recovery procedure](Recovery%20Runbook.md#application). The following checks apply when planning a release with the local P0.6 workflow.
 
-If the app fails after a successful upload, treat it as a deployed-app startup problem:
+1. Keep the required `production` reviewer. The [resolver](../../tools/cloud/resolve_release_run.py) requires the annotated tag to match its commit. When the pinned artifact exists, [verification](../../tools/cloud/verify_release_package.py) checks the manifest, run, commit, ZIP digest, paths, inventory and file hashes. Automatic rollback takes precedence even on a manual run.
+2. Only explicit GitHub expiry or a complete successful lookup with no matching artifact at least 30 days after the healthy tag allows manual recovery. Early disappearance, ambiguous metadata, failed lookups, download errors or failed integrity checks stop deployment.
+3. Before accepting manual recovery, confirm the app is healthy, its version matches the tag and a recent App Service snapshot covers that version. Resolve any out-of-band changes first. With an operator available, dispatch Deploy on `master` with the intended CI run and `allow_manual_recovery` checked. Approval to deploy does not authorize a restore.
+4. The [snapshot check](../../tools/cloud/check_recovery_snapshot.py) requires a point after the healthy tag and no more than three hours old. The summary records the selected UTC time. This is a release safeguard, separate from Azure's retention window. If the check fails, investigate or wait for a new backup.
 
-1. Turn on App Service logs.
-2. Inspect the App Service log stream and deployment logs.
-3. Use Kudu/Advanced Tools to inspect deployed files under `site/wwwroot`.
-4. Run the deployed app directly from Kudu.
+### Local recovery validation
 
-The most common runtime failure causes for this repo are missing `Jwt__...`, `ImageStorage__...`, or `EmailConfirmation__...` settings, failed database connectivity, missing ACS managed-identity authorization, or production dependencies that are unreachable from the App Service.
+**P0.8 passed locally on 22 December 2026.** The working copy on `codex/linux-migration` includes unpublished changes. The comparison used the locally cached `origin/master` at `354a109`. No workflow was dispatched and no cloud settings, backups or release tags were changed.
 
+| Check | Result |
+| --- | --- |
+| Offline Release build | Passed with warnings treated as errors, using cached packages. |
+| Application suites | 530 server tests excluding `Category=SqlServer` and 345 WebApp tests passed. The sandbox denied local Data Protection key access during the first server run. The same suite passed outside the sandbox. |
+| [Cloud tools](../../tools/cloud/) | 66 tests passed, including 11 [recovery tests](../../tools/cloud/test_release_recovery.py). The 29 release checks from CI also passed separately without the former Blob upload and download helpers. These counts overlap. |
+| [Workflow](../../.github/workflows/deploy.yml) | YAML and Bash syntax checked. 26 local shell scenarios used simulated Azure, HTTP and Git commands. They covered verified rollback, deployment and rollback failures, readiness redirects and errors, unavailable backups and manual escalation without automatic snapshot restore. |
+| [Cutover package](#release-archive) | The original local ZIP matched the tag digest and all 599 file hashes. Incorrect commit, CI run and digest were rejected. Simulated expiry and backup checks passed at the 30-day and three-hour limits. The two-release record preserved the previous pin on retry. |
 
-## Linux migration preparation
+The production environment, deployment gate, workflow permissions and concurrency matched the cached workflow. The local job requires readiness HTTP 200 to advance the tag and retains the check against a concurrent tag change. No Blob access grant is needed. Review the [remaining risks](Recovery%20Runbook.md#remaining-risks) before any release.
 
-Use [Linux Migration Preplan](<Linux Migration Preplan.md>) for current execution status and approval gates. Production remains the Windows app until the approved transition; ordinary `Deploy` still applies production migrations. It is not the schema-neutral OS cutover mechanism. Its SQL secret is mandatory; the unreachable Windows Kudu fallback has been removed.
+**Publication check.** At validation, five required files under `tools/cloud/` were untracked. Include `check_recovery_snapshot.py` and `record_release.py` for Deploy, plus `check_release_retention.py`, `test_release_retention.py` and `test_release_recovery.py` for CI. Review them alongside both workflows and `resolve_release_run.py` before publishing. The separate archive-validation worktree is outside this release path.
 
-`infra/linux-migration.bicep` references existing SQL/media resources and changes only the existing candidate's `config/web`. It requires the full current configuration snapshot as a secure input to preserve unrelated fields. Compile and inspect an incremental what-if before an approved application; do not deploy the greenfield `infra/main.bicep` for migration. Compilation is not a live what-if or approval. Scaling, settings, identity, permissions and rehearsal dependencies remain separate operations.
+### Isolated rollback rehearsal
 
-CI prepares `linux-x64` and `win-x64` framework-dependent .NET 10 packages from the same tested checkout only after build/security, real SQL and applicable browser/hard-test jobs succeed. Artifacts are named `migration-<commit>-<runtime>` and contain a ZIP and manifest with commit, CI run, runtime, file/ZIP hashes and migration inventory. Download and pin the exact artifact/hash for rehearsal and recovery; do not rebuild an older commit during rollback. Local dirty packages are validation artifacts, not approved releases. The Windows shared-key-compatible rollback release is still a later implementation gate.
+**P0.5 passed on December 22, 2026.** The operator restored the pinned Linux release from live Azure Blob Storage in a fresh, network-isolated Docker container. The drill used the two original sealed packages. It required no GitHub artifact download, rebuild or production deployment.
 
-Image processing uses Magick.NET 15.0.0 with its packaged native library. Publish the matching RID, retain `Imaging/policy.xml`, both managed Magick assemblies, the platform native library and `Licenses/Magick.NET-{LICENSE,NOTICE}.txt`. The migration packager rejects a payload missing these files. Startup needs a writable system temporary directory for generated ImageMagick configuration and bounded pixel-cache spill; it must load the bundled restrictive policy. No host ImageMagick installation or Six Labors license key is required. A cross-publish alone does not prove native Linux execution: the image tests and hosted upload flows must also pass on Linux before cutover.
+| Stage | Evidence |
+| --- | --- |
+| Baseline | [Cutover CI 42300949444](https://github.com/glebovski1/MiniPainterHub/actions/runs/42300949444) from the held release container. All 599 files verified, readiness HTTP 200. |
+| Candidate | [CI 41924053094](https://github.com/glebovski1/MiniPainterHub/actions/runs/41924053094) from a temporary private container. All 596 files verified, readiness HTTP 200. This historical PR package was for the drill only. |
+| Fault | Moving the isolated image directory offline made `/healthz/ready` return HTTP 503 with `imageStorage` unhealthy. |
+| Restore | The [archive downloader](../../tools/cloud/download_rollback.py) fetched the baseline again from Azure. The new app returned HTTP 200 and its server DLL SHA-256 matched the baseline. |
+| Negative checks | A missing ZIP and a mismatched expected digest each failed verification before startup. |
 
-Local browser checks: `npm --prefix e2e run test:harness` and `npm --prefix e2e run test:smoke`. CI pins Ubuntu 24.04 and uses Node 24; Lighthouse 13.5.0 requires Node 22.19 or newer. The hosted read-only suite uses `MPH_HOSTED_ORIGIN=https://<exact-host>` and `npm --prefix e2e run test:hosted`. It requires valid TLS, no cross-host navigation, real SQL migrations and hosted configuration readiness. For a controlled account, also set `MPH_HOSTED_AUTH=true`, `MPH_HOSTED_ACCOUNT_TOKEN` and `MPH_HOSTED_ACCOUNT_ID` privately. Tokens are never placed in command arguments or recorded traces. Hosted reports live under `artifacts/hosted-smoke`.
+The drill used a signed-in operator, an in-memory database and local image storage. It did not exercise App Service snapshot recovery, hosted SQL or the [GitHub deployment identity](#rollback-container-access).
 
-A separate `linux-rehearsal` environment, its target-specific publish profile and SQL secret, isolated dependencies and bounded deployment operation are not yet created. Candidate SCM basic publishing remains disabled after the probe. Prepare and verify the exact rehearsal destination/configuration before requesting its separate resource/spend approval. Rehearsal must never invoke the ordinary production deployment workflow or update `production-last-good`.
+For a repeat drill, pin the two ZIP digests independently. Stage the candidate outside the held archive with temporary create-only access, revoke the upload grant and restrict readers to the exact ZIP and manifest paths. Verify downloads in fresh directories before booting isolated hosts. Record the induced fault, restored binary hash and readiness response. Remove the temporary roles, container and local test resources. Verify that the operator's temporary access is gone and the production tag and hold remain intact.
 
-The shared Data Protection provider is opt-in. Set `DataProtection__Provider=AzureBlob`, `DataProtection__BlobUri=https://<private-account>.blob.core.windows.net/<private-container>/keys.xml`, and `DataProtection__KeyVaultKeyIdentifier=https://<vault>.vault.azure.net/keys/<wrapping-key>`. The key identifier must omit a version. Optionally set `DataProtection__ManagedIdentityClientId` for a user-assigned identity; otherwise hosted startup uses the system-assigned identity. Grant Blob Data Contributor only on the private key container and Key Vault Crypto Service Encryption User only on the wrapping key. Retain old Key Vault versions. Existing filesystem keys are not imported by enabling these settings. A rollback host must use the same shared configuration and retained ring, not an independent filesystem copy. Default filesystem behavior is unchanged until explicitly switched.
+## Package contents and hosted verification
 
-A November 4 live runtime what-if succeeded without applying changes. ARM left the secure-object union unresolved in its direct preview; a second preview materialized the exact reviewed union in memory and found only `appCommandLine` changed from the probe to the application. Other displayed deltas were null/default-field noise. Preserve the current complete configuration and repeat the preview before any approved apply; this evidence does not authorize starting the app with missing rehearsal dependencies.
+[CI](../../.github/workflows/ci.yml) seals framework-dependent `linux-x64` and `win-x64` packages from the tested checkout. Only the Linux artifact is deployed. [Packaging](../../tools/cloud/package_migration.py) records the revision, CI run, runtime, migration inventory and file and ZIP hashes. Keep the original verified ZIP and manifest together. Dirty local builds are ineligible for release.
+
+- Publish the matching Magick.NET native library, managed assemblies, `Imaging/policy.xml` and license notices. The server requires writable temporary storage for policy configuration and bounded cache spill. Verify image processing on Linux as well as package completeness.
+- For an authorized hosted smoke test, follow [browser setup](../../e2e/README.md#hosted-checks). Use isolated dependencies and a cleanup plan for rehearsals. Keep them separate from production and its release tag.
+- The candidate-specific `infra/linux-migration.bicep` and greenfield `infra/main.bicep` are outside the release workflow. Historical what-if results and approvals are recorded in the [migration evidence](<Linux Migration Preplan.md>).

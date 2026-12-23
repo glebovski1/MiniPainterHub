@@ -1,5 +1,7 @@
 # Admin Tools Redesign Design
 
+> Historical design from June 2026. Check [implemented admin pages](../../../MiniPainterHub.WebApp/Pages/Admin/) and the [moderation decision](<../../../ObsidianVault/30 Process/Decisions/2026-04-19-admin-moderation-roles-audit.md>) for current behavior and roles.
+
 ## Purpose
 
 Redesign MiniPainterHub admin tools around fast, low-friction operations. The admin should be able to review recent content, react during spam or abuse events, and monitor live site health without typing ids or navigating through many disconnected pages.

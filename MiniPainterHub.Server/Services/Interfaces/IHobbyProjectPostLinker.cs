@@ -6,5 +6,5 @@ namespace MiniPainterHub.Server.Services.Interfaces;
 public interface IHobbyProjectPostLinker
 {
     Task LinkNewPostAsync(string userId, Post post, int projectId, string? milestoneLabel);
-    Task RollbackNewPostAsync(Post post);
+    Task ValidateNewPostAsync(string userId, int projectId, string? milestoneLabel);
 }

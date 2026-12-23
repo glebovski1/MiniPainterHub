@@ -14,9 +14,14 @@ internal static class DataProtectionConfiguration
     internal const string ApplicationName = "MiniPainterHub";
 
     internal static void Configure(IServiceCollection services, IConfiguration configuration,
-        string contentRootPath, bool isLocalTooling)
+        string contentRootPath, bool isLocalTooling, bool requireSharedKeys)
     {
         var provider = configuration["DataProtection:Provider"] ?? "FileSystem";
+        if (requireSharedKeys && !provider.Equals("AzureBlob", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Linux Production requires DataProtection:Provider=AzureBlob to preserve the shared key ring.");
+        }
+
         var blobValue = configuration["DataProtection:BlobUri"];
         var keyValue = configuration["DataProtection:KeyVaultKeyIdentifier"];
         var clientId = configuration["DataProtection:ManagedIdentityClientId"];

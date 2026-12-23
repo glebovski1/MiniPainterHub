@@ -9,11 +9,9 @@ The Obsidian vault is the durable MiniPainterHub knowledge base. Root markdown f
 - Keep documentation easy to refactor as the project grows.
 - Preserve Obsidian-friendly links while staying readable in GitHub and local editors.
 
-## Current Assessment
+## When to use this note
 
-The vault move is a good foundation: it separates project knowledge from source code, keeps root pointer files stable, and gives large docs a clearer home. Its current limitation is that [Project Index.md](<Project Index.md>) is only a flat table of contents. Contributors need a routing layer, folder ownership rules, and update triggers so the vault remains flexible instead of becoming another renamed `docs` folder.
-
-This specification, [Agent Navigation.md](<Agent Navigation.md>), [Knowledge Map.md](<Knowledge Map.md>), and folder `README.md` indexes provide that layer.
+Read this before changing vault structure or documentation ownership. Update the rules here first, then adjust [Knowledge Map](<Knowledge Map.md>), [Agent Navigation](<Agent Navigation.md>) and [Project Index](<Project Index.md>) where their routes change.
 
 ## Source-Of-Truth Rules
 
@@ -47,10 +45,6 @@ Existing notes do not need churn-only rewrites, but add these fields when the no
 - Use `_logs/vault-changes/` for meaningful vault edits and `_logs/reflections/` for post-edit self-reflection.
 - Use `_templates/` for reusable note templates.
 
-## Proposed Evolution
+## Verification
 
-1. Keep `00 Start Here` as the routing layer for humans and agents.
-2. Add the note contract opportunistically to high-traffic notes.
-3. Split long mixed-purpose docs into source-of-truth policy plus archive/audit notes only when they become hard to maintain.
-4. Keep accepted decisions in ADR form under `30 Process/Decisions/`.
-5. Run a stale-link and stale-path check after any vault move.
+Run `python tools/docs/check-doc-references.py --repo .` from the repository root. Check moved archives, screenshot links and section anchors separately. The checker skips archived files and embedded images and does not validate heading names. For links with both spaces and a heading, encode spaces as `%20` and omit angle brackets.

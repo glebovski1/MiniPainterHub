@@ -22,7 +22,25 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 public sealed class HobbyProjectPagesTests : BunitContext
 {
     private const string OwnerId = "owner-1";
-    private const string DraftStorageKey = "minipainterhub.hobbyProjectDraft.v1";
+    private const string DraftStorageKey = "minipainterhub.hobbyProjectDraft.v2." + OwnerId;
+
+    [Fact]
+    public void Draft_DoesNotAdoptLegacyOrAnotherAuthorsProject()
+    {
+        this.SetAuthenticatedUser(OwnerId, "owner");
+        var js = new RecordingJsRuntime();
+        Services.AddSingleton<IJSRuntime>(js);
+        this.AddHobbyProjectStub(new StubHobbyProjectService());
+        const string other = "minipainterhub.hobbyProjectDraft.v2.other";
+        const string legacy = "minipainterhub.hobbyProjectDraft.v1";
+        js.LocalStorage[legacy] = js.LocalStorage[other] = """{"title":"Private project"}""";
+        var cut = Render<CreateProject>();
+        cut.Find("[data-testid='project-create-title']").GetAttribute("value").Should().BeNullOrEmpty();
+        cut.Find("[data-testid='project-create-title']").Change("My project");
+        js.Invocations.Should().NotContain(call => call.Identifier == "localStorage.getItem" && call.Arguments.Contains(legacy));
+        js.LocalStorage[other].Should().Contain("Private project");
+        js.LocalStorage[DraftStorageKey].Should().Contain("My project");
+    }
 
     [Fact]
     public void ProjectList_CoversLoadingPopulatedFiltersAndPagination()

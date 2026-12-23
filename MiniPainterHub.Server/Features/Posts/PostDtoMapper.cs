@@ -43,6 +43,45 @@ internal static class PostDtoMapper
             Project = MapProject(post)
         };
 
+    public static IQueryable<PostSummaryDto> SelectSummaries(this IQueryable<Post> posts) =>
+        posts.Select(post => new
+        {
+            Post = post,
+            Lead = post.Images.OrderBy(image => image.Id)
+                .Select(image => new { image.ImageUrl, image.ThumbnailUrl, image.PreviewUrl })
+                .FirstOrDefault()
+        }).Select(row => new PostSummaryDto
+        {
+            Id = row.Post.Id,
+            Title = row.Post.Title,
+            Snippet = row.Post.Content.Length > 100 ? row.Post.Content.Substring(0, 100) + "..." : row.Post.Content,
+            MiniatureName = row.Post.MiniatureName,
+            Techniques = row.Post.Techniques,
+            Difficulty = row.Post.Difficulty,
+            ImageUrl = row.Lead == null ? null : row.Lead.ImageUrl,
+            ThumbnailUrl = row.Lead == null ? null : ResolveSummaryThumbnailUrl(
+                row.Lead.ImageUrl, row.Lead.ThumbnailUrl, row.Lead.PreviewUrl),
+            AuthorName = ResolveDisplayName(row.Post.CreatedBy.UserName,
+                row.Post.CreatedBy.Profile == null ? null : row.Post.CreatedBy.Profile.DisplayName),
+            AuthorId = row.Post.CreatedById,
+            CreatedAt = row.Post.CreatedUtc,
+            CommentCount = row.Post.Comments.Count(comment => !comment.IsDeleted),
+            LikeCount = row.Post.Likes.Count,
+            IsDeleted = row.Post.IsDeleted,
+            Tags = row.Post.PostTags.OrderBy(pt => pt.Tag.DisplayName)
+                .Select(pt => new TagDto { Name = pt.Tag.DisplayName, Slug = pt.Tag.Slug }).ToList(),
+            Project = !row.Post.IsDeleted && row.Post.HobbyProjectEntry != null
+                && !row.Post.HobbyProjectEntry.Project.IsHidden && row.Post.HobbyProjectEntry.Project.ArchivedUtc == null
+                ? new HobbyProjectReferenceDto
+                {
+                    Id = row.Post.HobbyProjectEntry.Project.Id,
+                    Title = row.Post.HobbyProjectEntry.Project.Title,
+                    Status = row.Post.HobbyProjectEntry.Project.Status,
+                    IsPublic = true
+                }
+                : null
+        });
+
     public static PostSummaryDto ToPostSummaryDto(Post post, int commentCount, int likeCount)
     {
         var primaryImage = post.Images.OrderBy(i => i.Id).FirstOrDefault();
@@ -56,7 +95,7 @@ internal static class PostDtoMapper
             Techniques = post.Techniques,
             Difficulty = post.Difficulty,
             ImageUrl = primaryImage?.ImageUrl,
-            ThumbnailUrl = ResolveSummaryThumbnailUrl(primaryImage),
+            ThumbnailUrl = ResolveSummaryThumbnailUrl(primaryImage?.ImageUrl, primaryImage?.ThumbnailUrl, primaryImage?.PreviewUrl),
             AuthorName = ResolveDisplayName(post.CreatedBy?.UserName, post.CreatedBy?.Profile?.DisplayName),
             AuthorId = post.CreatedById,
             CreatedAt = post.CreatedUtc,
@@ -68,24 +107,11 @@ internal static class PostDtoMapper
         };
     }
 
-    private static string? ResolveSummaryThumbnailUrl(PostImage? image)
+    private static string? ResolveSummaryThumbnailUrl(string? imageUrl, string? thumbnailUrl, string? previewUrl)
     {
-        if (image is null)
-        {
-            return null;
-        }
-
-        if (IsUsableVariantUrl(image.ThumbnailUrl, image.ImageUrl))
-        {
-            return image.ThumbnailUrl;
-        }
-
-        if (IsUsableVariantUrl(image.PreviewUrl, image.ImageUrl))
-        {
-            return image.PreviewUrl;
-        }
-
-        return BuildThumbnailEndpointUrl(image.ImageUrl);
+        if (IsUsableVariantUrl(thumbnailUrl, imageUrl)) return thumbnailUrl;
+        if (IsUsableVariantUrl(previewUrl, imageUrl)) return previewUrl;
+        return BuildThumbnailEndpointUrl(imageUrl);
     }
 
     private static bool IsUsableVariantUrl(string? candidateUrl, string? fullImageUrl) =>
@@ -126,14 +152,14 @@ internal static class PostDtoMapper
     private static HobbyProjectReferenceDto? MapProject(Post post)
     {
         var project = post.HobbyProjectEntry?.Project;
-        return project is null
+        return project is null || project.IsHidden || project.ArchivedUtc.HasValue || post.IsDeleted
             ? null
             : new HobbyProjectReferenceDto
             {
                 Id = project.Id,
                 Title = project.Title,
                 Status = project.Status,
-                IsPublic = !project.IsHidden && project.ArchivedUtc is null && !post.IsDeleted
+                IsPublic = true
             };
     }
 }

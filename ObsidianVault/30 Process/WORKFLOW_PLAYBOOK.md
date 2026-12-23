@@ -1,106 +1,22 @@
-# AI Workflow Playbook
+# AI workflow playbook
 
-Use this playbook for task execution and validation expectations.
+Use this playbook to scope work, choose validation and report the result. Update it when the workflow changes. [Contributing](CONTRIBUTING.md) owns commands and [UI quality](UI_QUALITY_PLAYBOOK.md) owns browser review.
 
-## 1) Mode Selection
+## Before editing
 
-Choose one mode per task:
+Start with [Agent Navigation](<../00 Start Here/Agent Navigation.md>). Read the closest matching note, then inspect the implementation. Correct conflicting documentation alongside the change. Prefer a small compatible change. Explain any necessary breaking change and its migration path.
 
-`Quick Patch`
-- Small isolated bug/docs fix.
-- No contract or architecture changes.
+## Validation by scope
 
-`Standard`
-- Multi-file feature/fix.
-- Localized impact in one domain.
+Apply the [contributor checks](CONTRIBUTING.md#choose-the-checks) for all affected areas.
 
-`High-Risk`
-- Auth, persistence rules, API contracts, upload/image pipeline, or cross-domain refactor.
+- **Documentation only** — verify references and examples. Record meaningful vault edits and complete the reflection in the [vault specification](<../00 Start Here/Vault Specification.md>).
+- **Quick patch** — for isolated code fixes, build and run the relevant automated tests.
+- **Standard** — for changes within a domain, cover the affected services, contracts and UI. Keep test fixtures realistic.
+- **High risk** — for authentication, persistence rules, API contracts, uploads or cross-domain refactors, run a full build and server tests, affected client tests and targeted endpoint or manual checks. Report residual risks.
 
-## 2) Per-Mode Validation
+For multi-phase work, build and run relevant tests after each code phase. Resolve failures before continuing. Start with focused checks and run broader gates at the end. For UI changes, inspect the required Playwright screenshots and rerun after fixes until clean or blocked.
 
-Quick Patch:
-- Run `dotnet build MiniPainterHub.sln`.
-- Run at least one relevant automated test command for the impacted area.
+## Delivery
 
-Standard:
-- `dotnet build MiniPainterHub.sln`
-- `dotnet test MiniPainterHub.Server.Tests/MiniPainterHub.Server.Tests.csproj` when backend is touched.
-- `python tools/docs/check-doc-references.py --repo .` when docs, vault notes, agent skills, or referenced code paths are touched.
-
-High-Risk:
-- Full build + server tests.
-- Run `MiniPainterHub.WebApp.Tests` when client service contracts or query composition changed.
-- Targeted endpoint/manual checks for changed flows.
-- Explicitly document residual risks.
-
-## 2.5) UI Change Workflow
-
-If a task touches UI, layout, CSS, responsive behavior, navigation, or shared client presentation:
-- Follow [UI_QUALITY_PLAYBOOK.md](UI_QUALITY_PLAYBOOK.md)
-- Treat Playwright review as mandatory, not optional
-- Run the behavioral smoke suite and the UI review suite
-- Review screenshots before closing the task
-- Fix obvious in-scope defects immediately and rerun the same review scope
-- Repeat until the reviewed scope is clean or a real blocker is documented
-
-Use the repo commands:
-- `npm --prefix e2e run ui-review:scope`
-- `npm --prefix e2e run test:ui-review`
-- `npm --prefix e2e run test:ui-review:full`
-- `npm --prefix e2e run test:smoke`
-
-Default UI review scope:
-- Changed areas + shared shell + one narrow viewport
-
-Escalate to a full app sweep when:
-- global CSS or theme files change
-- `MiniPainterHub.WebApp/Layout/` changes
-- shared UI primitives or shell components change
-- auth shell or navigation composition changes
-
-UI remediation loop:
-1. Resolve the review scope.
-2. Run the required Playwright review.
-3. Inspect screenshots and manifest.
-4. Fix every obvious issue that is in scope for the current task.
-5. Rerun the same review.
-6. Only stop when the scope is clean or a genuine blocker is recorded in the delivery summary.
-
-## 3) Retrieval Strategy
-
-When answering or implementing:
-- Resolve the minimal relevant file scope before reading broadly.
-- Start project-documentation lookup from [Agent Navigation](<../00 Start Here/Agent Navigation.md>).
-- Pull details from the most specific matching doc.
-- If docs and code conflict, follow code and patch docs in same change.
-
-## 4) Robustness Rules
-
-- Prefer additive changes over broad rewrites unless requested.
-- Keep backwards compatibility unless change requires break.
-- For breaking changes, include migration notes in task summary.
-- Keep test fixtures realistic (valid references and constraints).
-- For auth/data-flow/schema changes, update both code and matching docs ([ARCHITECTURE.md](<../20 Engineering/ARCHITECTURE.md>), and [project_structure.txt](<../10 Project/project_structure.txt>) if structure references changed) in the same change.
-- After moving or deleting docs, skills, or documented code paths, run `python tools/docs/check-doc-references.py --repo .`.
-
-## 5) Delivery Template
-
-For each completed task, report:
-- Files changed.
-- Behavioral impact.
-- Validation commands and outcomes.
-- Follow-ups (if any).
-
-For UI tasks also report:
-- which routes/states/viewports were reviewed
-- where the screenshots/report were written
-- whether the review was localized or full-app
-
-## 6) Phase Gates
-
-When implementing a multi-phase feature or fix:
-- Complete one phase at a time.
-- After each code-change phase, run `dotnet build MiniPainterHub.sln` and at least one relevant automated test command before moving on.
-- Prefer narrow test slices first, then broad suite/build gates at the end.
-- If a phase fails validation, fix it before starting the next phase.
+Summarize changed files, behavior, verification results and any remaining work. For UI tasks include the reviewed routes, states, viewports, scope and output location as required by [UI quality](UI_QUALITY_PLAYBOOK.md).

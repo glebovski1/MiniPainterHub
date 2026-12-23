@@ -1,5 +1,7 @@
 # MiniPainterHub Lighthouse And Scroll Progress
 
+> Historical May 2026 targets and results. See [performance guidance](<../../../ObsidianVault/20 Engineering/Blazor WASM Performance Log.md>) and [CI](../../../.github/workflows/ci.yml) for current checks.
+
 ## Goal
 
 Improve end-user performance without lowering artwork quality. Lighthouse green is a release gate, but scroll smoothness and viewer responsiveness are also gates.

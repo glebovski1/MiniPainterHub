@@ -56,9 +56,7 @@ Data layer:
 
 ## 8) Testing Practice
 
-Minimum expected verification for backend-impacting changes:
-- `dotnet build MiniPainterHub.sln`
-- `dotnet test MiniPainterHub.Server.Tests/MiniPainterHub.Server.Tests.csproj`
+Use [Contributing](CONTRIBUTING.md) to choose the validation commands for each affected area.
 
 Test data quality rule:
 - Seed realistic relational data even for EF InMemory tests.
@@ -68,10 +66,4 @@ Test data quality rule:
 
 When code behavior changes, update the matching vault note in `ObsidianVault/` during the same change. Use [Agent Navigation.md](<../00 Start Here/Agent Navigation.md>) for routing.
 
-## 10) Preferred Delivery Format
-
-For each completed task provide:
-- What changed.
-- Why it changed.
-- Validation run.
-- Remaining risks or follow-ups.
+See the [workflow playbook](WORKFLOW_PLAYBOOK.md#delivery) for reporting results.

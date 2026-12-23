@@ -33,7 +33,7 @@ namespace MiniPainterHub.Server.Controllers
         // GET: api/posts?page=1&pageSize=10
         [HttpGet]
         [AllowAnonymous]
-        [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+        [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
         public async Task<ActionResult<PagedResult<PostSummaryDto>>> GetAll(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -57,7 +57,7 @@ namespace MiniPainterHub.Server.Controllers
         // GET: api/posts/5
         [HttpGet("{id}")]
         [AllowAnonymous]
-        [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+        [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
         public async Task<ActionResult<PostDto>> GetById(int id)
         {
             var dto = await _postService.GetByIdAsync(id);
@@ -84,7 +84,7 @@ namespace MiniPainterHub.Server.Controllers
 
         [HttpGet("by-user/{userId}")]
         [AllowAnonymous]
-        [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+        [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
         public async Task<ActionResult<PagedResult<PostSummaryDto>>> GetByAuthor(
             string userId,
             [FromQuery] int page = 1,
@@ -96,7 +96,7 @@ namespace MiniPainterHub.Server.Controllers
 
         [HttpGet("top")]
         [AllowAnonymous]
-        [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+        [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
         public async Task<ActionResult<IReadOnlyList<PostSummaryDto>>> GetTop(
             [FromQuery] int count = 5,
             [FromQuery] int lookbackDays = 60)

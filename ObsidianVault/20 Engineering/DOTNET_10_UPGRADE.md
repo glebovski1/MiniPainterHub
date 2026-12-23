@@ -1,41 +1,36 @@
-# .NET 10 Upgrade
+# .NET 10 upgrade notes
 
-MiniPainterHub now targets `net10.0` across server, client, shared contracts, and test projects.
+**Migration complete.** All six projects in [the solution](../../MiniPainterHub.sln) target `net10.0`. Use this note for SDK, dependency, EF tooling or Blazor boot changes. Update the compatibility notes when those boundaries change.
 
-## References
+## Version sources
 
-- [.NET lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/microsoft-net-and-net-core): .NET 8 LTS ends November 10, 2026; .NET 10 support runs through November 14, 2028.
-- [.NET 10 overview](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/overview): .NET 10 is an LTS release with ASP.NET Core, Blazor, EF Core, SDK, runtime, and library updates.
-- [ASP.NET Core 9 to 10 migration](https://learn.microsoft.com/en-us/aspnet/core/migration/90-to-100?view=aspnetcore-10.0): update `global.json`, TFMs to `net10.0`, and Microsoft ASP.NET Core / EF Core / Extensions packages to `10.0.0` or later.
+- [global.json](../../global.json) selects the SDK and roll-forward policy. Use `dotnet --version` from the repository root to check local resolution.
+- [Directory.Packages.props](../../Directory.Packages.props) owns package pins. The current stack includes EF Core 10, bUnit 2 and Magick.NET. Run `dotnet list MiniPainterHub.sln package --outdated --include-transitive` for a fresh inventory before planning upgrades.
+- [CI](../../.github/workflows/ci.yml) selects the build SDK and seals framework-dependent packages. [Deploy](../../.github/workflows/deploy.yml) consumes a tested Linux package. Check hosted runtime compatibility when changing the target framework.
 
-## Branch Inventory
+## Compatibility checks
 
-- Local SDK: user-local `C:\Users\uslep\.dotnet` SDK `10.0.300`; repo `global.json` requires `10.0.100` with `latestFeature` roll-forward.
-- TFMs: all project files target `net10.0`.
-- CI/deploy: GitHub Actions `setup-dotnet` entries use `10.0.x`.
-- Microsoft package band: `Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.Caching.Memory`, and `System.Text.Json` are pinned to compatible `10.0.5` packages; the outdated inventory shows `10.0.8` patch updates are available.
-- Blazor lazy loading: messaging assemblies remain lazy-loaded, but the form/validation stack and `System.IO.Pipelines` now load at boot because .NET 10 startup paths require `System.Linq.Expressions` and `System.Text.Json` requires `System.IO.Pipelines` before route-level lazy loading can run.
-- Package compatibility was inventoried with `dotnet list MiniPainterHub.sln package --outdated --include-transitive`; notable non-Microsoft upgrade candidates are `Azure.Storage.Blobs`, `FluentValidation`, `SixLabors.ImageSharp`, `Swashbuckle.AspNetCore`, `bunit`, `FluentAssertions`, `coverlet.collector`, and `xunit.runner.visualstudio`, while `Microsoft.NET.Test.Sdk` should be evaluated with the test runner stack.
+1. **Blazor boot.** [The WebApp project](../../MiniPainterHub.WebApp/MiniPainterHub.WebApp.csproj) lazy-loads messaging dependencies. Keep form validation, expression and JSON dependencies available during startup. Test a published build with a cold browser and again with a previously warmed service worker. Open messages after a direct route load.
+2. **Persistence.** Run the [EF tooling check](../30%20Process/CONTRIBUTING.md#ef-tooling-check). Record the executing CLI version and pending-model result in migration reviews.
+3. **Model parity.** The [design-time factory](../../MiniPainterHub.Server/Data/AppDbContextFactory.cs) constructs its own context. A clean comparison with the migration snapshot cannot establish parity with [runtime registration](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) or a deployed schema. The [Identity mismatch](../40%20Design/Product%20Roadmap.md#technical-improvements) remains open. Four login and token columns have design-time lengths of 450 versus 128 at runtime. Check existing values before considering narrower columns.
+4. **Application behavior.** Exercise registration, sign-in, token expiry, authenticated HTTP and SignalR calls, OpenAPI output, image processing and cleanup. Confirm the native media library and policy files in each published package.
 
-## Migration Risks
+## EF tooling upgrades
 
-- Blazor WebAssembly: .NET 10 changes boot/static asset behavior, including inlined boot config, removed `BlazorCacheBootResources`, and framework assembly dependency timing; keep boot-critical JSON/form dependencies out of route lazy loading and verify published app assets plus service-worker behavior.
-- EF Core: EF Core 10 can change translation and query behavior; keep service tests and LocalDB-backed E2E coverage in the gate. Run `dotnet ef migrations has-pending-model-changes` when changing entities or EF package versions; this branch includes an empty `Net10ModelSnapshot` migration to update EF snapshot metadata.
-- Identity/JWT: ASP.NET Core Identity and JWT bearer packages moved to the 10.0 line; verify login, logout, expired-token cleanup, and authorized API/SignalR calls.
-- Swashbuckle/OpenAPI: current Swashbuckle remains non-Microsoft and should be validated against ASP.NET Core 10 before production deployment.
-- ImageSharp: ImageSharp 4.x is available but not adopted in this branch; keep image upload, processing, rollback, and delete-cleanup tests in the gate.
-- bUnit: bUnit 2.x is available but not adopted in this branch; keep viewer/auth component tests in the gate before changing bUnit separately.
-- CI/deploy runtime: App Service, local dev machines, and GitHub runners must have .NET 10 SDK/runtime availability before the branch can ship.
+The [server manifest](../../MiniPainterHub.Server/.config/dotnet-tools.json) pins `dotnet-ef` 10.0.14 with roll-forward disabled. The [shared helper](../../tools/cloud/check_ef_tooling.py) reads the exact `Microsoft.EntityFrameworkCore` version from [central package settings](../../Directory.Packages.props). It checks both the pin and the actual local executable. The .NET SDK and global tools have independent versions.
 
-## Required Gates
+1. Review the runtime, design, provider and related EF package pins together. Update the central packages and server CLI pin in the same change. The helper compares only the base EF Core package with the CLI.
+2. Run the [contributor check](../30%20Process/CONTRIBUTING.md#ef-tooling-check) with a fresh build. Investigate restore errors or model differences before proceeding. Keep any schema changes under separate review.
+3. Include the helper, manifest and [CI workflow](../../.github/workflows/ci.yml) when publishing. Verify the Linux build job reports the expected version and checks the model after the Release build. Keep the separate SQL Server migration and constraint tests.
 
-- `dotnet restore MiniPainterHub.sln`
-- `dotnet format MiniPainterHub.sln --verify-no-changes --verbosity minimal --no-restore`
-- `dotnet build MiniPainterHub.sln --configuration Release --no-restore /warnaserror`
-- `dotnet test MiniPainterHub.Server.Tests/MiniPainterHub.Server.Tests.csproj --configuration Release --no-build`
-- `dotnet test MiniPainterHub.WebApp.Tests/MiniPainterHub.WebApp.Tests.csproj --configuration Release --no-build`
-- `dotnet ef migrations has-pending-model-changes --project MiniPainterHub.Server/MiniPainterHub.Server.csproj --startup-project MiniPainterHub.Server/MiniPainterHub.Server.csproj`
-- `npm --prefix e2e ci`
-- `npm --prefix e2e run test:smoke`
-- `npm --prefix e2e run test:ui-review`
-- `dotnet list MiniPainterHub.sln package --vulnerable --include-transitive`
+### P2 local validation
+
+**22 December 2026.** An isolated Windows source copy with an empty global tool list resolved 10.0.14. Both the developer command and CI command reported no pending design-time changes. A stale 8.0.8 manifest failed before restore. Simulated restore failure, executing-version mismatch and pending changes also failed the check.
+
+The Release build produced zero warnings and errors. All 541 non-SQL Server tests and 345 WebApp tests passed. The generated idempotent SQL script covered all 22 migrations and was never applied. Hashes matched for all 44 files in the migrations directory, including the snapshot. The machine's global EF CLI stayed at 10.0.8.
+
+The revised CI step remains unpublished. This run did not execute hosted CI or SQL Server integration tests. Script generation alone cannot verify migration execution against existing data.
+
+## Validation
+
+Run the [build, formatting, SQL, component and coverage checks](<../30 Process/CONTRIBUTING.md>), `dotnet list MiniPainterHub.sln package --vulnerable --include-transitive`, [browser smoke](../../e2e/README.md) and [UI review](<../30 Process/UI_QUALITY_PLAYBOOK.md>). Use the [performance guide](<Blazor WASM Performance Log.md>) for startup changes.
