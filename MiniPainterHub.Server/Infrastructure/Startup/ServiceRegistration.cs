@@ -12,12 +12,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -88,6 +90,9 @@ public partial class Program
 
         builder.Services.AddDefaultIdentity<ApplicationUser>(o =>
         {
+            // Use SQL Server's key convention (nvarchar(450)), as in AddAdminModeration
+            // and the design-time context. AddDefaultIdentity otherwise forces 128.
+            o.Stores.MaxLengthForKeys = 0;
             o.SignIn.RequireConfirmedEmail = builder.Configuration.GetValue<bool>("EmailConfirmation:Enabled");
             o.User.RequireUniqueEmail = true;
             o.Lockout.AllowedForNewUsers = true;
@@ -283,7 +288,8 @@ public partial class Program
     private static void AddFrameworkServices(WebApplicationBuilder builder)
     {
         DataProtectionConfiguration.Configure(builder.Services, builder.Configuration,
-            builder.Environment.ContentRootPath, IsLocalToolingEnvironment(builder.Environment));
+            builder.Environment.ContentRootPath, IsLocalToolingEnvironment(builder.Environment),
+            requireSharedKeys: OperatingSystem.IsLinux() && builder.Environment.IsProduction());
 
         ConfigureForwardedHeaders(builder);
         builder.Services.AddHttpContextAccessor();
@@ -292,12 +298,25 @@ public partial class Program
             builder.Configuration.GetValue<int?>("DatabasePerformance:PublicCacheSeconds") ?? 10,
             1,
             60);
+        builder.Services.AddSingleton<ProjectVisibilityRevision>();
         builder.Services.AddOutputCache(options =>
         {
-            options.AddPolicy(OutputCachePolicies.PublicDatabaseShort, policy => policy
+            void ConfigurePublicCache(OutputCachePolicyBuilder policy) => policy
                 .Expire(TimeSpan.FromSeconds(publicCacheSeconds))
                 .SetVaryByQuery("*")
-                .Tag("public-database"));
+                .Tag("public-database");
+
+            options.AddPolicy(OutputCachePolicies.PublicDatabaseShort, ConfigurePublicCache);
+            options.AddPolicy(OutputCachePolicies.PublicProjectData, policy =>
+            {
+                ConfigurePublicCache(policy);
+                policy.VaryByValue(context =>
+                {
+                    var revision = context.RequestServices.GetRequiredService<ProjectVisibilityRevision>();
+                    return new KeyValuePair<string, string>("public-revision",
+                        FormattableString.Invariant($"{revision.Value}:{revision.CommentRevision}"));
+                });
+            });
         });
         builder.Services.AddControllers();
         builder.Services.AddSignalR();
@@ -402,8 +421,18 @@ public partial class Program
             return;
         }
 
+        // Host filtering validates Host separately, before middleware can replace it.
+        var hosts = (builder.Configuration["AllowedHosts"] ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (builder.Environment.IsProduction() && (hosts.Length == 0 ||
+            hosts.Any(host => Uri.CheckHostName(host) != UriHostNameType.Dns || host.Contains('*'))))
+        {
+            throw new InvalidOperationException("Production forwarding requires explicit DNS names in AllowedHosts.");
+        }
+
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
+            options.AllowedHosts = hosts;
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
                 | ForwardedHeaders.XForwardedProto
                 | ForwardedHeaders.XForwardedHost;

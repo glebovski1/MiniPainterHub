@@ -23,7 +23,7 @@ public sealed class HobbyProjectsController : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
-    [OutputCache(PolicyName = OutputCachePolicies.PublicDatabaseShort)]
+    [OutputCache(PolicyName = OutputCachePolicies.PublicProjectData)]
     public async Task<ActionResult<PagedResult<HobbyProjectSummaryDto>>> GetAll([FromQuery] HobbyProjectQueryDto query) =>
         Ok(await _projectService.GetAllAsync(query));
 

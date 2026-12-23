@@ -396,7 +396,34 @@ public class AuthenticationTests
         return completion.Task;
     }
 
-    private static string CreateJwtToken(IReadOnlyDictionary<string, object?> payload)
+    [Theory]
+    [InlineData("another", 5)]
+    [InlineData("owner", -5)]
+    [InlineData("", 5)]
+    public async Task ComposerRequests_RejectWrongOrExpiredBearerBeforeSending(string id, int minutes)
+    {
+        var handler = new RecordingHttpMessageHandler();
+        var tokens = new RecordingTokenStore
+        {
+            Token = CreateJwtToken(new Dictionary<string, object?>
+            {
+                [ClaimTypes.NameIdentifier] = id,
+                ["exp"] = DateTimeOffset.UtcNow.AddMinutes(minutes).ToUnixTimeSeconds()
+            })
+        };
+        var api = new ApiClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test/") },
+            new NotificationRecorder(), tokenStore: tokens);
+        var posts = new PostService(api);
+        var projects = new HobbyProjectService(api);
+        using var photos = new MultipartFormDataContent();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => posts.CreateAsync(new(), "owner"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => posts.CreateWithImageAsync(photos, "owner"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => projects.CreateAsync(new(), "owner"));
+        handler.Requests.Should().BeEmpty();
+    }
+
+    internal static string CreateJwtToken(IReadOnlyDictionary<string, object?> payload)
     {
         static string Encode(object value)
         {

@@ -289,8 +289,8 @@ internal sealed class StubPostService : IPostService
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize) => GetFollowingFeedHandler(page, pageSize);
     public Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet) => GetTopPostsHandler(count, timeOffcet);
     public Task<PostDto> GetByIdAsync(int id) => GetByIdHandler(id);
-    public Task<PostDto> CreateAsync(CreatePostDto dto) => CreateHandler(dto);
-    public Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content) => CreateWithImageHandler(content);
+    public Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner) => CreateHandler(dto);
+    public Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner) => CreateWithImageHandler(content);
 }
 
 internal sealed class StubPostViewerService : IPostViewerService
@@ -572,7 +572,7 @@ internal sealed class StubHobbyProjectService : IHobbyProjectService
     public Task<ApiResult<PagedResult<HobbyProjectEntryDto>?>> GetDiaryAsync(int projectId, int page, int pageSize) => GetDiaryHandler(projectId, page, pageSize);
     public Task<ApiResult<PagedResult<HobbyProjectEntryDto>?>> GetShowcaseAsync(int projectId, int page, int pageSize) => GetShowcaseHandler(projectId, page, pageSize);
     public Task<ApiResult<PagedResult<PostSummaryDto>?>> GetAvailablePostsAsync(int projectId, string? search, int page, int pageSize) => GetAvailablePostsHandler(projectId, search, page, pageSize);
-    public Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request) => CreateHandler(request);
+    public Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request, string draftOwner) => CreateHandler(request);
     public Task<ApiResult<HobbyProjectDto?>> UpdateAsync(int projectId, UpdateHobbyProjectDto request) => UpdateHandler(projectId, request);
     public Task<ApiResult<HobbyProjectDto?>> UpdateStatusAsync(int projectId, UpdateHobbyProjectStatusDto request) => UpdateStatusHandler(projectId, request);
     public Task<ApiResult<HobbyProjectDto?>> ArchiveAsync(int projectId) => ArchiveHandler(projectId);

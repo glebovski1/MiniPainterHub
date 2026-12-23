@@ -1,66 +1,38 @@
-MiniPainterHub Project Structure (updated 2026-04-18)
+MiniPainterHub source map
 
-This map focuses on source and workflow-critical paths. Build output folders (bin/obj) are intentionally omitted.
+Use this selective map to find the owner of a change. Update it when an entry
+point or responsibility moves. For implementation details see ../20 Engineering/ARCHITECTURE.md.
 
-MiniPainterHub/
-|-- AGENT.md
-|-- AGENTS.md
-|-- README.md
-|-- MiniPainterHub.sln
-|-- ObsidianVault/
-|   |-- 00 Start Here/
-|   |-- 10 Project/
-|   |-- 20 Engineering/
-|   |-- 30 Process/
-|   |-- 40 Design/
-|   |-- 50 Visual Assets/
-|-- .agents/
-|   |-- skills/
-|       |-- context-scope-guard/
-|-- MiniPainterHub.Common/
-|   |-- Auth/
-|   |-- DTOs/
-|-- MiniPainterHub.Server/
-|   |-- Controllers/
-|   |-- Data/
-|   |-- DTOs/
-|   |-- Entities/
-|   |-- ErrorHandling/
-|   |-- Exceptions/
-|   |-- Identity/
-|   |-- Imaging/
-|   |-- Migrations/
-|   |-- OpenAPIOperationFilter/
-|   |-- Options/
-|   |-- Services/
-|       |-- Images/
-|       |-- Interfaces/
-|       |-- Models/
-|   |-- Program.cs
-|-- MiniPainterHub.Server.Tests/
-|   |-- Controllers/
-|   |-- Data/
-|   |-- ErrorHandling/
-|   |-- Infrastructure/
-|   |-- OpenApi/
-|   |-- Services/
-|-- MiniPainterHub.WebApp/
-|   |-- Layout/
-|   |-- Pages/
-|   |-- Services/
-|       |-- Http/
-|       |-- Interfaces/
-|       |-- Notifications/
-|   |-- Shared/
-|   |-- wwwroot/
-|-- MiniPainterHub.WebApp.Tests/
-|   |-- Infrastructure/
-|   |-- Pages/
-|   |-- Services/
-|   |-- Shared/
-|-- e2e/
-|-- tools/
-|   |-- cloud/
-|   |-- coverage/
-|   |-- skills/
-|-- artifacts/
+Root
+  README.md                        Product tour and local startup
+  AGENT.md, AGENTS.md               Project context pointers
+  MiniPainterHub.sln                Six .NET projects
+  global.json                       SDK selection
+  Directory.Packages.props          Shared package versions
+  ObsidianVault/00 Start Here/      Durable project knowledge
+  docs/                             Historical and task-specific material
+
+Application
+  MiniPainterHub.Common/            Shared Auth and DTOs
+  MiniPainterHub.Server/
+    Program.cs                      Composition entry point
+    Infrastructure/Startup/         Registration, database, middleware, SEO and health
+    Controllers/                    HTTP API
+    Services/, Features/            Business rules and feature helpers
+    Entities/, Data/, Migrations/   Persistence, Identity, schema and seeders
+    Imaging/, Services/Images/      Decode policy, variants and storage
+    Realtime/, Middleware/          Chat and request handling
+  MiniPainterHub.WebApp/
+    Pages/, Layout/, Shared/        Routed screens, shell and reusable UI
+    Services/                       API clients, auth, notifications and performance
+    wwwroot/                        Styles, scripts and static assets
+
+Verification and delivery
+  MiniPainterHub.Server.Tests/      Backend and SQL Server tests
+  MiniPainterHub.WebApp.Tests/      Client and bUnit tests
+  MiniPainterHub.LoadTests/         NBomber scenarios
+  e2e/                              Playwright, UI review and performance scripts
+  assets/dev-seed/                  Demo avatars and post images
+  .github/workflows/                CI and production deployment
+  tools/                            Documentation, cloud and coverage checks
+  infra/                            Infrastructure definitions

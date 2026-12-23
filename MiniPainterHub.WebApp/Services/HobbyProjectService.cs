@@ -40,8 +40,8 @@ public sealed class HobbyProjectService : IHobbyProjectService
         _api.SendForResultAsync<PagedResult<PostSummaryDto>?>(
             new HttpRequestMessage(HttpMethod.Get, BuildAvailablePostsRoute(projectId, search, page, pageSize)));
 
-    public Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request) =>
-        SendMutationAsync(HttpMethod.Post, BaseRoute, request);
+    public Task<ApiResult<HobbyProjectDto?>> CreateAsync(CreateHobbyProjectDto request, string draftOwner) =>
+        SendMutationAsync(HttpMethod.Post, BaseRoute, request, new ApiRequestOptions { DraftOwner = draftOwner });
 
     public Task<ApiResult<HobbyProjectDto?>> UpdateAsync(int projectId, UpdateHobbyProjectDto request) =>
         SendMutationAsync(HttpMethod.Put, $"{BaseRoute}/{projectId}", request);
@@ -77,11 +77,11 @@ public sealed class HobbyProjectService : IHobbyProjectService
     private Task<ApiResult<HobbyProjectDto?>> SendMutationAsync(HttpMethod method, string route) =>
         _api.SendForResultAsync<HobbyProjectDto?>(new HttpRequestMessage(method, route));
 
-    private Task<ApiResult<HobbyProjectDto?>> SendMutationAsync<TRequest>(HttpMethod method, string route, TRequest request) =>
+    private Task<ApiResult<HobbyProjectDto?>> SendMutationAsync<TRequest>(HttpMethod method, string route, TRequest request, ApiRequestOptions? options = null) =>
         _api.SendForResultAsync<HobbyProjectDto?>(new HttpRequestMessage(method, route)
         {
             Content = ApiClient.CreateJsonContent(request)
-        });
+        }, options);
 
     private static string BuildAvailablePostsRoute(int projectId, string? search, int page, int pageSize)
     {

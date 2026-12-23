@@ -111,6 +111,7 @@ internal sealed class RecordingJsRuntime : IJSRuntime
 {
     public List<JsInvocation> Invocations { get; } = new();
 
+    public bool BlockDraftStorage { get; init; }
     public Dictionary<string, string?> LocalStorage { get; } = new(StringComparer.Ordinal);
 
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
@@ -120,6 +121,10 @@ internal sealed class RecordingJsRuntime : IJSRuntime
     {
         var copiedArgs = args is null ? Array.Empty<object?>() : (object?[])args.Clone();
         Invocations.Add(new JsInvocation(identifier, copiedArgs));
+        if (BlockDraftStorage && copiedArgs.Length > 0 && copiedArgs[0] is string storageKey && storageKey.Contains("Draft.v2."))
+        {
+            throw new JSException("Draft storage unavailable");
+        }
 
         object? result = identifier switch
         {

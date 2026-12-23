@@ -9,6 +9,8 @@ using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Authorization;
+using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MiniPainterHub.Common.DTOs;
@@ -21,7 +23,45 @@ namespace MiniPainterHub.WebApp.Tests.Pages.Posts;
 
 public class CreateTests : BunitContext
 {
-    private const string DraftStorageKey = "minipainterhub.createPostDraft.v1";
+    private const string DraftStorageKey = "minipainterhub.createPostDraft.v2.user-1";
+
+    [Fact]
+    public void Draft_DoesNotAdoptLegacyOrAnotherAuthorsPost()
+    {
+        var js = AddComposerStubs();
+        const string other = "minipainterhub.createPostDraft.v2.other";
+        const string legacy = "minipainterhub.createPostDraft.v1";
+        js.LocalStorage[legacy] = js.LocalStorage[other] = """{"title":"Private post"}""";
+        var cut = Render<Create>();
+        cut.Find("[data-testid='create-post-title']").GetAttribute("value").Should().BeNullOrEmpty();
+        cut.Find("[data-testid='create-post-title']").Change("My own post");
+        js.Invocations.Should().NotContain(call => call.Identifier == "localStorage.getItem" && call.Arguments.Contains(legacy));
+        js.LocalStorage[other].Should().Contain("Private post");
+        js.LocalStorage[DraftStorageKey].Should().Contain("My own post");
+    }
+
+    private sealed class PendingAccount : AuthenticationStateProvider
+    {
+        public TaskCompletionSource<AuthenticationState> State { get; } = new();
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => State.Task;
+    }
+
+    [Fact]
+    public void Draft_WaitsForTheOriginalAccountBeforeRestoring()
+    {
+        var js = AddComposerStubs();
+        js.LocalStorage[DraftStorageKey] = """{"title":"Delayed account"}""";
+        var auth = new PendingAccount();
+        Services.AddSingleton<AuthenticationStateProvider>(auth);
+        var cut = Render<Create>();
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.Uri.Should().NotEndWith("/login");
+        cut.FindAll("[data-testid='create-post-draft-restored']").Should().BeEmpty();
+        auth.State.SetResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, "user-1") }, "test"))));
+        cut.WaitForAssertion(() =>
+            cut.Find("[data-testid='create-post-title']").GetAttribute("value").Should().Be("Delayed account"));
+    }
 
     [Fact]
     public void RendersCreatePostFormWithStableSelectors()
@@ -40,6 +80,23 @@ public class CreateTests : BunitContext
         cut.Find("[data-testid='create-post-upload-zone']").Should().NotBeNull();
         cut.Find("[data-testid='create-post-readiness']").Should().NotBeNull();
         cut.Find("[data-testid='create-post-submit']").Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Submit_WhenDraftStorageIsBlocked_StillPublishes()
+    {
+        this.SetAuthenticatedUser("user-1", "painter");
+        Services.AddSingleton<IJSRuntime>(new RecordingJsRuntime { BlockDraftStorage = true });
+        this.AddSearchStub();
+        this.AddPostStub(new StubPostService
+        {
+            CreateHandler = _ => Task.FromResult(new PostDto { Id = 321 })
+        });
+        var cut = Render<Create>();
+        cut.Find("[data-testid='create-post-title']").Change("A new title");
+        cut.Find("[data-testid='create-post-content']").Change("Another layer of paint");
+        await cut.Find("[data-testid='create-post-form']").SubmitAsync();
+        Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/posts/321");
     }
 
     [Fact]
@@ -337,6 +394,30 @@ public class CreateTests : BunitContext
     }
 
     [Fact]
+    public async Task PhotoPreviews_RevokeOnlyRemovedReplacedOrDisposedUrls()
+    {
+        this.AddPostStub(new StubPostService());
+        this.AddSearchStub(new StubSearchService());
+        this.SetAuthenticatedUser("user-1", "painter");
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var previews = JSInterop.Setup<string?[]>("domHelpers.createPhotoPreviews", _ => true);
+        previews.SetResult(["blob:first", "blob:second"]);
+        var cut = Render<Create>();
+        cut.FindComponent<InputFile>().UploadFiles(CreateImage("one.png", "image/png"), CreateImage("two.png", "image/png"));
+        cut.Find("[data-testid='create-post-image-move-down']").Click();
+        cut.Find("[data-testid='create-post-live-preview'] img").GetAttribute("src").Should().Be("blob:second");
+        JSInterop.Invocations.Should().NotContain(call => call.Identifier == "URL.revokeObjectURL");
+
+        cut.Find("[data-testid='create-post-image-remove']").Click();
+        cut.Find("[data-testid='create-post-live-preview'] img").GetAttribute("src").Should().Be("blob:first");
+        previews.SetResult(["blob:replacement"]);
+        cut.FindComponent<InputFile>().UploadFiles(CreateImage("new.webp", "image/webp"));
+        await cut.InvokeAsync(async () => await cut.Instance.DisposeAsync());
+        JSInterop.Invocations.Where(call => call.Identifier == "URL.revokeObjectURL")
+            .Select(call => call.Arguments[0]).Should().Equal("blob:second", "blob:first", "blob:replacement");
+    }
+
+    [Fact]
     public async Task Submit_WithImages_UsesDisplayedOrderAndClearsDraft()
     {
         var imageNames = new List<string>();
@@ -581,6 +662,7 @@ public class CreateTests : BunitContext
 
     private RecordingJsRuntime AddComposerStubs(StubPostService? postStub = null, StubSearchService? searchStub = null)
     {
+        this.SetAuthenticatedUser("user-1", "painter");
         var js = new RecordingJsRuntime();
         Services.AddSingleton<IJSRuntime>(js);
         this.AddPostStub(postStub);

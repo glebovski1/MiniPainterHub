@@ -1,5 +1,7 @@
 # Main Painter Hub — Deep Evaluation Report
 
+> Historical .NET 8 audit. For .NET 10 startup and current service boundaries, see [Architecture](<../../ObsidianVault/20 Engineering/ARCHITECTURE.md>).
+
 ## Executive Summary
 At the time of this audit, MiniPainterHub was a mature .NET 8 full-stack social/art platform (Blazor WASM + ASP.NET Core API + EF Core + Identity + SignalR) with unusually strong test coverage and CI discipline for a portfolio product. The architecture was mostly coherent and service-oriented, but growth risk was concentrated in `Program.cs` composition complexity, route-first UI organization, and mixed content/design token governance between code and vault docs.
 

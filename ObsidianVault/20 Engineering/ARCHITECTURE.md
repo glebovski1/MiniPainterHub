@@ -1,118 +1,54 @@
 # MiniPainterHub Architecture
 
-This document is the architecture source of truth for the current `MiniPainterHub` codebase.
-If implementation and this file diverge, update this file as part of the same change.
+Use this note to trace a request from the browser to storage and to check domain rules before changing a contract. Update it when startup, API boundaries, persistence or a major client workflow changes. Use the [source map](<../10 Project/project_structure.txt>) for folders, [Deployment](DEPLOYMENT.md) for hosted settings and [contributor checks](<../30 Process/CONTRIBUTING.md>) for validation.
 
-Purpose: own the implemented solution structure, runtime boundaries, persistence model, API surface, and client composition.
+## 1) Solution overview
 
-When to read: architecture changes, cross-cutting feature work, persistence or API design, deployment-impact review, and test planning.
+[MiniPainterHub.sln](../../MiniPainterHub.sln) includes the ASP.NET Core host, Blazor WebAssembly client, shared contracts, two test projects and the NBomber load harness. All target .NET 10.
 
-Update triggers: entities or relationships change, APIs or services are added or removed, startup/runtime composition changes, or a major client workflow is introduced.
+Interactive requests flow from the Blazor client through an HTTP controller and domain services to EF Core and SQL Server. SignalR delivers chat updates. Public page requests can receive HTML metadata and a content snapshot before Blazor starts.
 
-Related notes:
-- [CODE_STYLE.md](CODE_STYLE.md)
-- [BEST_PRACTICES.md](<../30 Process/BEST_PRACTICES.md>)
-- [ANTI_PATTERNS.md](<../30 Process/ANTI_PATTERNS.md>)
-- [CONTRIBUTING.md](<../30 Process/CONTRIBUTING.md>)
+Jump to [startup](#startup-and-request-order), [accounts](#authentication-and-authorization), [project rules](#hobby-project-invariants), [API map](#4-api-map), [media](#5-image-processing-and-storage), [client](#7-client-architecture) or [verification](#8-verification-boundaries).
 
-## 1) Solution Overview
+## 2) Backend composition
 
-`MiniPainterHub` is a .NET 10 solution with:
+### Startup and request order
 
-- `MiniPainterHub.Server`: ASP.NET Core backend API + static host for Blazor WebAssembly.
-- `MiniPainterHub.WebApp`: Blazor WebAssembly client.
-- `MiniPainterHub.Common`: shared DTO/auth contracts used by server and client.
-- `MiniPainterHub.Server.Tests`: server unit/integration-style tests.
-- `MiniPainterHub.WebApp.Tests`: bUnit component tests for Blazor UI behavior.
-- `MiniPainterHub.LoadTests`: NBomber API/load smoke and event-spike scenarios.
+[Program.cs](../../MiniPainterHub.Server/Program.cs) initializes the raster policy, creates the host and loads `appsettings.Local.json` followed by `appsettings.Local.{Environment}.json` after the default configuration sources. Those files can override environment variables. Publishing excludes local settings. Explicit development commands run before normal startup and then exit.
 
-High-level runtime flow:
+The [startup files](../../MiniPainterHub.Server/Infrastructure/Startup/) divide responsibility as follows.
 
-`Browser (Blazor WASM) -> API controllers -> Services -> AppDbContext (EF Core + Identity) -> SQL Server/InMemory`
+| File | Responsibility |
+| --- | --- |
+| `ServiceRegistration.cs` | Hosted configuration validation, EF, Identity, authentication, traffic limits, media and domain services |
+| `ApplicationStartup.cs` and `DatabaseStartup.cs` | Database target, migration checks, local schema recovery and seeding |
+| `DevelopmentCommands.cs` | Development-only demo reset and avatar generation. Read the [reset warning](../10%20Project/README.md#demo-data) first. |
+| `StaticAssetPipeline.cs` | Boot manifest, cache and response headers, production debug-symbol blocking |
+| `HealthEndpoints.cs` | `/healthz` and `/healthz/live` for liveness. `/healthz/ready` checks database connectivity, migrations, image storage and hosted settings. |
+| `PublicSeoEndpoints.cs` | Canonical redirect, robots, sitemap and GET/HEAD fallback using `PublicSeoDocumentService` and `PublicSeoShellRenderer` |
 
-## 2) Backend Composition (`MiniPainterHub.Server`)
+[HttpPipeline.cs](../../MiniPainterHub.Server/Infrastructure/Startup/HttpPipeline.cs) configures these stages in order.
 
-### 2.1 Hosting and Pipeline
+1. Optional forwarded headers, then Development Swagger and WASM debugging or HSTS elsewhere.
+2. Exception handling, HTTPS and canonical redirects, compression and static asset header policy.
+3. Routing, database metrics, authentication, rate limiting, site activity and maintenance checks.
+4. Boot manifest, Blazor assets, local images where applicable and static files.
+5. Authorization and output caching, then controllers, `/hubs/chat`, health checks, the conditional test reset and public SEO endpoints.
 
-Primary entry point: `MiniPainterHub.Server/Program.cs`.
+### Environment boundaries
 
-`Program.cs` is the composition orchestrator only. Startup implementation is split under
-`MiniPainterHub.Server/Infrastructure/Startup`:
-- `ServiceRegistration.cs` owns framework, auth, image infrastructure, and domain service registration.
-- `ApplicationStartup.cs` owns local/production database startup and seeding.
-- `HttpPipeline.cs` owns middleware ordering, static files, endpoint mapping, and test-support reset routing.
+- Development and Lighthouse use local images and `DataSeeder.SeedAsync`. Relational startup applies migrations. A duplicate `AspNetRoles` schema error can trigger database recreation when `Database:RecreateOnSchemaConflict` is enabled (default). Linux local tooling uses EF InMemory when the connection targets LocalDB. This fallback provides neither persistence across restarts nor SQL migration coverage.
+- Hosted environments validate required configuration and use Azure Blob Storage for media. Production startup blocks pending migrations by default, then runs `SeedAdminAsync` when schema checks succeed. Operators apply schema changes separately from the deploy workflow. `Database:AutoMigrateOnStartup` is an emergency single-instance override.
 
-Configured middleware (in order):
+### Services and feature boundaries
 
-1. Exception handling (`UseExceptionHandler`)
-2. HTTPS redirection
-3. Routing (`UseRouting`)
-4. Per-request EF command count and database-duration telemetry (`DatabaseMetricsMiddleware`)
-5. Authentication (`UseAuthentication`)
-6. Rate limiting (`UseRateLimiter`)
-7. Maintenance gate (`UseMiddleware<MaintenanceModeMiddleware>`)
-8. Static file and Blazor framework files
-9. Authorization (`UseAuthorization`)
-10. Output caching for explicitly selected anonymous database reads (`UseOutputCache`)
-11. API controller mapping (`MapControllers`)
-12. SignalR hub mapping (`MapHub<ChatHub>("/hubs/chat")`)
-13. SPA fallback (`MapFallbackToFile("index.html")`)
-14. Health endpoints (`/healthz`, `/healthz/live`, `/healthz/ready`)
-
-Development-only:
-- Swagger UI
-- WebAssembly debugging
-- Relational DB startup uses `Database.MigrateAsync()`, with guarded recovery for legacy local schemas where Identity tables already exist but migration history does not. When this specific conflict is detected, Development recreates the DB and reapplies migrations (`Database:RecreateOnSchemaConflict`, default `true`).
-- `DataSeeder.SeedAsync(...)`
-- Explicit maintenance commands in `Program.cs`:
-  - `--seed-dev-content --avatars-dir <path>` resets the development DB/local image storage and recreates seeded users, profiles, posts, comments, and avatars through `DevelopmentContentSeeder`.
-  - `--seed-dev-content --avatars-dir <path> --post-images-dir <path>` attaches images only to seed posts that declare an explicit source filename. The current five title-to-file mappings are deterministic, unmatched posts remain image-free, and startup fails before the reset when a declared file is missing.
-  - `--generate-dev-avatars --avatars-dir <path>` refreshes only the seed avatar assets and existing seed-user avatar URLs without reseeding the rest of the database.
-- `DevelopmentContentSeeder` also seeds deterministic cross-user comments, follow relationships, direct-message conversations, and three projects built from existing seeded posts: active army and terrain diaries plus a completed army showcase. Project fixtures do not duplicate post content or image rows.
-
-Production-only:
-- HSTS
-- Pending EF migrations fail startup unless `Database:AutoMigrateOnStartup=true` is explicitly enabled for an emergency single-instance rollout. Normal production migration application belongs to the deployment workflow before the app starts.
-- `DataSeeder.SeedAdminAsync(...)`
-
-### 2.2 Dependency Injection and Service Layer
-
-Business logic is being modularized as a monolith. Legacy service entry points remain in
-`MiniPainterHub.Server/Services` behind interfaces in `Services/Interfaces`, while extracted
-feature-owned helpers live under `MiniPainterHub.Server/Features`.
-
-Current extracted backend feature modules:
-- `Features/Tags`: shared tag text normalization, slug creation, and bounded deterministic collision resolution for posts, search, and seeders. New-tag writes query only candidate slugs instead of loading the complete slug table.
-- `Features/Media`: post image upload limits and validation.
-- `Features/Pagination`: shared page/page-size validation for public list endpoints (`MaxPageSize = 100`).
-- `Features/Posts`: post DTO/projection mapping.
-
-Registered scoped domain services:
-- `IProfileService -> ProfileService`
-- `IPostService -> PostService`
-- `IHobbyProjectService -> HobbyProjectService` with the same scoped implementation exposed as `IHobbyProjectPostLinker` for atomic post/project creation without circular service dependencies
-- `ICommentService -> CommentService`
-- `ILikeService -> LikeService`
-- `IAccountRestrictionService -> AccountRestrictionService`
-- `IModerationService -> ModerationService`
-- `ISearchService -> SearchService`
-- `IReportService -> ReportService`
-- `IFollowService -> FollowService`
-- `IConversationService -> ConversationService`
-- `IPaintingGuideService -> PaintingGuideService`
-- `IMaintenanceBypassService -> MaintenanceBypassService` (singleton, cookie issuance/validation)
-- `DevelopmentContentSeeder` for explicit development-only sample content/avatar maintenance commands
+[Services](../../MiniPainterHub.Server/Services/) own business rules, permissions and persistence. [Features](../../MiniPainterHub.Server/Features/) groups conversation keys, upload validation, pagination, post mapping and image attachment, SEO and tag normalization. See [service registration](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) for actual lifetimes. Most domain services are scoped. The site activity tracker, maintenance bypass, chat notifier and upload limiter are singletons.
 
 Hobby Project responsibilities stay behind two interfaces:
 - `IHobbyProjectService` owns public and owner projections, metadata and status changes, archive/restore, existing-post linking and confirmed moves, milestone changes, showcase ordering, cover selection, and project limits.
-- `IHobbyProjectPostLinker` is the narrow integration boundary used by `PostService` to validate a selected project before image processing and stage the post plus project entry in the same EF unit of work. Its rollback hook restores completed-project lifecycle state when later image storage fails.
+- `IHobbyProjectPostLinker` checks the owner, project eligibility, entry limit and milestone before photo processing. Linking checks them again after storage. The entry and any reopening of a completed project are saved with the post.
 
-Image infrastructure:
-- `IImageProcessor -> ImageProcessor`
-- `IImageService` + `IImageStore`:
-  - Development: `LocalImageService`
-  - Non-development: `AzureBlobImageService`
-- `IUploadConcurrencyLimiter -> UploadConcurrencyLimiter` gates expensive upload/image-processing work per user/IP and globally.
+`IImageProcessor` creates variants. `IImageService` and `IImageStore` resolve to the same local or Azure implementation. `IUploadConcurrencyLimiter` limits simultaneous processing by user/IP and globally.
 
 Traffic shaping:
 - `TrafficShapingOptions` configures fixed-window rate limits for auth, email registration/resend, search, write, upload, and realtime handshake traffic.
@@ -120,72 +56,54 @@ Traffic shaping:
 - Auth uses both the auth rate-limit policy and Identity lockout (`5` failed attempts for `15` minutes by default).
 
 Database load controls:
-- `DatabasePerformanceOptions` owns the excessive-command warning threshold, accumulated database-time threshold, and the public cache duration (10 seconds by default).
+- `DatabasePerformanceOptions` configures command count and duration warnings. `DatabasePerformance:PublicCacheSeconds` defaults to 10 seconds and is clamped to 1–60 at registration.
 - The EF command interceptor records counts and elapsed database time without logging SQL text or parameters; request middleware emits histograms and a structured warning only when configured thresholds are crossed.
 - Explicit public search, post, project-list, guide, and news reads use a query-varying output-cache policy. The default ASP.NET output-cache policy excludes authenticated, non-GET/HEAD, non-200, and cookie-setting responses.
-- Project and search reads page and project scalar projections in SQL, then load only bounded cover candidates. Search overview uses bounded result queries without pagination counts.
+- Project list and project search queries page scalar fields in SQL before loading a bounded set of cover candidates. Search overview uses bounded result queries without pagination counts.
 
-### 2.3 Authentication and Authorization
+### Authentication and authorization
 
 Authentication model:
 - ASP.NET Core Identity (`ApplicationUser`) backed by `AppDbContext`.
 - JWT bearer authentication (`AddAuthentication().AddJwtBearer(...)`).
-- `IJwtTokenIssuer` issues the same role-bearing application JWT after password or external authentication.
+- `IJwtTokenIssuer` issues the same kind of role-bearing JWT after password or external authentication.
 - Google and Discord use explicit ASP.NET Core external-provider challenges while JWT bearer remains the default API authentication and challenge scheme. Discord uses the built-in generic OAuth handler with only `identify` and `email` scopes.
 - Provider identities are stored through Identity's `AspNetUserLogins`; the provider subject is the durable key and verified email is used only for collision detection and explicit same-account linking.
 - The OAuth callback creates a short-lived, hashed, single-use `ExternalAuthExchange`. Its raw handle is held only in an HttpOnly cookie and is exchanged by the SPA for the ordinary application JWT.
 - New external-provider users choose a MiniPainterHub username before atomic user/profile/login creation. Matching email never auto-merges accounts; an authenticated user must explicitly connect each provider with the same verified email.
 - Authenticated account security supports adding a password and disconnecting Google or Discord only when another sign-in method remains.
-- New password registrations persist as unconfirmed Identity users and receive a 24-hour, URL-safe confirmation token. Password login remains generic and unavailable until Identity reports the email confirmed.
+- With email confirmation enabled, new password registrations persist as unconfirmed Identity users and receive a 24-hour, URL-safe confirmation token. Password login remains generic and unavailable until Identity reports the email confirmed.
 - `IEmailConfirmationService` owns token generation, safe return paths, confirmation, and privacy-safe resend behavior. `IAccountEmailSender` is implemented by Azure Communication Services Email in hosted environments, a link logger in local tooling, and an in-memory sender in integration tests.
 - Google and Discord registrations and explicit same-email links set `EmailConfirmed`; the one-way `GrandfatherExistingEmailConfirmations` migration marks pre-feature accounts confirmed so rollout does not lock them out.
 
 Authorization model:
-- Controllers are typically `[Authorize]` with `[AllowAnonymous]` on selected read endpoints.
+- Read class and action attributes together. Domain writes require authorization and service-side permission checks. Public entry points include sign-in, registration, email confirmation and rate-limited client performance reporting.
 - User identity is read from claims (`ClaimTypes.NameIdentifier` or helper methods in `Server/Identity`).
 
-Data Protection configuration is centralized in `Infrastructure/Security/DataProtectionConfiguration`. The application discriminator remains `MiniPainterHub`. The default `FileSystem` provider preserves hosted `KeysPath` and native local-tooling behavior. Explicit `DataProtection:Provider=AzureBlob` requires both a full private `BlobUri` and a versionless `KeyVaultKeyIdentifier`; persistence and encryption are registered together. Hosted environments use managed identity (system-assigned by default, optional `ManagedIdentityClientId`); Development/Test uses developer credentials. Partial settings, unsupported providers, SAS/query credentials and invalid Azure resource URIs fail configuration without echoing values. Shared-provider failures do not fall back to a new local ring. This configuration does not import existing keys or retroactively wrap legacy XML; migration continuity still requires the rehearsed key-union and cross-host checks.
+[DataProtectionConfiguration](../../MiniPainterHub.Server/Infrastructure/Security/DataProtectionConfiguration.cs) uses the `MiniPainterHub` application name. It defaults to filesystem keys. The shared Azure Blob provider requires a private key-ring blob and a versionless Key Vault wrapping key. Invalid shared configuration fails without fallback. See [Deployment](DEPLOYMENT.md) for key continuity and hosting overrides.
 
-## 3) Data Model and Persistence
+## 3) Data model and persistence
 
-DbContext:
-- `MiniPainterHub.Server/Data/AppDbContext.cs`
-- Inherits `IdentityDbContext<ApplicationUser>`
+[AppDbContext](../../MiniPainterHub.Server/Data/AppDbContext.cs) extends `IdentityDbContext<ApplicationUser>` and defines the entity sets, foreign keys and indexes. Check [migrations](../../MiniPainterHub.Server/Migrations/) for schema history and [the design-time factory](../../MiniPainterHub.Server/Data/AppDbContextFactory.cs) when comparing EF tooling with runtime registration.
 
-Domain DbSets:
-- `Profiles`
-- `Posts`
-- `PostImages`
-- `PaintingGuides`
-- `PaintingGuideSteps`
-- `NewsAnnouncements`
-- `Tags`
-- `PostTags`
-- `Comments`
-- `Likes`
-- `ModerationAuditLogs`
-- `ContentReports`
-- `Follows`
-- `Conversations`
-- `ConversationParticipants`
-- `DirectMessages`
-- `SupportTickets`
-- `SupportTicketMessages`
-- `ExternalAuthExchanges`
-- `HobbyProjects`
-- `HobbyProjectEntries`
+### Relationships and constraints
+
+- `ImageAuthorMark` and `CommentImageMark` represent author and comment annotations for the viewer.
+- `AdminSiteControl` persists site controls. `ModerationAuditLog` records moderation actions.
+
+[Identity registration](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) sets `Stores.MaxLengthForKeys = 0` to use the SQL Server convention for login and token keys. [AddAdminModeration](../../MiniPainterHub.Server/Migrations/20260304031712_AddAdminModeration.cs) widened `AspNetUserLogins.LoginProvider`, `ProviderKey` and `AspNetUserTokens.LoginProvider`, `Name` to `nvarchar(450)`. The [startup regression](../../MiniPainterHub.Server.Tests/ProgramStartupTests.cs) compares both the application-configured SQL Server model and the design-time model against the migration snapshot without connecting to SQL Server. This checks model consistency only. Verify deployed schema and stored values separately before considering narrower keys.
 
 Entity relationships (configured in `OnModelCreating`):
 - `Profile` one-to-one with `ApplicationUser` (shared PK/FK `UserId`).
 - `Post` -> `ApplicationUser` (creator) with `DeleteBehavior.Restrict`.
-- `Post` stores optional paint recipe metadata (`MiniatureName`, `PaintsUsed`, `Techniques`, `Difficulty`, `TimeSpent`) that is surfaced on post create, feed cards, details, and viewer info.
+- `Post` stores optional recipe metadata. Details include `MiniatureName`, `PaintsUsed`, `Techniques`, `Difficulty` and `TimeSpent`. Cards receive only miniature name, techniques and difficulty from that set.
 - `PostImage` -> `Post` with cascade delete.
 - `PaintingGuide` -> `ApplicationUser` (creator) with restrict delete; `PaintingGuideStep` -> `PaintingGuide` with cascade delete and a unique guide/order pair.
 - `NewsAnnouncement` -> `ApplicationUser` (admin author) with restrict delete.
 - `Tag` <-> `Post` through `PostTag` join table.
 - `Comment` -> `Post` with cascade delete; `Comment` -> `Author` with restrict delete.
 - `Like` -> `Post` with cascade delete; `Like` -> `User` with restrict delete.
-- `ContentReport` stores moderation queue state for post/comment/user reports.
+- `ContentReport` stores moderation queue state for posts, comments, users and hobby projects.
 - `Follow` models the social graph between `ApplicationUser` rows.
 - `Conversation`/`ConversationParticipant`/`DirectMessage` model direct messaging.
 - `SupportTicket` -> `ApplicationUser` (requester) with restrict delete; `SupportTicketMessage` -> `SupportTicket` with cascade delete and -> `ApplicationUser` (author) with restrict delete.
@@ -200,19 +118,24 @@ Entity relationships (configured in `OnModelCreating`):
 - Stable pagination and lookup indexes cover post activity `(IsDeleted, CreatedUtc, Id)`, owner post activity, visible post comments, direct-message ID cursors, and direct-message timestamps. Ordering includes the row ID as a deterministic tie-breaker.
 - Direct-message sends load only the tracked sender membership, conversation row, participant count, peer ID, and sender presentation fields; they never materialize message history and return the inserted DTO without a read-back query.
 
-### 3.1 Hobby Project Invariants
+### Hobby project invariants
+
+See [shared project contracts](../../MiniPainterHub.Common/DTOs/HobbyProjectContracts.cs) for limits and [HobbyProjectService](../../MiniPainterHub.Server/Services/HobbyProjectService.cs) for lifecycle rules.
 
 - Project text is trimmed plain text. Titles are limited to 140 characters, descriptions to 4,000, game system and faction/theme to 120 each, goals to 240, and milestone labels to 140. The client renders these values as text rather than trusted markup.
 - Project kinds are `Miniature`, `Unit`, `Army`, `Warband`, `Terrain`, `Diorama`, and `Other`; lifecycle statuses are `Planning`, `InProgress`, `OnHold`, and `Completed`.
 - An owner may have at most 50 projects. A project may link at most 250 posts and curate at most 24 showcase entries. One post may belong to only one project.
-- A project is publicly eligible only while it is not archived, not moderation-hidden, and has at least one non-hidden linked post. Empty projects remain owner-only setup records. Owner reads include empty, archived, and moderation-hidden records.
+- Public project endpoints require an unarchived, moderation-visible project with at least one visible linked post. Empty projects remain owner-only setup records. Owner reads include empty, archived, and moderation-hidden records.
+- Public post responses omit the entire project reference when either archive or moderation protection applies, even for an owner reading a feed. The [post mapper](../../MiniPainterHub.Server/Features/Posts/PostDtoMapper.cs) uses the linked visible post as proof of progress. Search also checks eligibility when loading the final results. Owner management and staff preview retain protected metadata.
+- [AppDbContext](../../MiniPainterHub.Server/Data/AppDbContext.cs) advances a [local revision](../../MiniPainterHub.Server/Data/ProjectVisibilityRevision.cs) after successful tracked project or membership writes and post deletion or restoration. [Cached post, project-list and search responses](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) vary by that revision. The [sitemap](../../MiniPainterHub.Server/Features/Seo/PublicSeoDocumentService.cs) checks the revision saved with the XML. A late response from an older revision cannot satisfy a new read.
+- This refresh applies within one server process. Other instances and direct database writes can leave cached responses until expiry (10 seconds by default for APIs, 15 minutes for sitemap XML). Before scaling out, coordinate invalidation or bypass these caches for visibility-sensitive data. Already delivered pages and in-flight requests can still show earlier information.
 - Diary order is post creation time descending and then post ID descending. Showcase order is the owner's explicit ascending order. Showcase entries must be visible linked posts with at least one image; the leading existing post image is used without copying media.
 - A cover must be an image-bearing linked post. Read projections fall back from the selected cover to the first visible showcase entry, then the newest visible diary image; the WebApp supplies the standard placeholder when no image remains.
 - Completion requires a visible image-bearing showcase entry and records `CompletedUtc`. Linking or moving a diary post into a completed project reopens it as `InProgress`; milestone, showcase-order, and cover changes do not reopen it. Removing the final showcase entry from a completed project is rejected until the owner changes status.
 - Confirmed moves are atomic between projects owned by the same user. They clear an old cover and showcase placement when applicable, update both projects' activity times, and never copy or delete the post.
 - Archiving is reversible and never changes linked posts. Archived projects must be restored before metadata, status, milestone, showcase, cover, or link changes, while unlink remains available for cleanup. Hiding a project does not hide its posts; hiding a post excludes it from diary/showcase/cover projections without silently changing project status. Owners see a curation warning when moderation removes the final visible showcase item from a completed project.
 - Suspended users cannot create, edit, restore, link, move, curate, change cover/status, or publish a project-aware post; archive and unlink remain available for cleanup. The `new-posts` site control pauses project creation, restore, linking, moves, and project-aware publishing while leaving metadata, milestone, status, showcase, and cover maintenance available. Every project mutation uses the existing write rate-limit policy.
-- Anonymous users can read only publicly eligible projects. Owner mutations use ownership-isolated lookups so another user receives `404`; malformed data returns `400`, while duplicate membership, limits, and invalid lifecycle changes return `409`.
+- Anonymous project detail, diary and showcase reads require public eligibility. Owner mutations use ownership-isolated lookups so another user receives `404`; malformed data returns `400`, while duplicate membership, limits, and invalid lifecycle changes return `409`.
 - Authenticated non-owners can report a public project through the existing report queue, with self-report and duplicate-open-report protection. Project preview/hide/restore endpoints remain limited to Moderator/Admin roles and write the same audit trail as other moderation targets.
 - Projects reuse post comments, likes, images, tags, recipes, and rich viewing. They do not emit separate following-feed events, and there is no project-level engagement or duplicated publishing stack.
 
@@ -222,184 +145,81 @@ Soft-delete behavior:
 - Post deletion also best-effort removes image artifacts when the post image row contains local/blob storage metadata.
 - Moderation adds `ModeratedByUserId`, `ModeratedUtc`, and `ModerationReason` to preserve audit context.
 
-## 4) API Surface (Current Controllers)
+## 4) API map
 
-Main controllers under `MiniPainterHub.Server/Controllers`:
+Use [controller attributes](../../MiniPainterHub.Server/Controllers/) for HTTP verbs, concrete route templates, authorization and cache policies. Development exposes Swagger at `/swagger`. Shared requests and responses live in [Common DTOs](../../MiniPainterHub.Common/DTOs/). All paths in this table are relative to `/api`.
 
-- `AuthController` (`/api/auth`)
-  - `POST /register` creates a pending password account and reports whether its confirmation email was accepted for delivery.
-  - `POST /email/confirm` consumes a URL-safe Identity confirmation token; repeat confirmation is idempotent.
-  - `POST /email/resend` returns the same accepted response for unknown, confirmed, and pending addresses while only pending accounts receive mail.
-  - `POST /login`
-  - `POST /maintenance-bypass`
-  - `DELETE /maintenance-bypass`
-- `ExternalAuthenticationController` (`/api/auth`)
-  - `GET /providers` and `GET /{provider}/start` for the allowlisted `google` and `discord` providers
-  - Middleware callbacks `/signin-google` and `/signin-discord`, followed by internal `/{provider}/complete`
-  - `POST /external/exchange` and `POST /external/register`
-  - `POST /{provider}/link-intent`
-  - `GET /sign-in-methods`, `POST /password/set`, and `DELETE /{provider}`
-- `PostsController` (`/api/posts`)
-  - `GET /`
-    - Supports visibility query options for moderation roles: `includeDeleted` and `deletedOnly`.
-  - `GET /{id}`
-  - `GET /{id}/experience` returns the post details, rich-viewer payload, and viewer-specific initial like state as one bootstrap contract.
-  - `POST /` (JSON post create; accepts optional `ProjectId` and `MilestoneLabel`)
-  - `POST /with-image` (multipart upload; accepts the same optional project fields)
-  - `PUT /{id}`
-  - `DELETE /{id}`
-- `SearchController` (`/api/search`)
-  - `GET /overview`
-  - `GET /posts`
-  - `GET /projects` searches public project title, description, game system, faction/theme, goal, and owner display name. Title matches rank first, followed by metadata relevance and recent activity.
-  - `GET /users`
-  - `GET /tags`
-- `CommentsController`
-  - `GET /api/posts/{postId}/comments`
-  - `POST /api/posts/{postId}/comments`
-  - `GET /api/comments/{id}`
-  - `PUT /api/comments/{id}`
-  - `DELETE /api/comments/{id}`
-- `LikesController` (`/api/posts/{postId}/likes`)
-  - `GET /`
-  - `POST /`
-  - `DELETE /`
-- `ProfilesController` (`/api/profiles`)
-  - `GET /me`
-  - `POST /me`
-  - `PUT /me`
-  - `POST /me/avatar`
-  - `GET /{id}` (allow anonymous; public profile read)
-- `ModerationController` (`/api/moderation`)
-  - `POST /posts/{postId}/hide`
-  - `POST /posts/{postId}/restore`
-  - `POST /comments/{commentId}/hide`
-  - `POST /comments/{commentId}/restore`
-  - `POST /users/{userId}/suspend`
-  - `POST /users/{userId}/unsuspend`
-  - `GET /audit`
-  - `GET /users/lookup`
-  - `GET /posts/{postId}/preview`
-  - `GET /comments/{commentId}/preview`
-  - `POST /projects/{projectId}/hide`
-  - `POST /projects/{projectId}/restore`
-  - `GET /projects/{projectId}/preview`
-- `ReportsController` (`/api/reports`)
-  - `POST /posts/{postId}`
-  - `POST /comments/{commentId}`
-  - `POST /users/{userId}`
-  - `POST /projects/{projectId}`
-  - `GET /`
-  - `POST /{reportId}/resolve`
-- `FollowsController` and `FeedController` for social graph and following feed
-- `ConversationsController` for direct messaging
-- `PaintingGuidesController` (`/api/guides`) for public guide browsing and authenticated guide creation
-  - `GET /`
-  - `GET /{id}`
-  - `POST /` (JSON guide create)
-  - `POST /with-step-photos` (multipart guide create with optional per-step photos)
-- `NewsAnnouncementsController` (`/api/news`) for public announcements and admin-authored updates
-  - `GET /`
-  - `GET /{id}`
-  - `POST /` (admin-only JSON create)
-- `SupportTicketsController` (`/api/support/tickets`) for authenticated requester-owned support threads
-  - `GET /` and `GET /{id}`
-  - `POST /` and `POST /{id}/messages`
-  - `GET /unread-count` and `POST /{id}/read`
-- `AdminSupportTicketsController` (`/api/admin/support/tickets`) for Admin-only support operations
-  - `GET /` and `GET /{id}`
-  - `POST /{id}/messages`
-  - `PUT /{id}/status`
-- `HobbyProjectsController` (`/api/projects`) combines anonymous discovery/detail/diary/showcase reads with authenticated owner management:
-  - `GET /`, `GET /{id}`, `GET /{id}/diary`, and `GET /{id}/showcase`
-  - `GET /mine` and `GET /{id}/available-posts`
-  - `POST /`, `PUT /{id}`, and `PUT /{id}/status`
-  - `POST /{id}/archive` and `POST /{id}/restore`
-  - `POST /{id}/posts`, `PUT /{id}/posts/{postId}`, and `DELETE /{id}/posts/{postId}`
-  - `PUT /{id}/showcase` replaces the complete ordered post-ID list; `PUT /{id}/cover` selects or clears the cover
-- `ModerationController` adds Moderator/Admin project preview, hide, and restore operations. Hiding a project does not hide its posts; hiding a post removes it from project projections.
+| Area | Routes and behavior |
+| --- | --- |
+| Accounts | `auth` covers registration, login, email confirmation/resend, maintenance bypass, provider discovery, external exchange, onboarding and linked sign-in methods. Middleware handles `/signin-google` and `/signin-discord` outside the API prefix. |
+| Posts | `posts` lists and creates posts. `top` and `by-user/{userId}` provide filtered reads. `{id}/experience` combines details, rich viewer and initial like state. `{id}/viewer` is also available separately. `with-image` accepts multipart data. |
+| Engagement and images | `posts/{postId}/comments`, `comments/{id}` and `posts/{postId}/likes` handle discussion and reactions. `comments/{commentId}/mark`, `posts/{postId}/images/{imageId}/author-marks` and `author-marks/{markId}` manage annotations. `images/preview` and `images/thumbnail` serve local image variants. |
+| Projects | `projects` exposes public lists, detail, diary and showcase. Owner actions include `mine`, available posts, link/move/unlink, milestone, status, archive/restore, cover and full ordered showcase replacement. |
+| Search | `search/overview`, `search/posts`, `search/projects`, `search/users` and `search/tags`. [SearchService](../../MiniPainterHub.Server/Services/SearchService.cs) matches post titles, text and tags. Recipe fields and guides remain outside global search. |
+| Learning and news | `guides` supports public reads and signed-in creation including `with-step-photos`. `news` exposes public announcements and Admin creation. |
+| Social | `profiles` includes current-user details and avatar upload/removal. `follows` and `feed/following` manage the social graph and feed. `conversations` supports direct threads, messages and read status. |
+| Support | `support/tickets` provides requester history, replies and unread/read state. `admin/support/tickets` provides Admin inspection, replies and status changes. |
+| Trust and operations | `reports` accepts reports and supports staff review. `moderation` covers previews, hide/restore, audit, user lookup and suspension. `admin/inbox`, `admin/dashboard` and `admin/controls` serve staff tools. `client-performance` accepts bounded metric batches. |
 
-## 5) Image Processing and Storage
+### Public comment counts
 
-Post image uploads:
-- Entry: `PostsController.CreateWithImage([FromForm] CreateImagePostDto dto)`
-- Service: `PostService.CreateWithImagesAsync(...)`
-- Limits include max images per post, aggregate multipart file bytes, request/form size limits, and legacy-thumbnail rejection when the image-processing pipeline is enabled. Shared product limits live in `PostImageUploadRules`; server validation is centralized in `Features/Media/PostImageUploadValidator`.
+The [shared card query](../../MiniPainterHub.Server/Features/Posts/PostDtoMapper.cs) selects summary fields, tags and lead-image URLs for the latest, author, following and top lists and both post search views. It counts only comments where `IsDeleted` is false. [Project cards](../../MiniPainterHub.Server/Services/HobbyProjectService.cs) apply the same rule. Compare cards with the [public thread](../../MiniPainterHub.Server/Services/CommentService.cs) total across all pages. Staff filters can intentionally include hidden rows.
 
-Two storage paths:
-- Legacy direct upload path through `IImageService.UploadAsync(...)`.
-- Processing pipeline path through:
-  - `IImageProcessor.ProcessAsync(...)` (variant generation)
-  - `IImageStore.SaveAsync(...)` (persist variants)
+After a successful tracked comment insertion, deletion or visibility change, [AppDbContext](../../MiniPainterHub.Server/Data/AppDbContext.cs) advances the local comment revision used by [output caching](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs). This leaves the sitemap revision alone. Open pages need a fresh read. Other processes or writes outside EF can leave anonymous results stale until cache expiry (10 seconds by default).
 
-All post upload paths validate supported image MIME types before storage. The legacy direct upload path uses server-generated storage keys and rejects client filenames that contain path separators, rooted paths, or parent-directory segments.
+## 5) Image processing and storage
 
-Variant generation uses `Magick.NET-Q8-AnyCPU` 15.0.0. `Imaging/RasterImageDecoder` pins decoding to JPEG, PNG, WebP, GIF, BMP or TIFF byte signatures, then checks source dimensions and the aggregate pixel count across frames before full decoding. The default budget is 8000 pixels per side and 50 megapixels across the sequence. The native policy caps sequences at 128 frames, memory/map at 256 MiB each and disk cache at 512 MiB; delegates, external filters and other decoders are denied. The internal `XC` solid-color generator is allowed for seed data. Startup loads the shipped policy before image use and fails if it is missing.
+[PostsController](../../MiniPainterHub.Server/Controllers/PostsController.cs) accepts multipart `CreateImagePostDto` at `/api/posts/with-image`. This path requires at least one photo and rejects zero-byte files. Intentional text posts use the JSON endpoint at `/api/posts`.
 
-Post variants retain their existing size, quality and format configuration. Images are auto-oriented and stripped of profiles/comments, including an optional re-encoded original. GIF/WebP animation is retained in WebP output; JPEG uses the first displayed frame. Windows and Linux native libraries come from the NuGet package. Apache 2.0 and bundled dependency notices ship under `MiniPainterHub.Server/Licenses`; no Six Labors application or key is required for this implementation.
+### Photo publication
 
-Posts can also carry optional paint recipe metadata. JSON and multipart create flows share the same recipe fields, and post detail/summary DTOs expose the data so the client can render recipe context without a second request.
+1. The [composer](../../MiniPainterHub.WebApp/Pages/Posts/Create.razor) uses [browser object URLs](../../MiniPainterHub.WebApp/wwwroot/JSHelpers/domHelpers.js) for the queue, cover and image order. It releases them on removal, replacement or disposal. A failed submission retains selected files in the open composer. Restoring a browser draft after a reload requires reselecting photos.
+2. [PostService](../../MiniPainterHub.Server/Services/PostService.cs) checks permission and project eligibility. [PostImageAttachmentService](../../MiniPainterHub.Server/Features/Posts/PostImageAttachmentService.cs) records storage targets before writes and stores all photos in selection order. There is no public post or diary entry while storage is in progress.
+3. After storage, the service checks author and project eligibility again. One EF save publishes the post, ordered image references, tags and optional project changes together. Cancellation stops publication up to the final save. Once started, that save can finish even if the browser disconnects.
 
-Painting guides are long-form user-authored walkthroughs. Each guide has ordered steps with descriptions, optional paint/color notes, optional technique notes, and optional step photos. Multipart guide creation sends photo-index pairs so a photo can attach to a specific step without requiring every step to have an image.
-Guide photo limits are shared through `GuidePhotoUploadRules` and enforced with request/form size limits, total file-byte validation, source image dimension checks, and upload concurrency gates.
+**Storage compatibility.** For new processed images, `PostImage.ImageStorageKey` holds the upload folder GUID and `StoredImageId` identifies the variants within it. Older processed rows use a folder derived from the numeric post ID. The legacy upload path records literal file and thumbnail keys. Preserve these distinctions when deleting images or restoring files. No existing files need to move.
 
-Post projection mapping is centralized in `Features/Posts/PostDtoMapper` so query and detail
-responses share thumbnail fallback and tag ordering behavior.
+**Failure and retry.** Cleanup attempts each staged target independently. After a publication error the service checks for a committed image key before deleting files. If that check fails, it keeps the files and logs the uncertainty. A crash or failed cleanup can leave unreferenced objects. Verify database references before any manual removal. Storage and SQL do not share a transaction.
 
-Profile avatar uploads:
-- Entry: `ProfilesController.UploadAvatar`
-- Service: `ProfileService.UploadAvatarAsync`
-- Validates size/content type and raster dimensions, auto-orients, resizes within 512×512, removes metadata and stores quality-85 JPEG via `IImageService`.
+A retry after a confirmed failed upload can publish one complete post. If a response was lost after commit, check **My posts** before resubmitting. The browser blocks concurrent submissions in one composer, but a new request can still create a duplicate. Durable deduplication would require a stable request ID scoped to the author, a uniqueness guarantee and a way to return the existing post. Review that schema change separately. Never infer that a historical post is broken solely because it has no images.
 
-## 6) Error Handling
+### Image formats and limits
 
-Global error handling is centralized with:
-- `AddProblemDetails(...)`
-- `AddExceptionHandler<ValidationExceptionHandler>()`
-- `AddExceptionHandler<GlobalExceptionHandler>()`
+- [PostImageUploadRules](../../MiniPainterHub.Common/DTOs/PostImageUploadRules.cs) and [server validation](../../MiniPainterHub.Server/Features/Media/PostImageUploadValidator.cs) bound file count, MIME types and total bytes. Request and form limits also apply. The processing path rejects legacy thumbnails. The legacy direct path rejects path-like names and generates storage keys.
+- [ImageProcessor](../../MiniPainterHub.Server/Services/Images/ImageProcessor.cs) generates max, preview and thumbnail variants and an optional re-encoded original. `IImageStore` persists them. Images are auto-oriented and stripped of metadata. Animated GIF/WebP inputs retain animation in WebP output. JPEG uses the first displayed frame.
+- [RasterImageDecoder](../../MiniPainterHub.Server/Imaging/RasterImageDecoder.cs) checks JPEG, PNG, WebP, GIF, BMP or TIFF signatures and dimensions before full decode. [Defaults](../../MiniPainterHub.Server/Options/ImagesOptions.cs) allow 8,000 pixels per side and 50 megapixels across frames. The required [native policy](../../MiniPainterHub.Server/Imaging/policy.xml) limits sequences to 128 frames, memory and map to 256 MiB each and disk to 512 MiB. It disables external delegates and filters. The `XC` generator supports seed images.
+- [Guide photo rules](../../MiniPainterHub.Common/DTOs/GuidePhotoUploadRules.cs) apply to ordered steps with optional color notes, technique notes and photos. Multipart uploads pair photos with step indexes and enforce size, dimension and concurrency limits.
+- [ProfileService](../../MiniPainterHub.Server/Services/ProfileService.cs) validates avatar size, content type and raster dimensions, then stores a metadata-stripped JPEG within 512 × 512 at quality 85 via `IImageService`.
 
-Domain/service exceptions (for example `NotFoundException`, `DomainValidationException`) are translated into HTTP `ProblemDetails` responses.
+See [package requirements](DEPLOYMENT.md#package-contents-and-hosted-verification) for Magick.NET native dependencies.
 
-## 7) Client Architecture (`MiniPainterHub.WebApp`)
+## 6) Error handling
 
-The WebApp is a Blazor WebAssembly SPA:
+[Service registration](../../MiniPainterHub.Server/Infrastructure/Startup/ServiceRegistration.cs) adds ProblemDetails and registers `ValidationExceptionHandler` before `GlobalExceptionHandler`. [Error handlers](../../MiniPainterHub.Server/ErrorHandling/) map exceptions such as `NotFoundException` and `DomainValidationException` to HTTP responses.
 
-- `Program.cs` registers auth state and typed services.
-- JWT token access is centralized behind `MiniPainterHub.WebApp/Services/Auth/ITokenStore.cs`.
-- `LocalStorageTokenStore` is the browser `localStorage` implementation for the existing `authToken` key.
-- `Services/Http/ApiClient.cs` attaches bearer tokens to outbound API requests when the request does not already provide an `Authorization` header.
-- API calls go through `Services/Http/ApiClient.cs` for:
-  - common request logic
-  - standardized error parsing
-  - notification handling
+## 7) Client architecture
 
-Service clients in `MiniPainterHub.WebApp/Services` mirror server domains (`AuthService`, `PostService`, `HobbyProjectService`, `PaintingGuideService`, `NewsAnnouncementService`, `CommentService`, `LikeService`, `ProfileService`, `SearchService`, `ReportService`, `FollowService`, `ConversationService`, `SupportTicketService`).
-Service clients also include moderation flows (`ModerationService`) and keep query DTO/filter parity with the server API.
+[Client startup](../../MiniPainterHub.WebApp/Program.cs) registers authentication state and typed services. [ApiClient](../../MiniPainterHub.WebApp/Services/Http/ApiClient.cs) handles errors, notifications and bearer tokens when the caller has supplied no authorization header. [LocalStorageTokenStore](../../MiniPainterHub.WebApp/Services/Auth/LocalStorageTokenStore.cs) uses `authToken`. Sign-out clears that key. Signing out leaves each author’s saved drafts in that browser profile.
 
-Authentication UX composition:
-- `Pages/Login.razor` and `Pages/Registration.razor` retain password forms and conditionally expose Google and Discord when the server reports them enabled.
-- `Pages/ConfirmEmail.razor` handles successful, invalid, expired, rate-limited, and unavailable confirmation states; `Pages/ResendEmailConfirmation.razor` provides enumeration-safe recovery.
-- Registration keeps the created account visible as a check-email or delivery-recovery state instead of redirecting an unconfirmed user directly into login.
-- `Pages/ExternalAuthCallback.razor` exchanges the HttpOnly handoff and renders cancellation, expiry, conflict, restriction, and provider-failure states.
-- `Pages/ExternalAuthRegistration.razor` holds onboarding state only in scoped WASM memory and collects the permanent username.
-- `Pages/SignInMethods.razor` manages Google and Discord linking, local-password setup, and guarded provider disconnection.
-- `Pages/Privacy.razor` and `Pages/Terms.razor` are public pilot legal surfaces; their support address comes from server configuration.
-- All password and external success paths use the same token-acceptance logic and validated local return paths.
+### Draft isolation
 
-Guide UX composition:
-- `Pages/Guides/GuideList.razor` lists public painting guides.
-- `Pages/Guides/CreateGuide.razor` lets authenticated users create ordered guide steps with optional photos.
-- `Pages/Guides/GuideDetails.razor` renders the walkthrough, color notes, technique notes, and attached images.
+- [DraftComposerBase](../../MiniPainterHub.WebApp/Shared/DraftComposerBase.cs) waits for the authenticated name identifier when a form opens. It keeps that author fixed and checks the current account before loading, saving, clearing or submitting. The [post](../../MiniPainterHub.WebApp/Pages/Posts/Create.razor) and [project](../../MiniPainterHub.WebApp/Pages/Projects/CreateProject.razor) keys are `minipainterhub.createPostDraft.v2.{userId}` and `minipainterhub.hobbyProjectDraft.v2.{userId}`. There is no anonymous fallback.
+- On startup, [domHelpers.js](../../MiniPainterHub.WebApp/wwwroot/JSHelpers/domHelpers.js) removes only `minipainterhub.createPostDraft.v1` and `minipainterhub.hobbyProjectDraft.v1`. Both lack ownership. Their contents are permanently discarded without import when removal succeeds. If storage is blocked, legacy data remains unread by the composers.
+- An authentication change closes the old form. Other tabs respond to a token change or storage clear. Returning from the browser back/forward cache also closes the form. Before sending text, photos or a project, the API client checks the actual bearer against the original author via [JwtAuthenticationStateProvider](../../MiniPainterHub.WebApp/Services/JwtAuthenticationStateProvider.cs). The server still validates the token. An already sent request can finish under its original author.
+- Successful publication or discard clears the active author’s corresponding draft. Failed requests preserve the open form. Draft storage is best effort. Quota or access errors can prevent saving or clearing. Sign-in itself requires access to the token. Photos must be selected again after leaving the form.
+- Browser storage is readable to anyone with direct access to the profile or same-origin scripts. Use separate browser profiles on shared devices. There is no synchronization or recovery after clearing site data. Two tabs editing the same author’s draft can overwrite each other.
 
-News UX composition:
-- `Pages/News/NewsList.razor` and `Pages/News/NewsDetails.razor` expose public announcements.
-- `Pages/Admin/CreateNewsAnnouncement.razor` is the admin-authored announcement composer.
+### Account and content routes
 
-Support UX composition:
-- `Pages/Support.razor`, `Pages/SupportCreate.razor`, and `Pages/SupportDetails.razor` provide authenticated ticket history, creation, unread acknowledgement, threaded replies, and requester-driven reopening.
-- `Pages/Admin/Support.razor` provides the Admin-only support queue, filtering, inspection, replies, and resolution. Moderators do not receive this route or navigation entry.
+See [Pages](../../MiniPainterHub.WebApp/Pages/) for route templates and access attributes.
 
-Hobby Project UX composition:
+- Login and registration display external providers enabled by the server. Password registration supports confirmation and delivery recovery via `/confirm-email` and `/resend-confirmation`. The external callback exchanges the cookie, handles cancellation and errors, and keeps pending onboarding in scoped WASM memory. Successful flows share token acceptance and validate local return paths.
+- `/account/sign-in-methods` manages linking, password setup and guarded disconnection. Public privacy and terms pages use the configured support address.
+- `/guides` lists illustrated walkthroughs. Signed-in painters can publish at `/guides/new`. `/news` lists announcements written by Admin users at `/admin/news/new`.
+- `/support` provides signed-in ticket history, creation, unread acknowledgement, replies and reopening. `/admin/support` provides filtering, inspection, replies and resolution.
+
+### Hobby projects
+
 - `/projects` (`ProjectList.razor`) provides public search/filter discovery, while `/projects/mine` (`MyProjects.razor`) separates the owner's setup, active, completed, on-hold, archived, and moderation-hidden records.
 - `/projects/new` (`CreateProject.razor`) persists its draft locally until successful creation or explicit discard. `/projects/{id}?view=diary|showcase` (`ProjectDetails.razor`) keeps the accessible view selection in the URL; non-completed projects default to Diary, while completed projects default to Showcase when a visible showcase remains.
 - `/projects/{id}/edit` (`EditProject.razor`) covers metadata/status lifecycle, existing-post linking and confirmed moves, milestone editing, cover selection, explicit move-up/move-down showcase ordering, completion requirements, and archive/restore.
@@ -407,46 +227,24 @@ Hobby Project UX composition:
 - `/posts/new?projectId={id}` overrides an older draft project selection, requires an explicit replacement or `No project` choice if the requested project is unavailable, and returns a successful project-aware publish to the new diary entry.
 - Public profiles show up to three recent projects, global search includes overview and dedicated project results, and project reports/moderation reuse the existing safety workflows.
 
-Admin UX composition:
-- Left collapsible user panel (`Layout/MainLayout.razor` + `Shared/UserPanelContent.razor`) is the primary entry for admin actions.
-- `Moderator` and `Admin` see moderation + audit links.
-- `Moderator` and `Admin` also see the reports queue.
-- `Admin` additionally sees user suspension tools.
-- Admin pages currently live under:
-  - `Pages/Admin/ModerationDashboard.razor`
-  - `Pages/Admin/AuditLog.razor`
-  - `Pages/Admin/Reports.razor`
-  - `Pages/Admin/UserSuspensions.razor`
+### Administration
 
-Search and reporting UX composition:
+Admin navigation is defined by [UserPanelContent](../../MiniPainterHub.WebApp/Shared/UserPanelContent.razor). Check the [Admin pages](../../MiniPainterHub.WebApp/Pages/Admin/) and server authorization together.
+
+- Moderator and Admin can use the inbox (`/admin` or `/admin/inbox`), dashboard and audit log. Separate moderation and reports pages remain routable.
+- Admin alone can use support, controls, news creation and the suspensions page.
+
+### Search, post details and reporting
+
 - Global nav search routes into `Pages/Search.razor`.
-- Post details prefer the consolidated experience endpoint and retain the legacy post/viewer calls only as a compatibility fallback. The initial like state is passed into `LikeButton`, avoiding its former third bootstrap request.
+- [Post details](../../MiniPainterHub.WebApp/Pages/Posts/PostDetails.razor.cs) prefer the consolidated experience endpoint and retain the legacy post/viewer calls only as a compatibility fallback. The initial like state is passed into `LikeButton`, avoiding its former third bootstrap request.
 - Composer tag suggestions wait 300 ms and cancel superseded HTTP/EF work, so fast typing does not leave obsolete searches running on the server.
 - Post cards/details render technique tags through `Shared/TagBadgeList.razor`.
 - Posts, comments, public profiles, and hobby projects expose inline reporting through `Shared/ReportAction.razor`.
 
-## 8) Testing Strategy
+## 8) Verification boundaries
 
-Server tests are in `MiniPainterHub.Server.Tests` and cover services/controllers.
-Blazor component tests are in `MiniPainterHub.WebApp.Tests`.
-
-Preferred validation commands:
-- `dotnet build MiniPainterHub.sln`
-- `dotnet test MiniPainterHub.Server.Tests/MiniPainterHub.Server.Tests.csproj`
-- `dotnet test MiniPainterHub.WebApp.Tests/MiniPainterHub.WebApp.Tests.csproj`
-- `dotnet run --project MiniPainterHub.LoadTests/MiniPainterHub.LoadTests.csproj -- --profile smoke --base-url <ready server URL>`
-
-The NBomber profile covers the public feed, consolidated and legacy post reads, search overview/posts/projects, public projects, and authenticated conversation/message reads when seeded conversation data is available, in addition to existing write/upload scenarios.
-
-When adding tests with EF InMemory, seed realistic relational data (for example all referenced users for likes/comments) to avoid impossible production states.
-
-
-### Linux migration test and package boundaries
-
-The three SQL migration/constraint cases have the `Category=SqlServer` trait and share `SqlServerTestDatabase`. Windows defaults to LocalDB; other operating systems require `MPH_TEST_SQL_CONNECTION_STRING`. The fixture accepts only loopback SQL or Windows LocalDB, rejects failover partners and always creates a unique disposable catalog. Ubuntu CI uses a pinned SQL Server 2025 container, production collation `SQL_Latin1_General_CP1_CI_AS` and compatibility 170. Its TRX gate requires all three named cases to pass and include actual provider/OS/SQL metadata. InMemory unit tests remain separate.
-
-Local Playwright startup uses the actual OS and SQL data source. PowerShell/sqllocaldb starts only for Windows LocalDB; TCP SQL uses dotnet directly. Linux's default local development browser smoke still uses the existing InMemory fallback, so it is not relational evidence. The PR `ui-smoke` job explicitly supplies a disposable loopback SQL Server 2025 connection and therefore exercises real SQL. CI runners are pinned to Ubuntu 24.04 because the pinned Playwright release does not support the newer Ubuntu 26.04 selected by `ubuntu-latest`. Reset-enabled relational tooling validates the effective connection before initialization and again before reset: only loopback/LocalDB and disposable `MiniPainterHub_E2E`, `MiniPainterHub_RuntimeUx` or `MiniPainterHub_Lighthouse` catalogs are accepted. Local JSON precedence is unchanged; unsafe overrides fail this check. The harness owns its server instead of reusing an unrelated process.
-
-The separate hosted Playwright configuration has no local server or reset/fake-provider setup. It performs HTTPS readiness/API/browser reads, with optional controlled-account token validation. It does not prove OAuth, uploads, email or bidirectional Data Protection continuity.
-
-Publishing excludes `appsettings.Local*.json` (including examples) while native development output and override precedence remain unchanged. The migration packager checks exact required casing, local/private-file exclusion, runtime identity and per-file/ZIP hashes; local dirty packages are explicitly not release eligible. See [Deployment](DEPLOYMENT.md) and [Linux migration execution](<Linux Migration Preplan.md>).
+- [Contributor checks](<../30 Process/CONTRIBUTING.md>) cover build, server, component, SQL, load and coverage commands. Keep EF InMemory fixtures relationally plausible. Use SQL Server for migrations, indexes and provider-specific queries.
+- [Browser setup](../../e2e/README.md) explains local reset isolation and hosted checks. [UI quality](<../30 Process/UI_QUALITY_PLAYBOOK.md>) owns screenshot scope and review.
+- [CI](../../.github/workflows/ci.yml) separates SQL Server tests from other server tests. PR browser smoke uses a loopback SQL Server. A default local Linux run with InMemory cannot prove SQL behavior.
+- [Deployment](DEPLOYMENT.md) owns package validation, readiness and recovery. A successful hosted read check does not exercise OAuth callbacks, uploads, email delivery or cross-host key continuity.

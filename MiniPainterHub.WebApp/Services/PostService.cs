@@ -57,14 +57,14 @@ namespace MiniPainterHub.WebApp.Services
             return dto;
         }
 
-        public async Task<PostDto> CreateAsync(CreatePostDto dto)
+        public async Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "api/posts")
             {
                 Content = ApiClient.CreateJsonContent(dto)
             };
 
-            var result = await _api.SendAsync<PostDto>(request);
+            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
             if (result is null)
             {
                 throw new InvalidOperationException("API returned no data when creating post.");
@@ -73,14 +73,14 @@ namespace MiniPainterHub.WebApp.Services
             return result;
         }
 
-        public async Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content)
+        public async Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "api/posts/with-image")
             {
                 Content = content
             };
 
-            var result = await _api.SendAsync<PostDto>(request);
+            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
             if (result is null)
             {
                 throw new InvalidOperationException("API returned no data when creating post with image.");

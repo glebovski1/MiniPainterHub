@@ -1,16 +1,13 @@
 @page "/posts/new"
 @attribute [Authorize]
-@implements IDisposable
 @using System.Globalization
 @using System.Net.Http.Headers
-@using System.Text.Json
+@inherits DraftComposerBase
 @using Microsoft.JSInterop
 @using MiniPainterHub.Common.DTOs
 @inject IPostService PostService
 @inject IHobbyProjectService HobbyProjectService
 @inject ISearchService SearchService
-@inject IJSRuntime JS
-@inject NavigationManager Nav
 
 <PageTitle>Create new post</PageTitle>
 
@@ -240,6 +237,7 @@
                     <label for="post-images" class="form-label">Images</label>
                     <div class="composer-upload" data-testid="create-post-upload-zone">
                         <InputFile id="post-images"
+                                   @ref="_imageInput"
                                    class="composer-upload__input"
                                    data-testid="create-post-images"
                                    OnChange="OnFilesSelected"
@@ -268,11 +266,11 @@
 
                         @foreach (var image in selectedImages.Select((value, index) => new { value, index }))
                         {
-                            <article class="@GetImageCardClass(image.value)" data-testid="create-post-image-card">
+                            <article @key="image.value" class="@GetImageCardClass(image.value)" data-testid="create-post-image-card">
                                 <div class="image-card__preview">
                                     @if (!string.IsNullOrWhiteSpace(image.value.PreviewUrl))
                                     {
-                                        <img src="@image.value.PreviewUrl" alt="Selected image preview" data-testid="create-post-image-preview" />
+                                        <img src="@image.value.PreviewUrl" @onerror="() => PreviewFailedAsync(image.value)" alt="Selected image preview" data-testid="create-post-image-preview" />
                                     }
                                     else
                                     {
@@ -469,7 +467,7 @@
                     @if (selectedImages.Count > 0)
                     {
                         <div class="preview-grid">
-                            @foreach (var image in selectedImages.Where(image => image.IsValid))
+                            @foreach (var image in selectedImages.Where(image => image.IsValid && image.PreviewUrl is not null))
                             {
                                 <div class="preview-frame">
                                     <img src="@image.PreviewUrl"
@@ -490,9 +488,8 @@
 </div>
 
 @code {
-    private const string DraftStorageKey = "minipainterhub.createPostDraft.v1";
+    protected override string DraftPrefix => "minipainterhub.createPostDraft";
     private const int TagSuggestionPageSize = 6;
-    private static readonly JsonSerializerOptions DraftJsonOptions = new(JsonSerializerDefaults.Web);
 
     private CreatePostDto newPost = new();
     private IReadOnlyList<HobbyProjectSummaryDto> _availableProjects = Array.Empty<HobbyProjectSummaryDto>();
@@ -502,9 +499,11 @@
     private string errorMessage = string.Empty;
     private string? _publishState;
     private string? _tagSuggestionMessage;
+    private InputFile? _imageInput;
+    private bool _preparingPreviews;
+    private int _selectionVersion;
     private bool _isSubmitting;
     private bool _draftWasRestored;
-    private bool _isRestoringDraft;
     private bool _tagSuggestionsLoading;
     private bool _projectsLoading;
     private bool _requestedProjectUnavailable;
@@ -517,7 +516,7 @@
 
     private static long MaxUploadMegabytes => PostImageUploadRules.MaxUploadBytes / 1024 / 1024;
     private bool HasUploadIssues => selectedImages.Any(image => !image.IsValid);
-    private bool PublishDisabled => _isSubmitting || HasUploadIssues || _requestedProjectUnavailable;
+    private bool PublishDisabled => _isSubmitting || _preparingPreviews || HasUploadIssues || _requestedProjectUnavailable;
     private bool HasDraftContent =>
         !string.IsNullOrWhiteSpace(newPost.Title)
         || !string.IsNullOrWhiteSpace(newPost.Content)
@@ -750,22 +749,46 @@
         return token.Trim();
     }
 
-    private void OnFilesSelected(InputFileChangeEventArgs e)
+    private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
+        var version = ++_selectionVersion;
+        _preparingPreviews = true;
+        var previous = selectedImages.ToArray();
         selectedImages.Clear();
         errorMessage = string.Empty;
-
-        foreach (var file in e.GetMultipleFiles(Math.Max(e.FileCount, PostImageUploadRules.MaxImagesPerPost)))
+        var files = e.GetMultipleFiles(Math.Max(e.FileCount, PostImageUploadRules.MaxImagesPerPost));
+        var eligible = files.Select(file => ResolveImageValidationMessage(file, 0) is null).ToArray();
+        try
         {
-            selectedImages.Add(new ComposerImageFile(file, CreatePreviewUrl(file)));
-        }
+            var urls = await JS.InvokeAsync<string?[]>("domHelpers.createPhotoPreviews", _imageInput?.Element, eligible);
+            var selection = files.Select((file, index) => new ComposerImageFile(file, urls?[index])).ToList();
+            if (version != _selectionVersion)
+            {
+                await ReleasePreviewsAsync(selection);
+                return;
+            }
 
-        ValidateSelectedImages();
+            selectedImages.AddRange(selection);
+            ValidateSelectedImages();
+        }
+        catch (JSException) when (version == _selectionVersion)
+        {
+            selectedImages.AddRange(files.Select(file => new ComposerImageFile(file, null) { PreviewFailed = true }));
+            ValidateSelectedImages();
+        }
+        finally
+        {
+            if (version == _selectionVersion)
+            {
+                _preparingPreviews = false;
+            }
+            await ReleasePreviewsAsync(previous);
+        }
     }
 
     private async Task HandleSubmit()
     {
-        if (_isSubmitting || HasUploadIssues)
+        if (!await IsCurrentOwnerAsync() || PublishDisabled)
         {
             return;
         }
@@ -781,20 +804,22 @@
             {
                 _publishState = "Uploading images and publishing post...";
                 using var content = BuildMultipartContent(selectedImages);
-                var created = await PostService.CreateWithImageAsync(content);
+                var created = await PostService.CreateWithImageAsync(content, DraftOwner);
                 await ClearDraftAsync();
                 NavigateAfterPublish(created.Id, selectedProjectId);
             }
             else
             {
-                var created = await PostService.CreateAsync(newPost);
+                var created = await PostService.CreateAsync(newPost, DraftOwner);
                 await ClearDraftAsync();
                 NavigateAfterPublish(created.Id, selectedProjectId);
             }
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
+            errorMessage = selectedImages.Count > 0
+                ? $"{ex.Message} Your photos are still selected. If the connection dropped, check My posts before retrying."
+                : ex.Message;
         }
         finally
         {
@@ -836,10 +861,11 @@
         return content;
     }
 
-    private void RemoveImage(ComposerImageFile image)
+    private async Task RemoveImage(ComposerImageFile image)
     {
         selectedImages.Remove(image);
         ValidateSelectedImages();
+        await ReleasePreviewsAsync([image]);
     }
 
     private void MoveImage(ComposerImageFile image, int direction)
@@ -861,7 +887,8 @@
         for (var i = 0; i < selectedImages.Count; i++)
         {
             var image = selectedImages[i];
-            image.ValidationMessage = ResolveImageValidationMessage(image.File, i);
+            image.ValidationMessage = image.PreviewFailed ? "This image could not be displayed. Remove it or select another photo."
+                : ResolveImageValidationMessage(image.File, i);
         }
     }
 
@@ -877,6 +904,11 @@
             return $"Use {PostImageUploadRules.AllowedContentTypesLabel} images.";
         }
 
+        if (file.Size == 0)
+        {
+            return "This file is empty. Select another photo.";
+        }
+
         if (file.Size > PostImageUploadRules.MaxUploadBytes)
         {
             return $"Keep each image at or below {MaxUploadMegabytes} MB.";
@@ -885,100 +917,72 @@
         return null;
     }
 
-    private static string? CreatePreviewUrl(IBrowserFile file)
+    private async Task PreviewFailedAsync(ComposerImageFile image)
     {
-        if (!PostImageUploadRules.IsAllowedContentType(file.ContentType) || file.Size > PostImageUploadRules.MaxUploadBytes)
-        {
-            return null;
-        }
+        image.PreviewFailed = true;
+        ValidateSelectedImages();
+        await ReleasePreviewsAsync([image]);
+    }
 
-        try
+    private async Task ReleasePreviewsAsync(IEnumerable<ComposerImageFile> images)
+    {
+        foreach (var image in images)
         {
-            using var stream = file.OpenReadStream(PostImageUploadRules.MaxUploadBytes);
-            using var memory = new MemoryStream();
-            stream.CopyTo(memory);
-            return $"data:{file.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
-        }
-        catch
-        {
-            return null;
+            if (image.PreviewUrl is { } url)
+            {
+                image.PreviewUrl = null;
+                await JS.InvokeVoidAsync("URL.revokeObjectURL", url);
+            }
         }
     }
 
     private async Task RestoreDraftAsync()
     {
-        try
-        {
-            var json = await JS.InvokeAsync<string?>("localStorage.getItem", DraftStorageKey);
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                return;
-            }
-
-            var draft = JsonSerializer.Deserialize<CreatePostDraft>(json, DraftJsonOptions);
-            if (draft is null || !draft.HasContent)
-            {
-                return;
-            }
-
-            _isRestoringDraft = true;
-            newPost = new CreatePostDto
-            {
-                Title = draft.Title ?? string.Empty,
-                Content = draft.Content ?? string.Empty,
-                MiniatureName = draft.MiniatureName,
-                PaintsUsed = draft.PaintsUsed,
-                Techniques = draft.Techniques,
-                Difficulty = draft.Difficulty,
-                TimeSpent = draft.TimeSpent,
-                ProjectId = draft.ProjectId,
-                MilestoneLabel = draft.MilestoneLabel
-            };
-            tagInput = draft.Tags ?? string.Empty;
-            _draftWasRestored = true;
-            _isRestoringDraft = false;
-            await InvokeAsync(StateHasChanged);
-        }
-        catch
-        {
-            _isRestoringDraft = false;
-        }
-    }
-
-    private async Task PersistDraftAsync()
-    {
-        if (_isRestoringDraft)
+        var draft = await ReadDraftAsync<CreatePostDraft>();
+        if (draft is null || !draft.HasContent)
         {
             return;
         }
 
-        try
+        newPost = new CreatePostDto
         {
-            if (!HasDraftContent)
-            {
-                await ClearDraftAsync();
-                return;
-            }
+            Title = draft.Title ?? string.Empty,
+            Content = draft.Content ?? string.Empty,
+            MiniatureName = draft.MiniatureName,
+            PaintsUsed = draft.PaintsUsed,
+            Techniques = draft.Techniques,
+            Difficulty = draft.Difficulty,
+            TimeSpent = draft.TimeSpent,
+            ProjectId = draft.ProjectId,
+            MilestoneLabel = draft.MilestoneLabel
+        };
+        tagInput = draft.Tags ?? string.Empty;
+        _draftWasRestored = true;
+        await InvokeAsync(StateHasChanged);
+    }
 
-            var draft = new CreatePostDraft
-            {
-                Title = newPost.Title,
-                Content = newPost.Content,
-                MiniatureName = newPost.MiniatureName,
-                PaintsUsed = newPost.PaintsUsed,
-                Techniques = newPost.Techniques,
-                Difficulty = newPost.Difficulty,
-                TimeSpent = newPost.TimeSpent,
-                Tags = tagInput,
-                ProjectId = newPost.ProjectId,
-                MilestoneLabel = newPost.MilestoneLabel
-            };
-            await JS.InvokeVoidAsync("localStorage.setItem", DraftStorageKey, JsonSerializer.Serialize(draft, DraftJsonOptions));
-        }
-        catch
+    private async Task PersistDraftAsync()
+    {
+        if (!HasDraftContent)
         {
-            // Ignore browsers or test hosts without localStorage.
+            await ClearDraftAsync();
+            return;
         }
+
+        var draft = new CreatePostDraft
+        {
+            Title = newPost.Title,
+            Content = newPost.Content,
+            MiniatureName = newPost.MiniatureName,
+            PaintsUsed = newPost.PaintsUsed,
+            Techniques = newPost.Techniques,
+            Difficulty = newPost.Difficulty,
+            TimeSpent = newPost.TimeSpent,
+            Tags = tagInput,
+            ProjectId = newPost.ProjectId,
+            MilestoneLabel = newPost.MilestoneLabel
+        };
+        await WriteDraftAsync(draft);
     }
 
     private async Task DiscardDraftAsync()
@@ -991,18 +995,6 @@
         await ClearDraftAsync();
     }
 
-    private async Task ClearDraftAsync()
-    {
-        try
-        {
-            await JS.InvokeVoidAsync("localStorage.removeItem", DraftStorageKey);
-        }
-        catch
-        {
-            // Ignore browsers or test hosts without localStorage.
-        }
-    }
-
     private void Cancel() => Nav.NavigateTo("/");
 
     private void NavigateAfterPublish(int postId, int? projectId)
@@ -1012,10 +1004,13 @@
             : $"/posts/{postId}");
     }
 
-    public void Dispose()
+    public override async ValueTask DisposeAsync()
     {
+        await base.DisposeAsync();
+        _selectionVersion++;
         _tagSuggestionCts?.Cancel();
         _tagSuggestionCts?.Dispose();
+        await ReleasePreviewsAsync(selectedImages);
     }
 
     private static string FormatProjectStatus(string status) => status switch
@@ -1069,7 +1064,8 @@
         }
 
         public IBrowserFile File { get; }
-        public string? PreviewUrl { get; }
+        public string? PreviewUrl { get; set; }
+        public bool PreviewFailed { get; set; }
         public string? ValidationMessage { get; set; }
         public bool IsValid => string.IsNullOrWhiteSpace(ValidationMessage);
     }

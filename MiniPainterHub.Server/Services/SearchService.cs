@@ -5,6 +5,8 @@ using MiniPainterHub.Server.Data;
 using MiniPainterHub.Server.Exceptions;
 using MiniPainterHub.Server.Features.Pagination;
 using MiniPainterHub.Server.Features.Tags;
+using MiniPainterHub.Server.Features.Posts;
+using MiniPainterHub.Server.Entities;
 using MiniPainterHub.Server.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -66,12 +68,7 @@ namespace MiniPainterHub.Server.Services
             var normalizedQuery = TagTextUtilities.NormalizeText(query!);
             var containsPattern = CreateContainsPattern(normalizedQuery);
             var startsPattern = CreateStartsPattern(normalizedQuery);
-            var candidates = _appDbContext.HobbyProjects
-                .AsNoTracking()
-                .Where(project =>
-                    !project.IsHidden
-                    && project.ArchivedUtc == null
-                    && project.Entries.Any(entry => !entry.Post.IsDeleted))
+            var candidates = HobbyProjectService.PublicProjects(_appDbContext)
                 .Select(project => new SearchProjectCandidate
                 {
                     Id = project.Id,
@@ -139,7 +136,6 @@ namespace MiniPainterHub.Server.Services
             }
 
             var containsPattern = CreateContainsPattern(normalizedQuery);
-            var startsPattern = CreateStartsPattern(normalizedQuery);
 
             var postsQuery = _appDbContext.Posts
                 .AsNoTracking()
@@ -158,78 +154,28 @@ namespace MiniPainterHub.Server.Services
                     || p.PostTags.Any(pt => EF.Functions.Like(pt.Tag.NormalizedName, containsPattern, LikeEscape)));
             }
 
-            var rankedPosts = postsQuery.Select(p => new SearchPostCandidate
-            {
-                ExactTagMatch = hasSearchTerm && p.PostTags.Any(pt => pt.Tag.NormalizedName == normalizedQuery),
-                TitleStartsMatch = hasSearchTerm && EF.Functions.Like(p.Title.ToLower(), startsPattern, LikeEscape),
-                TitleContainsMatch = hasSearchTerm && EF.Functions.Like(p.Title.ToLower(), containsPattern, LikeEscape),
-                ContentContainsMatch = hasSearchTerm && EF.Functions.Like(p.Content.ToLower(), containsPattern, LikeEscape),
-                TagContainsMatch = hasSearchTerm && p.PostTags.Any(pt => EF.Functions.Like(pt.Tag.NormalizedName, containsPattern, LikeEscape)),
-                Summary = new PostSummaryDto
-                {
-                    Id = p.Id,
-                    Title = p.Title,
-                    Snippet = p.Content.Length > 100 ? p.Content.Substring(0, 100) + "..." : p.Content,
-                    MiniatureName = p.MiniatureName,
-                    Techniques = p.Techniques,
-                    Difficulty = p.Difficulty,
-                    ImageUrl = p.Images.OrderBy(i => i.Id).Select(i => i.ImageUrl).FirstOrDefault(),
-                    ThumbnailUrl = p.Images
-                        .OrderBy(i => i.Id)
-                        .Select(i => i.ThumbnailUrl != null && i.ThumbnailUrl != string.Empty ? i.ThumbnailUrl : i.PreviewUrl ?? i.ImageUrl)
-                        .FirstOrDefault(),
-                    AuthorName = p.CreatedBy.Profile != null && !string.IsNullOrWhiteSpace(p.CreatedBy.Profile.DisplayName)
-                        ? p.CreatedBy.Profile.DisplayName
-                        : (p.CreatedBy.UserName ?? string.Empty),
-                    AuthorId = p.CreatedById,
-                    CreatedAt = p.CreatedUtc,
-                    CommentCount = p.Comments.Count,
-                    LikeCount = p.Likes.Count,
-                    IsDeleted = p.IsDeleted,
-                    Project = p.HobbyProjectEntry != null
-                        && !p.HobbyProjectEntry.Project.IsHidden
-                        && p.HobbyProjectEntry.Project.ArchivedUtc == null
-                        && p.HobbyProjectEntry.Project.Entries.Any(entry => !entry.Post.IsDeleted)
-                            ? new HobbyProjectReferenceDto
-                            {
-                                Id = p.HobbyProjectEntry.Project.Id,
-                                Title = p.HobbyProjectEntry.Project.Title,
-                                Status = p.HobbyProjectEntry.Project.Status,
-                                IsPublic = true
-                            }
-                            : null,
-                    Tags = p.PostTags
-                        .OrderBy(pt => pt.Tag.DisplayName)
-                        .Select(pt => new TagDto
-                        {
-                            Name = pt.Tag.DisplayName,
-                            Slug = pt.Tag.Slug
-                        })
-                        .ToList()
-                }
-            });
-
-            var totalCount = await rankedPosts.CountAsync(cancellationToken);
-            var items = await rankedPosts
-                .OrderByDescending(p => p.ExactTagMatch)
-                .ThenByDescending(p => p.TitleStartsMatch)
-                .ThenByDescending(p => p.TitleContainsMatch)
-                .ThenByDescending(p => p.ContentContainsMatch)
-                .ThenByDescending(p => p.TagContainsMatch)
-                .ThenByDescending(p => p.Summary.CreatedAt)
-                .ThenByDescending(p => p.Summary.Id)
+            var totalCount = await postsQuery.CountAsync(cancellationToken);
+            var items = await RankPosts(postsQuery, normalizedQuery, hasSearchTerm)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(p => p.Summary)
+                .SelectSummaries()
                 .ToListAsync(cancellationToken);
 
-            foreach (var item in items)
-            {
-                item.ThumbnailUrl = ResolveSummaryThumbnailUrl(item.ImageUrl, item.ThumbnailUrl);
-            }
+            return CreatePage(items, totalCount, page, pageSize);
+        }
 
-            var result = CreatePage(items, totalCount, page, pageSize);
-            return result;
+        private static IOrderedQueryable<Post> RankPosts(IQueryable<Post> posts, string normalizedQuery, bool hasSearchTerm)
+        {
+            var startsPattern = CreateStartsPattern(normalizedQuery);
+            var containsPattern = CreateContainsPattern(normalizedQuery);
+            return posts
+                .OrderByDescending(p => hasSearchTerm && p.PostTags.Any(pt => pt.Tag.NormalizedName == normalizedQuery))
+                .ThenByDescending(p => hasSearchTerm && EF.Functions.Like(p.Title.ToLower(), startsPattern, LikeEscape))
+                .ThenByDescending(p => hasSearchTerm && EF.Functions.Like(p.Title.ToLower(), containsPattern, LikeEscape))
+                .ThenByDescending(p => hasSearchTerm && EF.Functions.Like(p.Content.ToLower(), containsPattern, LikeEscape))
+                .ThenByDescending(p => hasSearchTerm && p.PostTags.Any(pt => EF.Functions.Like(pt.Tag.NormalizedName, containsPattern, LikeEscape)))
+                .ThenByDescending(p => p.CreatedUtc)
+                .ThenByDescending(p => p.Id);
         }
 
         public async Task<PagedResult<UserListItemDto>> SearchUsersAsync(string? query, int page, int pageSize, CancellationToken cancellationToken = default)
@@ -340,93 +286,23 @@ namespace MiniPainterHub.Server.Services
         private async Task<List<PostSummaryDto>> GetOverviewPostsAsync(string normalizedQuery, CancellationToken cancellationToken)
         {
             var containsPattern = CreateContainsPattern(normalizedQuery);
-            var startsPattern = CreateStartsPattern(normalizedQuery);
-            var items = await _appDbContext.Posts
+            var posts = _appDbContext.Posts
                 .AsNoTracking()
                 .Where(post => !post.IsDeleted
                     && (EF.Functions.Like(post.Title.ToLower(), containsPattern, LikeEscape)
                         || EF.Functions.Like(post.Content.ToLower(), containsPattern, LikeEscape)
-                        || post.PostTags.Any(postTag => EF.Functions.Like(postTag.Tag.NormalizedName, containsPattern, LikeEscape))))
-                .Select(post => new SearchPostCandidate
-                {
-                    ExactTagMatch = post.PostTags.Any(postTag => postTag.Tag.NormalizedName == normalizedQuery),
-                    TitleStartsMatch = EF.Functions.Like(post.Title.ToLower(), startsPattern, LikeEscape),
-                    TitleContainsMatch = EF.Functions.Like(post.Title.ToLower(), containsPattern, LikeEscape),
-                    ContentContainsMatch = EF.Functions.Like(post.Content.ToLower(), containsPattern, LikeEscape),
-                    TagContainsMatch = post.PostTags.Any(postTag => EF.Functions.Like(postTag.Tag.NormalizedName, containsPattern, LikeEscape)),
-                    Summary = new PostSummaryDto
-                    {
-                        Id = post.Id,
-                        Title = post.Title,
-                        Snippet = post.Content.Length > 100 ? post.Content.Substring(0, 100) + "..." : post.Content,
-                        MiniatureName = post.MiniatureName,
-                        Techniques = post.Techniques,
-                        Difficulty = post.Difficulty,
-                        ImageUrl = post.Images.OrderBy(image => image.Id).Select(image => image.ImageUrl).FirstOrDefault(),
-                        ThumbnailUrl = post.Images
-                            .OrderBy(image => image.Id)
-                            .Select(image => image.ThumbnailUrl != null && image.ThumbnailUrl != string.Empty
-                                ? image.ThumbnailUrl
-                                : image.PreviewUrl ?? image.ImageUrl)
-                            .FirstOrDefault(),
-                        AuthorName = post.CreatedBy.Profile != null && post.CreatedBy.Profile.DisplayName != null
-                            ? post.CreatedBy.Profile.DisplayName
-                            : post.CreatedBy.UserName ?? string.Empty,
-                        AuthorId = post.CreatedById,
-                        CreatedAt = post.CreatedUtc,
-                        CommentCount = post.Comments.Count,
-                        LikeCount = post.Likes.Count,
-                        IsDeleted = post.IsDeleted,
-                        Project = post.HobbyProjectEntry != null
-                            && !post.HobbyProjectEntry.Project.IsHidden
-                            && post.HobbyProjectEntry.Project.ArchivedUtc == null
-                            && post.HobbyProjectEntry.Project.Entries.Any(entry => !entry.Post.IsDeleted)
-                                ? new HobbyProjectReferenceDto
-                                {
-                                    Id = post.HobbyProjectEntry.Project.Id,
-                                    Title = post.HobbyProjectEntry.Project.Title,
-                                    Status = post.HobbyProjectEntry.Project.Status,
-                                    IsPublic = true
-                                }
-                                : null,
-                        Tags = post.PostTags
-                            .OrderBy(postTag => postTag.Tag.DisplayName)
-                            .Select(postTag => new TagDto
-                            {
-                                Name = postTag.Tag.DisplayName,
-                                Slug = postTag.Tag.Slug
-                            })
-                            .ToList()
-                    }
-                })
-                .OrderByDescending(post => post.ExactTagMatch)
-                .ThenByDescending(post => post.TitleStartsMatch)
-                .ThenByDescending(post => post.TitleContainsMatch)
-                .ThenByDescending(post => post.ContentContainsMatch)
-                .ThenByDescending(post => post.TagContainsMatch)
-                .ThenByDescending(post => post.Summary.CreatedAt)
-                .ThenByDescending(post => post.Summary.Id)
+                        || post.PostTags.Any(postTag => EF.Functions.Like(postTag.Tag.NormalizedName, containsPattern, LikeEscape))));
+            return await RankPosts(posts, normalizedQuery, hasSearchTerm: true)
                 .Take(OverviewTake)
-                .Select(post => post.Summary)
+                .SelectSummaries()
                 .ToListAsync(cancellationToken);
-
-            foreach (var item in items)
-            {
-                item.ThumbnailUrl = ResolveSummaryThumbnailUrl(item.ImageUrl, item.ThumbnailUrl);
-            }
-
-            return items;
         }
 
         private async Task<List<HobbyProjectSummaryDto>> GetOverviewProjectsAsync(string normalizedQuery, CancellationToken cancellationToken)
         {
             var containsPattern = CreateContainsPattern(normalizedQuery);
             var startsPattern = CreateStartsPattern(normalizedQuery);
-            var ids = await _appDbContext.HobbyProjects
-                .AsNoTracking()
-                .Where(project => !project.IsHidden
-                    && project.ArchivedUtc == null
-                    && project.Entries.Any(entry => !entry.Post.IsDeleted))
+            var ids = await HobbyProjectService.PublicProjects(_appDbContext)
                 .Select(project => new SearchProjectCandidate
                 {
                     Id = project.Id,
@@ -541,7 +417,7 @@ namespace MiniPainterHub.Server.Services
             CancellationToken cancellationToken)
         {
             var rows = await HobbyProjectService.ProjectSummaryRows(
-                    _appDbContext.HobbyProjects.AsNoTracking().Where(project => projectIds.Contains(project.Id)))
+                    HobbyProjectService.PublicProjects(_appDbContext).Where(project => projectIds.Contains(project.Id)))
                 .ToListAsync(cancellationToken);
             var covers = await HobbyProjectService.LoadCoverCandidatesAsync(_appDbContext, projectIds, cancellationToken);
             return rows.ToDictionary(
@@ -603,43 +479,9 @@ namespace MiniPainterHub.Server.Services
                 PageSize = pageSize
             };
 
-        private static string? ResolveSummaryThumbnailUrl(string? imageUrl, string? thumbnailUrl)
-        {
-            if (!string.IsNullOrWhiteSpace(thumbnailUrl)
-                && !string.Equals(thumbnailUrl, imageUrl, StringComparison.OrdinalIgnoreCase))
-            {
-                return thumbnailUrl;
-            }
-
-            if (string.IsNullOrWhiteSpace(imageUrl))
-            {
-                return thumbnailUrl;
-            }
-
-            var path = imageUrl;
-            if (Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri))
-            {
-                path = uri.AbsolutePath;
-            }
-
-            return path.StartsWith("/uploads/images/", StringComparison.OrdinalIgnoreCase)
-                ? "/api/images/thumbnail?url=" + Uri.EscapeDataString(path)
-                : thumbnailUrl;
-        }
-
         private static void ValidatePaging(int page, int pageSize)
         {
             PaginationGuard.Validate(page, pageSize);
-        }
-
-        private sealed class SearchPostCandidate
-        {
-            public PostSummaryDto Summary { get; init; } = new();
-            public bool ExactTagMatch { get; init; }
-            public bool TitleStartsMatch { get; init; }
-            public bool TitleContainsMatch { get; init; }
-            public bool ContentContainsMatch { get; init; }
-            public bool TagContainsMatch { get; init; }
         }
 
         private sealed class SearchProjectCandidate

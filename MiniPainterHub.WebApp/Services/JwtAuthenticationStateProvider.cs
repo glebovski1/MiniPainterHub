@@ -52,6 +52,22 @@ namespace MiniPainterHub.WebApp.Services
             NotifyAuthenticationStateChanged(GetAuthenticationStateAsync());
         }
 
+        // Client-side account consistency only. The API still authenticates the token.
+        internal static bool MatchesDraftOwner(string? token, string owner)
+        {
+            if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(owner)) return false;
+            try
+            {
+                var claims = ParseClaimsFromJwt(token).ToList();
+                return !IsExpired(claims)
+                    && claims.SingleOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value == owner;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static bool IsExpired(IEnumerable<Claim> claims)
         {
             var expClaim = claims.FirstOrDefault(c => c.Type.Equals("exp", StringComparison.OrdinalIgnoreCase));
@@ -66,7 +82,7 @@ namespace MiniPainterHub.WebApp.Services
 
         private Task ClearPersistedTokenAsync() => _tokenStore.ClearTokenAsync().AsTask();
 
-        private IEnumerable<Claim> ParseClaimsFromJwt(string jwt)
+        private static IEnumerable<Claim> ParseClaimsFromJwt(string jwt)
         {
             var payload = jwt.Split('.')[1];
             var jsonBytes = ParseBase64WithoutPadding(payload);
@@ -111,7 +127,7 @@ namespace MiniPainterHub.WebApp.Services
             return claims;
         }
 
-        private byte[] ParseBase64WithoutPadding(string base64)
+        private static byte[] ParseBase64WithoutPadding(string base64)
         {
             switch (base64.Length % 4)
             {

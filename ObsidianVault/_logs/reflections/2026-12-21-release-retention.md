@@ -1,0 +1,3 @@
+# Release retention verification
+
+A local Git rehearsal preserved the previous pin on redeploy and refused a stale tag update. The remote tag currently identifies one Linux release. Account configuration was readable, but the existing login could not list the private blobs. The earlier P0.1 readback remains the evidence for the stored package. The operator confirmed the active hold and tag in Azure container properties. Comparing container settings before and after showed only the release container changed. No delete or overwrite was attempted. The hold covers every candidate, so review storage usage as the archive grows.

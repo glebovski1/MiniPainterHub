@@ -18,9 +18,9 @@ namespace MiniPainterHub.WebApp.Services.Interfaces
         Task<PostDto> GetByIdAsync(int id);
 
         /// <summary>Creates a new post without an image.</summary>
-        Task<PostDto> CreateAsync(CreatePostDto dto);
+        Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner);
 
         /// <summary>Creates a new post with an image (multipart/form-data).</summary>
-        Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content);
+        Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner);
     }
 }

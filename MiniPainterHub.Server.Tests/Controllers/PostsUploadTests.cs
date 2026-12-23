@@ -225,6 +225,196 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
         act.Should().Throw<ImageTooLargeException>();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PhotoEndpoint_RejectsMissingImagesWithoutCreatingTextPost(bool sendEmptyFile)
+    {
+        await _factory.ResetAsync();
+        await SeedUserAsync();
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Test");
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("Title"), "Title" },
+            { new StringContent("Body"), "Content" }
+        };
+        if (sendEmptyFile)
+        {
+            var empty = new ByteArrayContent(Array.Empty<byte>());
+            empty.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            form.Add(empty, "images", "empty.jpg");
+        }
+        using var response = await client.PostAsync("/api/posts/with-image", form);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await AssertNoPersistedPostDataAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ArchiveBeforeOrDuringUpload_PreventsPublication(bool archiveDuringUpload)
+    {
+        await _factory.ResetAsync();
+        await SeedUserAsync();
+        using var owner = _factory.Services.CreateScope();
+        var projects = owner.ServiceProvider.GetRequiredService<IHobbyProjectService>();
+        var project = await projects.CreateAsync(TestAuthHandler.TestUserId, new CreateHobbyProjectDto
+        {
+            Title = "Squad",
+            Description = "Work in progress",
+            Kind = HobbyProjectKinds.Miniature
+        });
+        using var upload = _factory.Services.CreateScope();
+        var store = upload.ServiceProvider.GetRequiredService<TestImageStore>();
+        if (archiveDuringUpload)
+        {
+            store.AfterSave = () => projects.ArchiveAsync(TestAuthHandler.TestUserId, project.Id);
+        }
+        else
+        {
+            await projects.ArchiveAsync(TestAuthHandler.TestUserId, project.Id);
+        }
+
+        using var file = await CreateImageAsync(200, 200);
+        var dto = new CreateImagePostDto
+        {
+            Title = "Paint",
+            Content = "Body",
+            ProjectId = project.Id,
+            Images = [CreateFormFile(file, "one.jpg", "image/jpeg")]
+        };
+        var service = upload.ServiceProvider.GetRequiredService<IPostService>();
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateWithImagesAsync(TestAuthHandler.TestUserId, dto, default));
+        store.DeletedImages.Should().HaveCount(archiveDuringUpload ? 1 : 0);
+        store.Saved.Should().BeEmpty();
+        await AssertNoPersistedPostDataAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SecondUploadFailure_AttemptsEveryCleanupEvenIfDeletionFails(bool failCleanup)
+    {
+        await _factory.ResetAsync();
+        await SeedUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var store = scope.ServiceProvider.GetRequiredService<TestImageStore>();
+        store.ThrowOnDelete = failCleanup;
+        store.AfterSave = () => store.Saved.Count == 6
+            ? throw new IOException("Second photo failed")
+            : Task.CompletedTask;
+        using var first = await CreateImageAsync(100, 100);
+        using var second = await CreateImageAsync(100, 200);
+        var dto = new CreateImagePostDto
+        {
+            Title = "Paint",
+            Content = "Body",
+            Images = [CreateFormFile(first, "one.jpg", "image/jpeg"), CreateFormFile(second, "two.jpg", "image/jpeg")]
+        };
+        var service = scope.ServiceProvider.GetRequiredService<IPostService>();
+        var failure = await Assert.ThrowsAsync<IOException>(() => service.CreateWithImagesAsync(TestAuthHandler.TestUserId, dto, default));
+        failure.Message.Should().Be("Second photo failed");
+        store.DeletedImages.Should().HaveCount(2);
+        store.Saved.Should().HaveCount(failCleanup ? 6 : 0);
+        await AssertNoPersistedPostDataAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CommitFailure_DeletesFilesOnlyIfPublicationDidNotCommit(bool committed)
+    {
+        await _factory.ResetAsync();
+        await SeedUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IPostService>();
+        var store = scope.ServiceProvider.GetRequiredService<TestImageStore>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (committed)
+        {
+            db.SavedChanges += (_, _) => throw new IOException("Lost commit response");
+        }
+        else
+        {
+            db.SavingChanges += (_, _) => throw new IOException("Commit refused");
+        }
+
+        using var file = await CreateImageAsync(200, 200);
+        var dto = new CreateImagePostDto
+        {
+            Title = "Paint",
+            Content = "Body",
+            Images = [CreateFormFile(file, "one.jpg", "image/jpeg")]
+        };
+        await Assert.ThrowsAsync<IOException>(() => service.CreateWithImagesAsync(TestAuthHandler.TestUserId, dto, default));
+        if (committed)
+        {
+            store.Saved.Should().HaveCount(3);
+            store.DeletedImages.Should().BeEmpty();
+            using var read = _factory.Services.CreateScope();
+            var published = await read.ServiceProvider.GetRequiredService<AppDbContext>().Posts.Include(p => p.Images).SingleAsync();
+            published.Images.Should().ContainSingle();
+        }
+        else
+        {
+            store.Saved.Should().BeEmpty();
+            await AssertNoPersistedPostDataAsync();
+        }
+    }
+
+    [Fact]
+    public async Task PhotoPost_IsInvisibleUntilComplete_CancellationThenRetryPublishesOnce()
+    {
+        await _factory.ResetAsync();
+        await SeedUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        var service = scope.ServiceProvider.GetRequiredService<IPostService>();
+        var store = scope.ServiceProvider.GetRequiredService<TestImageStore>();
+        using var first = await CreateImageAsync(200, 200);
+        using var second = await CreateImageAsync(300, 200);
+        var dto = new CreateImagePostDto
+        {
+            Title = "Paint",
+            Content = "Body",
+            Tags = ["glaze"],
+            Images = [CreateFormFile(first, "one.jpg", "image/jpeg"), CreateFormFile(second, "two.jpg", "image/jpeg")]
+        };
+        using var cancellation = new System.Threading.CancellationTokenSource();
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.AfterSave = async () =>
+        {
+            paused.TrySetResult();
+            await resume.Task;
+        };
+        var publishing = service.CreateWithImagesAsync(TestAuthHandler.TestUserId, dto, cancellation.Token);
+        try
+        {
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await AssertNoPersistedPostDataAsync();
+        }
+        finally
+        {
+            cancellation.Cancel();
+            resume.TrySetResult();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => publishing);
+        await AssertNoPersistedPostDataAsync();
+        store.Saved.Should().BeEmpty();
+        store.AfterSave = null;
+        using var retry = _factory.Services.CreateScope();
+        var created = await retry.ServiceProvider.GetRequiredService<IPostService>()
+            .CreateWithImagesAsync(TestAuthHandler.TestUserId, dto, default);
+        var db = retry.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.Posts.SingleAsync()).Id.Should().Be(created.Id);
+        (await db.PostImages.CountAsync()).Should().Be(2);
+        (await db.PostTags.CountAsync()).Should().Be(1);
+        created.Images!.Select(image => image.ImageUrl).Should().Equal(
+            store.Saved.Where(v => v.Name.Contains("_max.")).Select(v => $"https://test.local/images/{v.PostId:D}/{v.ImageId:D}_max.{v.Variant.Extension}"));
+    }
+
     [Fact]
     public async Task ServiceCreateWithImagesAsync_PersistsVariants()
     {
@@ -316,6 +506,7 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
         (await context.Posts.CountAsync()).Should().Be(0);
         (await context.PostImages.CountAsync()).Should().Be(0);
         (await context.PostTags.CountAsync()).Should().Be(0);
+        (await context.HobbyProjectEntries.CountAsync()).Should().Be(0);
     }
 
     private async Task SeedUserAsync()
@@ -368,6 +559,8 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
+            // This shared fixture submits more than six requests per minute as one test user.
+            builder.UseSetting("TrafficShaping:Upload:PermitLimit", "30");
             builder.ConfigureServices(services =>
             {
                 services.ReplaceAppDbContextWithInMemory(_databaseName);
@@ -409,8 +602,11 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
         public IReadOnlyList<StoredVariant> Saved => _saved;
         public IReadOnlyList<(Guid PostId, Guid ImageId)> DeletedImages => _deletedImages;
         public bool ThrowAfterSave { get; set; }
+        public bool ThrowOnDelete { get; set; }
 
-        public Task<ImageStoreResult> SaveAsync(Guid postId, Guid imageId, ImageVariants variants, System.Threading.CancellationToken ct)
+        public Func<Task>? AfterSave { get; set; }
+
+        public async Task<ImageStoreResult> SaveAsync(Guid postId, Guid imageId, ImageVariants variants, System.Threading.CancellationToken ct)
         {
             lock (_saved)
             {
@@ -419,6 +615,10 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
                 SaveVariant(postId, imageId, "thumb", variants.Thumb);
             }
 
+            if (AfterSave is not null)
+            {
+                await AfterSave();
+            }
             if (ThrowAfterSave)
             {
                 throw new InvalidOperationException("Simulated image store failure.");
@@ -429,15 +629,19 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
                 baseUrl + $"{imageId:D}_max.{variants.Max.Extension}",
                 baseUrl + $"{imageId:D}_preview.{variants.Preview.Extension}",
                 baseUrl + $"{imageId:D}_thumb.{variants.Thumb.Extension}");
-            return Task.FromResult(result);
+            return result;
         }
 
         public Task DeleteAsync(Guid postId, Guid imageId, System.Threading.CancellationToken ct)
         {
             lock (_saved)
             {
-                _saved.RemoveAll(variant => variant.PostId == postId && variant.ImageId == imageId);
                 _deletedImages.Add((postId, imageId));
+                if (ThrowOnDelete)
+                {
+                    throw new IOException("Failed cleanup");
+                }
+                _saved.RemoveAll(variant => variant.PostId == postId && variant.ImageId == imageId);
             }
 
             return Task.CompletedTask;
@@ -452,6 +656,8 @@ public class PostsUploadTests : IClassFixture<PostsUploadTests.TestApplicationFa
             }
 
             ThrowAfterSave = false;
+            ThrowOnDelete = false;
+            AfterSave = null;
         }
 
         private void SaveVariant(Guid postId, Guid imageId, string suffix, ImageVariant variant)

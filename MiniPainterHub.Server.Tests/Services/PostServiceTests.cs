@@ -340,8 +340,10 @@ public class PostServiceTests
         var savedImage = imageStore.SavedImages.Single();
         var storedImage = await context.PostImages.SingleAsync();
         storedImage.StoredImageId.Should().Be(savedImage.ImageId);
-        storedImage.ImageStorageKey.Should().BeNull();
+        storedImage.ImageStorageKey.Should().Be(savedImage.PostId.ToString("D"));
         storedImage.ThumbnailStorageKey.Should().BeNull();
+        await service.DeleteAsync(storedImage.PostId, user.Id);
+        imageStore.DeletedImages.Should().ContainSingle().Which.Should().Be(savedImage);
     }
 
     [Fact]
@@ -390,7 +392,8 @@ public class PostServiceTests
         var user = TestData.CreateUser("user-1");
         await context.Users.AddAsync(user);
         await context.SaveChangesAsync();
-        var service = CreateService(context, imageOptions: new ImagesOptions { Enabled = false });
+        var legacyStore = new StubImageService();
+        var service = CreateService(context, imageService: legacyStore, imageOptions: new ImagesOptions { Enabled = false });
         var dto = new CreateImagePostDto
         {
             Title = "Legacy post",
@@ -409,10 +412,13 @@ public class PostServiceTests
 
         var storedImage = await context.PostImages.SingleAsync();
         storedImage.StoredImageId.Should().BeNull();
-        storedImage.ImageStorageKey.Should().StartWith($"post-{result.Id}-0-image-").And.EndWith(".jpg");
-        storedImage.ThumbnailStorageKey.Should().StartWith($"post-{result.Id}-0-thumb-").And.EndWith(".jpg");
+        storedImage.ImageStorageKey.Should().MatchRegex(@"^post-[a-f0-9]{32}-0-image-[a-f0-9]{32}\.jpg$");
+        var batch = storedImage.ImageStorageKey!.Split('-')[1];
+        storedImage.ThumbnailStorageKey.Should().StartWith($"post-{batch}-0-thumb-").And.EndWith(".jpg");
         storedImage.ImageStorageKey.Should().NotContain("photo");
         storedImage.ThumbnailStorageKey.Should().NotContain("thumb.jpg");
+        await service.DeleteAsync(result.Id, user.Id);
+        legacyStore.DeletedFileNames.Should().BeEquivalentTo(new[] { storedImage.ImageStorageKey, storedImage.ThumbnailStorageKey });
     }
 
     [Fact]

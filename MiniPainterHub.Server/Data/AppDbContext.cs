@@ -7,8 +7,52 @@ namespace MiniPainterHub.Server.Data
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser>
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        private readonly ProjectVisibilityRevision? _projectRevision;
+        internal long ProjectRevision => _projectRevision?.Value ?? 0;
+
+        public AppDbContext(DbContextOptions<AppDbContext> options, ProjectVisibilityRevision? projectRevision = null)
+            : base(options)
         {
+            _projectRevision = projectRevision;
+            if (projectRevision is null)
+            {
+                return;
+            }
+
+            // Inspect changes before EF accepts them, but only invalidate after a successful save.
+            var affectsProjects = false;
+            var affectsCounts = false;
+            SavingChanges += (_, _) =>
+            {
+                affectsProjects = affectsCounts = false;
+                foreach (var entry in ChangeTracker.Entries())
+                {
+                    switch (entry.Entity)
+                    {
+                        case HobbyProject or HobbyProjectEntry:
+                            affectsProjects |= entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted;
+                            break;
+                        case Post:
+                            affectsProjects |= entry.State == EntityState.Deleted || entry.Property(nameof(Post.IsDeleted)).IsModified;
+                            break;
+                        case Comment:
+                            affectsCounts |= entry.State is EntityState.Added or EntityState.Deleted
+                                || entry.Property(nameof(Comment.IsDeleted)).IsModified;
+                            break;
+                    }
+                }
+            };
+            SavedChanges += (_, _) =>
+            {
+                if (affectsProjects)
+                {
+                    projectRevision.Advance();
+                }
+                if (affectsCounts)
+                {
+                    projectRevision.AdvanceComments();
+                }
+            };
         }
 
         public DbSet<Profile> Profiles { get; set; } = default!;

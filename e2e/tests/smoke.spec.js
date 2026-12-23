@@ -866,6 +866,128 @@ test("seeded post with image and tags renders on feed and details", async ({ pag
   await expect(page.getByTestId("viewer-side-panel")).toBeVisible();
 });
 
+test("composer drafts stay with their author across sign-out and tab switches", async ({ page, context, request }) => {
+  test.setTimeout(120_000);
+  await loginAsSeedUser(page);
+  await page.evaluate(() => {
+    localStorage.setItem("minipainterhub.createPostDraft.v1", JSON.stringify({ title: "Unknown post" }));
+    localStorage.setItem("minipainterhub.hobbyProjectDraft.v1", JSON.stringify({ title: "Unknown project" }));
+    localStorage.setItem("unrelated", "keep");
+  });
+
+  const post = page.getByTestId("create-post-title");
+  const project = page.getByTestId("project-create-title");
+  async function edit(path, field, previous, next) {
+    await page.goto(path);
+    await expect(field).toHaveValue(previous);
+    await field.fill(next);
+    await field.blur();
+    await expect.poll(() => page.evaluate(value => Object.keys(localStorage)
+      .some(key => key.includes("Draft.v2.") && JSON.parse(localStorage.getItem(key)).title === value), next)).toBe(true);
+  }
+
+  await edit("/posts/new", post, "", "First painter post");
+  expect(await page.evaluate(() => [
+    localStorage.getItem("minipainterhub.createPostDraft.v1"),
+    localStorage.getItem("minipainterhub.hobbyProjectDraft.v1"),
+    localStorage.getItem("unrelated"),
+  ])).toEqual([null, null, "keep"]);
+  await edit("/projects/new", project, "", "First painter project");
+  await page.getByTestId("nav-logout").click();
+  await expect(page).toHaveURL(/\/login$/);
+  await loginAsAdmin(page);
+  await edit("/posts/new", post, "", "Second painter post");
+  await edit("/projects/new", project, "", "Second painter project");
+  await page.reload();
+  await expect(project).toHaveValue("Second painter project");
+  await page.getByTestId("project-create-discard-draft").click();
+  await expect(project).toHaveValue("");
+
+  const secondTab = await context.newPage();
+  await secondTab.goto("/posts/new");
+  await expect(secondTab.getByTestId("create-post-title")).toHaveValue("Second painter post");
+  const token = await loginViaApi(request, "user", USER_PASSWORD);
+  await page.evaluate(value => localStorage.setItem("authToken", value), token);
+  await expect(secondTab).toHaveURL(/\/$/);
+  await expect(secondTab.getByTestId("create-post-form")).toHaveCount(0);
+  await secondTab.close();
+
+  await page.goto("/posts/new");
+  await expect(post).toHaveValue("First painter post");
+  await page.goto("/projects/new");
+  await expect(project).toHaveValue("First painter project");
+
+  // A token replacement in this document emits no storage event. The submit guard must still stop it.
+  await page.goto("/posts/new");
+  await expect(post).toHaveValue("First painter post");
+  await page.getByTestId("create-post-content").fill("Private recipe details");
+  await page.getByTestId("create-post-content").blur();
+  const otherToken = await loginViaApi(request, "admin", ADMIN_PASSWORD);
+  const submissions = [];
+  await page.route("**/api/posts", route => {
+    if (route.request().method() === "POST") submissions.push(route.request().method());
+    return route.abort();
+  });
+  await page.evaluate(value => localStorage.setItem("authToken", value), otherToken);
+  await page.getByTestId("create-post-submit").click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(submissions).toEqual([]);
+  await page.goto("/posts/new");
+  await expect(post).toHaveValue("Second painter post");
+});
+
+test("photo previews follow the cover, survive a failed upload and publish once", async ({ page }) => {
+  await loginAsSeedUser(page);
+  await page.goto("/posts/new");
+  const title = "Preview retry " + Date.now();
+  await page.getByTestId("create-post-title").fill(title);
+  await page.getByTestId("create-post-content").fill("Glazing the cloak and highlighting the edges.");
+  const input = page.getByTestId("create-post-images");
+  const cards = page.getByTestId("create-post-image-card");
+  const cover = page.getByAltText("Post preview image", { exact: true });
+  const loaded = async (locator) => {
+    await expect(locator).toBeVisible();
+    await expect.poll(() => locator.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  };
+  await input.setInputFiles([SAMPLE_IMAGE_PATH, path.join(path.dirname(SAMPLE_IMAGE_PATH), "1024_1_20250918_121619.jpg")]);
+  await expect(cards).toHaveCount(2);
+  const first = cards.nth(0).locator("img");
+  const second = cards.nth(1).locator("img");
+  await loaded(first);
+  await loaded(second);
+  const firstUrl = await first.getAttribute("src");
+  const secondUrl = await second.getAttribute("src");
+  expect(firstUrl).toMatch(/^blob:/);
+  expect(secondUrl).not.toBe(firstUrl);
+  await expect(cover).toHaveAttribute("src", firstUrl);
+  await cards.first().getByTestId("create-post-image-move-down").click();
+  await expect(cover).toHaveAttribute("src", secondUrl);
+  await loaded(cover);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await loaded(cover);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.E2E_PHOTO_REVIEW) {
+      await page.screenshot({ path: `../output/playwright/photo-${width}.png`, fullPage: true });
+    }
+  }
+  await cards.last().getByTestId("create-post-image-remove").click();
+  await expect(cards).toHaveCount(1);
+  await expect(first).toHaveAttribute("src", secondUrl);
+  await page.route("**/api/posts/with-image", route => route.abort(), { times: 1 });
+  await page.getByTestId("create-post-submit").click();
+  await expect(page.getByTestId("create-post-error")).toContainText("still selected");
+  await loaded(first);
+  await expect(cover).toHaveAttribute("src", secondUrl);
+  await page.getByTestId("create-post-submit").click();
+  await expect(page).toHaveURL(/\/posts\/\d+/);
+  await loaded(page.getByTestId("post-details-image"));
+  await page.goto("/");
+  const published = page.locator(".post-card", { hasText: title });
+  await expect(published).toHaveCount(1);
+  await loaded(published.getByTestId("post-card-image"));
+});
+
 test("create post with image and tags renders on details and latest feed", async ({ page }) => {
   await loginAsSeedUser(page);
   const { title } = await createPost(page, "image-tags", {
@@ -1594,16 +1716,29 @@ test("admin can hide and restore post from the admin inbox", async ({ page }) =>
   await expect(page.getByTestId("admin-inbox-inspector")).toContainText("Active");
 });
 
-test("admin can hide and restore comment using comment visibility filter", async ({ page }) => {
+test("admin can hide and restore comment using comment visibility filter", async ({ page, request }) => {
   await loginAsAdmin(page);
   const { title } = await createPost(page, "admin-comment-moderation");
   const commentText = "Admin moderation smoke comment";
+  const id = Number(new URL(page.url()).pathname.split("/").pop());
+  async function checkPublicCounts(expected) {
+    const thread = await request.get(`/api/posts/${id}/comments`);
+    expect((await thread.json()).totalCount).toBe(expected);
+    for (const path of ["/api/posts", `/api/search/posts?q=${encodeURIComponent(title)}`, `/api/search/overview?q=${encodeURIComponent(title)}`]) {
+      const response = await request.get(path);
+      expect(response.ok(), path).toBeTruthy();
+      const result = await response.json();
+      expect((result.items ?? result.posts).find(post => post.id === id)?.commentCount, path).toBe(expected);
+    }
+  }
+  await checkPublicCounts(0);
 
   await page.getByTestId("comment-input").fill(commentText);
   await page.getByTestId("comment-submit").click();
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
 
   const adminComment = page.getByTestId("comment-item").first();
+  await checkPublicCounts(1);
   const adminActions = adminComment.getByTestId("comment-admin-actions");
   const moderationControls = adminComment.getByTestId("comment-inline-moderation-controls");
   await expect(adminActions).toBeVisible();
@@ -1627,10 +1762,12 @@ test("admin can hide and restore comment using comment visibility filter", async
   const hiddenComment = page.getByTestId("comment-item").first();
   await expect(hiddenComment).toContainText(commentText);
   await expect(hiddenComment.getByTestId("comment-hidden-badge")).toBeVisible();
+  await checkPublicCounts(0);
   await hiddenComment.getByTestId("comment-inline-restore").click();
 
   await page.getByTestId("comment-visibility-select").selectOption("active");
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
+  await checkPublicCounts(1);
 });
 
 test("user can submit a report and admin can resolve it", async ({ page }) => {
@@ -1795,6 +1932,8 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   expect(project.completedUtc).toBeNull();
 
   const destination = await createHobbyProjectViaApi(request, userToken, "move-target");
+  const beforeMove = await request.get(`/api/posts/${attachedPost.id}`);
+  expect((await beforeMove.json()).project?.id).toBe(projectId);
   await sendAuthedRequest(request, userToken, "POST", `/api/projects/${destination.id}/posts`, {
     postId: attachedPost.id,
     sourceProjectId: projectId,
@@ -1809,13 +1948,45 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   expect(project.coverPostId, "The source project should fall back to its remaining showcase image.").toBe(milestonePostId);
   expect(project.entryCount).toBe(2);
 
+  const afterMove = await request.get(`/api/posts/${attachedPost.id}`);
+  expect((await afterMove.json()).project?.id).toBe(destination.id);
+
+  await page.evaluate(() => localStorage.removeItem("authToken"));
+  await page.context().clearCookies();
+  async function checkPublicMilestone(visible, width) {
+    const response = await request.get(`/api/posts/${milestonePostId}`);
+    expect(response.ok()).toBeTruthy();
+    const post = await response.json();
+    if (visible) {
+      expect(post.project?.id).toBe(projectId);
+    } else {
+      expect(post.project ?? null).toBeNull();
+    }
+
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/posts/${milestonePostId}`);
+    const image = page.getByTestId("post-details-image");
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    const link = page.getByTestId("post-details-project-link");
+    if (visible) {
+      await expect(link).toHaveText(`Part of ${projectTitle}`);
+    } else {
+      await expect(link).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText(projectTitle);
+    }
+  }
+
+  await checkPublicMilestone(true, 1440);
   let lifecycleResponse = await sendAuthedRequest(request, userToken, "POST", `/api/projects/${projectId}/archive`);
   project = await lifecycleResponse.json();
   expect(project.isArchived).toBeTruthy();
+  await checkPublicMilestone(false, 1440);
   expect((await request.get(`/api/projects/${projectId}`)).status()).toBe(404);
   lifecycleResponse = await sendAuthedRequest(request, userToken, "POST", `/api/projects/${projectId}/restore`);
   project = await lifecycleResponse.json();
   expect(project.isArchived).toBeFalsy();
+  await checkPublicMilestone(true, 390);
   expect((await request.get(`/api/projects/${projectId}`)).ok()).toBeTruthy();
 
   const adminToken = await loginViaApi(request, "admin", ADMIN_PASSWORD);
@@ -1827,7 +1998,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
     reason: "Project lifecycle moderation smoke hide.",
   });
   expect((await request.get(`/api/projects/${projectId}`)).status()).toBe(404);
-  expect((await request.get(`/api/posts/${milestonePostId}`)).ok(), "Project moderation must not hide linked posts.").toBeTruthy();
+  await checkPublicMilestone(false, 390);
   const hiddenOwnerRead = await request.get(`/api/projects/${projectId}`, {
     headers: { Authorization: `Bearer ${userToken}` },
   });
@@ -1838,5 +2009,6 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
     reason: "Project lifecycle moderation smoke restore.",
   });
   expect((await request.get(`/api/projects/${projectId}`)).ok()).toBeTruthy();
+  await checkPublicMilestone(true, 390);
   expect(reopeningPost.project?.id).toBe(projectId);
 });

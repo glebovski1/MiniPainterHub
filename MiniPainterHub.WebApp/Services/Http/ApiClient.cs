@@ -107,7 +107,7 @@ public sealed class ApiClient
         var startedAt = Stopwatch.GetTimestamp();
         try
         {
-            await AttachAuthorizationHeaderAsync(request, cancellationToken);
+            await AttachAuthorizationHeaderAsync(request, options?.DraftOwner, cancellationToken);
             var response = await _httpClient.SendAsync(request, cancellationToken);
             RecordApiRequest(request, startedAt, (int)response.StatusCode, response.IsSuccessStatusCode);
             return response;
@@ -132,14 +132,23 @@ public sealed class ApiClient
         }
     }
 
-    private async ValueTask AttachAuthorizationHeaderAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    private async ValueTask AttachAuthorizationHeaderAsync(HttpRequestMessage request, string? draftOwner, CancellationToken cancellationToken)
     {
+        if (draftOwner is not null && (_tokenStore is null || request.Headers.Authorization is not null))
+        {
+            throw new InvalidOperationException("A composer requires the active account.");
+        }
         if (_tokenStore is null || request.Headers.Authorization is not null)
         {
             return;
         }
 
         var token = await _tokenStore.GetTokenAsync(cancellationToken);
+        // Check the exact bearer we attach, even if another tab switched accounts during upload preparation.
+        if (draftOwner is not null && !JwtAuthenticationStateProvider.MatchesDraftOwner(token, draftOwner))
+        {
+            throw new InvalidOperationException("Your account changed. Reopen the composer.");
+        }
         if (!string.IsNullOrWhiteSpace(token))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -296,6 +305,7 @@ public sealed class ApiClient
 
 public sealed class ApiRequestOptions
 {
+    public string? DraftOwner { get; init; }
     public bool SuppressErrorNotifications { get; init; }
 
     public ISet<HttpStatusCode>? SuppressedStatusCodes { get; init; }

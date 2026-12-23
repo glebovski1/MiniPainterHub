@@ -376,6 +376,44 @@ public sealed class HobbyProjectServiceTests
     }
 
     [Fact]
+    public async Task PhotoPost_CommitsProjectEntryTagsAndImagesInOneSave()
+    {
+        await using var context = AppDbContextFactory.Create();
+        await SeedUserAsync(context, "owner");
+        var projects = new HobbyProjectService(context);
+        var project = await CreateProjectAsync(projects, "owner");
+        var postService = CreatePostService(context, projects);
+        var saves = 0;
+        context.SavingChanges += (_, _) => saves++;
+        using var source = new MemoryStream(new byte[] { 1, 2, 3 });
+        var photo = new FormFile(source, 0, source.Length, "images", "mini.jpg")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "image/jpeg"
+        };
+
+        var created = await postService.CreateWithImagesAsync("owner", new CreateImagePostDto
+        {
+            Title = "First glaze",
+            Content = "One thin coat",
+            Images = [photo],
+            ProjectId = project.Id,
+            MilestoneLabel = "Cloak",
+            Tags = ["Blue"]
+        }, CancellationToken.None);
+
+        saves.Should().Be(1);
+        context.ChangeTracker.Clear();
+        var persisted = await context.Posts.Include(p => p.Images).Include(p => p.PostTags)
+            .Include(p => p.HobbyProjectEntry).SingleAsync();
+        persisted.Id.Should().Be(created.Id);
+        persisted.Images.Should().ContainSingle().Which.PreviewUrl.Should().Be("/preview.jpg");
+        persisted.PostTags.Should().ContainSingle();
+        persisted.HobbyProjectEntry!.ProjectId.Should().Be(project.Id);
+        persisted.HobbyProjectEntry.MilestoneLabel.Should().Be("Cloak");
+    }
+
+    [Fact]
     public async Task FailedProjectAwareImageUpload_RemovesPostAndEntry()
     {
         await using var context = AppDbContextFactory.Create();
@@ -482,8 +520,7 @@ public sealed class HobbyProjectServiceTests
             processor ?? new StubImageProcessor(),
             new StubImageStore(),
             Microsoft.Extensions.Options.Options.Create(new ImagesOptions { Enabled = true }),
-            NullLogger<PostImageAttachmentService>.Instance,
-            projects);
+            NullLogger<PostImageAttachmentService>.Instance);
         return new PostService(context, attachments, hobbyProjectPostLinker: projects);
     }
 

@@ -24,7 +24,7 @@ public class DataProtectionConfigurationTests
         settings["DataProtection:ManagedIdentityClientId"] = clientId;
         // An inherited Windows path must not override an explicitly selected shared provider.
         settings["DataProtection:KeysPath"] = @"D:\home\data-protection-keys";
-        using var services = Configure(settings);
+        using var services = Configure(settings, requireSharedKeys: true);
         var options = services.GetRequiredService<IOptions<KeyManagementOptions>>().Value;
         options.XmlRepository.Should().NotBeNull();
         options.XmlRepository!.GetType().Name.Should().Be("AzureBlobXmlRepository");
@@ -55,6 +55,16 @@ public class DataProtectionConfigurationTests
         Action configure = () => { using var provider = Configure(settings); };
         var error = configure.Should().Throw<InvalidOperationException>().Which;
         error.Message.Should().NotContain("private-test-value");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("FileSystem")]
+    public void LinuxProduction_RejectsLocalRingEvenWithoutSharedSettings(string? provider)
+    {
+        var settings = new Dictionary<string, string?> { ["DataProtection:Provider"] = provider };
+        Action configure = () => { using var services = Configure(settings, requireSharedKeys: true); };
+        configure.Should().Throw<InvalidOperationException>().WithMessage("*DataProtection:Provider=AzureBlob*");
     }
 
     [Theory]
@@ -133,11 +143,12 @@ public class DataProtectionConfigurationTests
         ["DataProtection:KeyVaultKeyIdentifier"] = "https://testvault.vault.azure.net/keys/wrapping"
     };
 
-    private static ServiceProvider Configure(Dictionary<string, string?> settings, bool isLocalTooling = false)
+    private static ServiceProvider Configure(Dictionary<string, string?> settings, bool isLocalTooling = false,
+        bool requireSharedKeys = false)
     {
         var services = new ServiceCollection().AddLogging();
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
-        DataProtectionConfiguration.Configure(services, configuration, Path.GetTempPath(), isLocalTooling);
+        DataProtectionConfiguration.Configure(services, configuration, Path.GetTempPath(), isLocalTooling, requireSharedKeys);
         return services.BuildServiceProvider();
     }
 }

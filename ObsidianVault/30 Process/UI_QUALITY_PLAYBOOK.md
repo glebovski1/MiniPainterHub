@@ -1,8 +1,6 @@
 # UI Quality Playbook
 
-This playbook is the source of truth for UI review in MiniPainterHub.
-
-It normalizes the ideas from `C:/Users/uslep/Downloads/UI_Agent_Playwright_Guide.md` into an enforceable repo workflow.
+Use this playbook for UI changes. Update it when review scope, required evidence or visual standards change. Follow [browser setup](../../e2e/README.md) before running Playwright.
 
 ## 1) What Counts as a UI Change
 
@@ -37,62 +35,16 @@ Optional diagnostics:
 
 These diagnostics do not replace Playwright review.
 
-## 3) Scope Rules
+## 3) Scope and coverage
 
-Default localized review:
-- changed route groups
-- shared shell
-- desktop and at least one narrow viewport
+[The review matrix](../../e2e/ui-review.matrix.json) defines impact patterns, groups and automatic full sweeps. [The resolver](../../e2e/scripts/resolve-ui-review-scope.js) selects groups from changed paths. Use [scenario definitions](../../e2e/tests/helpers/ui-review.js) for concrete screens, states and viewport sizes.
 
-Automatic full-app sweep triggers:
-- `MiniPainterHub.WebApp/wwwroot/css/app.css`
-- `MiniPainterHub.WebApp/wwwroot/index.html`
-- `MiniPainterHub.WebApp/Layout/**`
-- shared shell or shared UI primitives
-- auth shell or top-level navigation changes
+- Localized changes cover the affected routes, shared shell, desktop and at least one narrow viewport.
+- Run a full sweep for global styles or theme, index shell, layout, shared UI primitives, authentication shell or navigation changes. Escalate manually if a broad change falls outside the automatic patterns.
+- Review desktop with the personal panel open and collapsed, and mobile with the panel open. Include populated, empty, restricted, validation and failure states where relevant.
+- For headers and hero alignment, measure the brand, content shell, title and first surface left edges at the requested viewport. Include 1365 × 768 at device scale factor 1.5 for a 2K display at 150%. Investigate unintended differences greater than 1–2 pixels.
 
-The machine-readable trigger map lives in `e2e/ui-review.matrix.json`.
-
-## 4) Route and State Matrix
-
-Baseline shared shell and community:
-- `/`
-- `/posts/all`
-- `/posts/top`
-- `/search`
-- `/feed/following`
-- `/messages`
-- `/profile`
-
-Auth:
-- `/login`
-- `/register`
-
-Post and content flows:
-- `/posts/new`
-- seeded `/posts/{id}`
-- `/posts/mine`
-- `/users/{id}`
-- `/connections`
-
-Admin:
-- `/admin/moderation`
-- `/admin/reports`
-- `/admin/audit`
-- `/admin/suspensions`
-
-Required shell states:
-- desktop with left panel open
-- desktop with left panel collapsed
-- mobile with the personal panel opened
-
-Required state-specific review when the relevant area changes:
-- empty
-- populated
-- auth-gated
-- error or validation state when the change affects error handling or failed-user paths
-
-## 5) Review Checklist
+## 4) Review Checklist
 
 Check every reviewed screen for:
 - layout balance and proportional shell sizing
@@ -104,10 +56,9 @@ Check every reviewed screen for:
 - focus visibility and basic accessibility cues
 - visual polish that looks intentional rather than incidental
 
-If the page looks embarrassing or off-balance in the screenshot, it is not done.
-If the issue is in scope for the current task, the default action is to fix it, not just report it.
+Resolve visible in-scope issues and repeat the same review before delivery.
 
-## 6) Required Output
+## 5) Required Output
 
 Every UI review run must produce:
 - screenshots in `output/playwright/ui-review/`

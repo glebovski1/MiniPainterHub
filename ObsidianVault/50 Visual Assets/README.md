@@ -6,11 +6,11 @@ The portfolio screenshot set was refreshed on August 13, 2026 after the Roll & P
 
 ## Portfolio Screenshots
 
-Current screenshot assets live in [Portfolio Screenshots](<Portfolio Screenshots/>).
+The August 2026 portfolio captures live in [Portfolio Screenshots](<Portfolio Screenshots/>).
 
 Capture provenance: Playwright Chromium at a 1440x1000 desktop viewport against an isolated Development database seeded from `assets/dev-seed/avatars` and `assets/dev-seed/post-images`. These curated images use real miniature photography; checkerboard images remain reserved for UI regression fixtures.
 
-These images are referenced by [Project README](<../10 Project/README.md>) and should be refreshed when the documented UI surfaces materially change.
+The [repository tour](../../README.md) embeds these images. Refresh them and update the capture date in both notes when the illustrated screens materially change.
 
 Expected screenshot set:
 
@@ -22,7 +22,7 @@ Expected screenshot set:
 - `06-messages.png`
 - `07-admin-reports.png`
 
-The files intentionally keep stable names so the root README and portfolio README can link to them without churn.
+Keep the filenames stable when refreshing the tour.
 
 ## Maintenance Rules
 
