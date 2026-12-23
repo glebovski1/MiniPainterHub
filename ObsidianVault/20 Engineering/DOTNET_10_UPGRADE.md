@@ -17,7 +17,7 @@
 
 ## EF tooling upgrades
 
-The [server manifest](../../MiniPainterHub.Server/.config/dotnet-tools.json) pins `dotnet-ef` 10.0.14 with roll-forward disabled. The [shared helper](../../tools/cloud/check_ef_tooling.py) reads the exact `Microsoft.EntityFrameworkCore` version from [central package settings](../../Directory.Packages.props). It checks both the pin and the actual local executable. The .NET SDK and global tools have independent versions.
+The [server manifest](../../MiniPainterHub.Server/.config/dotnet-tools.json) pins `dotnet-ef` 10.0.16 with roll-forward disabled. The [shared helper](../../tools/cloud/check_ef_tooling.py) reads the exact `Microsoft.EntityFrameworkCore` version from [central package settings](../../Directory.Packages.props). It checks both the pin and the actual local executable. The .NET SDK and global tools have independent versions.
 
 1. Review the runtime, design, provider and related EF package pins together. Update the central packages and server CLI pin in the same change. The helper compares only the base EF Core package with the CLI.
 2. Run the [contributor check](../30%20Process/CONTRIBUTING.md#ef-tooling-check) with a fresh build. Investigate restore errors or model differences before proceeding. Keep any schema changes under separate review.
