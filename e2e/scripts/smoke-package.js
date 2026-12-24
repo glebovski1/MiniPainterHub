@@ -16,7 +16,10 @@ async function main(origin) {
     }
     const response = await page.goto("/", { waitUntil: "domcontentloaded" });
     expect(response.status()).toBe(200);
-    await expect(page.getByTestId("site-footer")).toBeVisible({ timeout: 45000 });
+    // The authorizing view temporarily nests MainLayout before the home route renders.
+    await expect(page.locator("main .feed-surface")).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId("site-footer")).toHaveCount(1);
+    await expect(page.getByTestId("site-footer")).toBeVisible({ timeout: 45_000 });
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
