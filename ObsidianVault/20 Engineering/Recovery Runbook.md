@@ -21,11 +21,13 @@ Use **App Services > rollandpaint-prod-ca** in `mphp-rg` (Linux Basic B1). Check
 
 ### GitHub package available
 
-1. Open **Actions > Deploy** and inspect the recovery step. On upload or readiness failure, the workflow redeploys the verified previous ZIP and checks readiness again. A successful rollback still leaves the release run failed. Confirm the recovery result before acting again.
+1. Open **Actions > Deploy** and inspect the recovery step. The [local integrity revision](DEPLOYMENT.md#linux-package-integrity) treats failed upload, hash mismatch, unstable readiness and hosted smoke failures as recovery triggers. It requires the same post-upload checks on the pinned rollback. A successful rollback still leaves the release run failed. Confirm the workflow revision and recovery result before acting again.
 2. For a later regression, the top-level tag may already identify the bad release. Inspect the annotated tag's `previous` record if present and compare it with deployment history. Require a trusted commit, CI run ID and ZIP SHA-256 for the intended healthy release. Stop if the identity or schema compatibility is uncertain.
 3. For an authorized manual recovery, [download](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) `migration-<commit>-linux-x64` from that exact CI run. Unpack the outer artifact into a fresh directory. Keep `minipainterhub-linux-x64.zip` and its manifest together. Follow [verified emergency publish](DEPLOYMENT.md#local-emergency-publish). Stop on a checksum mismatch, missing manifest or failed download. Never rebuild the old commit as a substitute.
 
 ### App Service backup
+
+During the 23 December incident, manual recovery used the independently verified original `0cc015b` ZIP after explicit authorization. The failed workflow was canceled before restoring to prevent a false healthy tag. The restored server and EF hashes matched, readiness recovered and all three hosted tests passed. A snapshot restore remains untested. If an approved original ZIP is available, validate the full package against its trusted pin and reconcile any active deployment before using it. Preserve the protected archive.
 
 1. If the package expired, open **Backups** on the existing app. Find the automatic backup recorded in the deployment summary, or identify a healthy pre-incident UTC point using deployment history. Confirm it followed the intended healthy release and preceded the bad change. A timestamp alone cannot verify the contents.
 2. Check the [hosted settings](DEPLOYMENT.md#hosted-configuration), shared key ring and SQL migration history against the intended code. If the old app cannot run against the current schema, stop and plan a compatible repair.
@@ -83,7 +85,7 @@ Keeping the existing configuration adds no new backup service or retention charg
 
 ## Remaining risks
 
-- **Release availability.** [P0.8 validation](DEPLOYMENT.md#local-recovery-validation) used local fixtures. The revised workflow has yet to run through GitHub approval, Azure sign-in and the app's snapshot API. Check the published revision before relying on manual fallback. If the artifact is missing and the lookup fails, stop the release.
+- **Release availability.** The 23 December run passed GitHub approval, Azure sign-in and snapshot lookup. The new SCM and hosted verification gates are local and await live validation. If the artifact is missing and the lookup fails, stop the release.
 - **Manual recovery.** A recent timestamp cannot prove the backup contains the expected working version. The [isolated rehearsal](DEPLOYMENT.md#isolated-rollback-rehearsal) proved recovery of a historical ZIP. It did not test a production snapshot restore. After artifact expiry an operator must be available, and restoring B1 interrupts service.
 - **Data loss and cost.** SQL point-in-time restore and image undelete have not been exercised against production. Their seven-day windows can close before damage is discovered. Neither the 30-day app backups nor the held ZIP extend those windows. Keep the [cost approval](#costs-and-limits) and reconciliation steps in the incident plan.
 - **Regional failure.** There is no coordinated restore point across the three services or guaranteed recovery time for a regional outage. Confirm the app, SQL and media are mutually consistent before resuming writes.

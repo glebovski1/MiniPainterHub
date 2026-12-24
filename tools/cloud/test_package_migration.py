@@ -37,7 +37,7 @@ class MigrationPackageTests(unittest.TestCase):
             path.write_text(data)
 
     def seal(self, dirty=False, runtime="linux-x64"):
-        with patch("package_migration.subprocess.check_output", side_effect=["a" * 40, " M file" if dirty else ""]), \
+        with patch("package_migration.subprocess.check_output", side_effect=["a" * 40, " M file" if dirty else "", "1798070627"]), \
                 patch.dict("package_migration.os.environ", {}, clear=True):
             package(self.publish, self.output, runtime)
 
@@ -49,6 +49,7 @@ class MigrationPackageTests(unittest.TestCase):
         self.assertFalse(manifest["releaseEligible"])
         with zipfile.ZipFile(archive) as bundle:
             for name, digest in manifest["files"].items():
+                self.assertEqual(bundle.getinfo(name).date_time, (2026, 12, 24, 0, 3, 46))
                 self.assertEqual(hashlib.sha256(bundle.read(name)).hexdigest(), digest)
         with self.assertRaisesRegex(ValueError, "overwrite"):
             self.seal()

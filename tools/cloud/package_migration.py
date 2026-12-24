@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -59,9 +60,13 @@ def package(publish, output, runtime, allow_dirty=False):
     archive = output / f"minipainterhub-{runtime}.zip"
     if archive.exists():
         raise ValueError("Refusing to overwrite a sealed migration ZIP; use a fresh output directory.")
+    # OneDeploy's rsync skips equal-size files with equal mtimes. Keep reruns
+    # deterministic, but give each revision its commit time at DOS ZIP precision.
+    epoch = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", commit], cwd=ROOT, text=True))
+    stamp = datetime.fromtimestamp(epoch - epoch % 2, timezone.utc).timetuple()[:6]
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
         for name in files:
-            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info = zipfile.ZipInfo(name, date_time=stamp)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             bundle.writestr(info, (publish / name).read_bytes())

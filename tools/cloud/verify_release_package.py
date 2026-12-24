@@ -12,6 +12,10 @@ def verify(folder, commit, run_id, runtime='linux-x64', expected_sha=None):
             and manifest.get('runtime') == runtime and manifest.get('releaseEligible') is True
             and manifest.get('workingTreeDirty') is False):
         raise ValueError('Release provenance does not match the selected successful CI run')
+    return verify_contents(folder, manifest, runtime, expected_sha)
+
+
+def verify_contents(folder, manifest, runtime, expected_sha=None):
     archive = folder / f'minipainterhub-{runtime}.zip'
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     if manifest.get('archive') != archive.name or manifest.get('sha256') != digest or expected_sha and digest != expected_sha:
@@ -23,7 +27,8 @@ def verify(folder, commit, run_id, runtime='linux-x64', expected_sha=None):
             raise ValueError('Release inventory mismatch or duplicate paths')
         for entry in entries:
             path = PurePosixPath(entry.filename)
-            if entry.is_dir() or path.is_absolute() or '..' in path.parts or '\\' in entry.filename or ':' in entry.filename:
+            if (entry.is_dir() or path.is_absolute() or '..' in path.parts or path.as_posix() != entry.filename
+                    or '\\' in entry.filename or ':' in entry.filename or entry.external_attr >> 28 == 10):
                 raise ValueError('Unsafe archive path')
             if hashlib.sha256(zipped.read(entry)).hexdigest() != manifest['files'][entry.filename]:
                 raise ValueError('Release file checksum mismatch')

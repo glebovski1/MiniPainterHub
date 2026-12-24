@@ -25,6 +25,7 @@ jobs:
       - name: Verify migration packages and release recovery
         run: |
           python tools/cloud/test_package_migration.py
+          python tools/cloud/test_release_integrity.py
           python tools/cloud/test_release_recovery.py
           python tools/cloud/test_release_retention.py
 
@@ -392,6 +393,18 @@ jobs:
     strategy:
       matrix:
         runtime: [linux-x64, win-x64]
+    services:
+      package-sql:
+        image: ${{ matrix.runtime == 'linux-x64' && 'mcr.microsoft.com/mssql/server:2025-latest@sha256:245f6b1c8903edae52cb20fa31419cefcde1a49938bb8c3447099011fc871ca3' || '' }}
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_PID: Developer
+          MSSQL_SA_PASSWORD: LinuxCi_TestOnly_2026!
+        ports:
+          - 127.0.0.1:1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'LinuxCi_TestOnly_2026!' -C -Q 'SELECT 1' -b"
+          --health-interval 10s --health-timeout 5s --health-retries 12 --health-start-period 30s
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -401,6 +414,21 @@ jobs:
         run: dotnet publish MiniPainterHub.Server/MiniPainterHub.Server.csproj --configuration Release --runtime ${{ matrix.runtime }} --self-contained false -p:UseAppHost=false --output artifacts/migration/publish /warnaserror
       - name: Seal package, file hashes and migration inventory
         run: python tools/cloud/package_migration.py --publish artifacts/migration/publish --output artifacts/migration/sealed --runtime ${{ matrix.runtime }}
+      - uses: actions/setup-node@v4
+        if: matrix.runtime == 'linux-x64'
+        with:
+          node-version: 24
+      - name: Prepare isolated browser
+        if: matrix.runtime == 'linux-x64'
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Verify, upgrade, boot and roll back the sealed Linux ZIP
+        if: matrix.runtime == 'linux-x64'
+        env:
+          PACKAGE_SQL_PASSWORD: LinuxCi_TestOnly_2026!
+        run: python tools/cloud/rehearse_linux_package.py artifacts/migration/sealed --startup
       - uses: actions/upload-artifact@v4
         with:
           name: migration-${{ github.sha }}-${{ matrix.runtime }}

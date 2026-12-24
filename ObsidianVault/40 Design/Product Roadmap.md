@@ -125,19 +125,33 @@ Completed locally on 2026-12-23. Production remains unchanged.
 
 ## Release and tooling priorities
 
-P0, P1 and P2 are complete locally and remain unpublished. Verify P2 in hosted CI before the next migration. P0 and P1 still need live checks during the next approved release. The product ranking is unchanged.
+The [23 December merge](https://github.com/glebovski1/MiniPainterHub/pull/86) passed CI but production startup failed. The last verified production release was restored to `0cc015b`. Keep the product ranking unchanged and hold redeployment until the new Linux release checks pass.
+
+### P0 · Linux release integrity after the EF incident
+
+**24 December 2026 UTC · Local implementation only.** See [incident evidence and operating limits](../20%20Engineering/DEPLOYMENT.md#linux-package-integrity). This priority is separate from the earlier backup work below.
+
+| Step | Local result | Outstanding verification |
+| --- | --- | --- |
+| P0.1 ZIP timestamps | Commit time with two-second precision and collision checks | Verify the next sealed CI artifact |
+| P0.2 Boot the sealed ZIP | Isolated SQL, readiness, API and Chromium gate implemented. Windows control passed | Boot the actual Linux ZIP on Linux |
+| P0.3 Incremental upgrade and rollback | Windows model passed for the recovered ZIP and synthetic expiry case | Run native rsync on Linux |
+| P0.4 Deployed file integrity | Both offline archives and stale-file rejection tested | Confirm SCM access, format and transfer allowance |
+| P0.5 Hosted verification | Three consecutive healthy results and hosted checks required in both directions | Exercise the approved workflow with a confirmed recovery path |
+| P0.6 Documentation | Deployment and recovery procedures updated. 47 local packaging, integrity, recovery, retention and download tests passed | Record Linux and live evidence separately |
+| P0.7 Rehearsal and release | **On hold** | Confirm costs and permissions, pass CI, verify recovery and obtain production approval |
 
 ### P0 · Restore a verified rollback package before the next deployment
 
-**Closed locally on 22 December 2026.** The original GitHub artifact expired. The revised workflow remains unpublished. Check [release readiness](../20%20Engineering/DEPLOYMENT.md#rollback) before deploying. Use the [recovery runbook](<../20 Engineering/Recovery Runbook.md>) during an incident.
+**Historical backup work, 22–23 December 2026.** The original GitHub artifact expired. The revised recovery workflow reached master. Check [release readiness](../20%20Engineering/DEPLOYMENT.md#rollback) before deploying. Use the [recovery runbook](<../20 Engineering/Recovery Runbook.md>) during an incident.
 
 - **P0.1 complete.** The original ZIP and manifest were recovered, stored privately in Azure and verified by download, including all 599 file hashes.
 - **P0.2 and P0.3 superseded.** The local Blob download and upload workflow was never published. Keep the [existing archive](../20%20Engineering/DEPLOYMENT.md#release-archive) and its protection. No new storage grant is required.
 - **P0.4 complete.** Azure confirmed the [reversible `releaseprotection` hold](../20%20Engineering/DEPLOYMENT.md#release-retention) on the release container alone. It protects all archived packages, including failed candidates. The local workflow records the two most recent distinct healthy Linux releases.
 - **P0.5 complete.** The [live Azure rehearsal](../20%20Engineering/DEPLOYMENT.md#isolated-rollback-rehearsal) on December 22, 2026 restored the pinned binary and readiness HTTP 200 after an induced HTTP 503 without downloading GitHub artifacts. Both negative verification checks passed. Temporary Azure grants and test resources were removed.
-- **P0.6 implemented locally.** [Deploy](../../.github/workflows/deploy.yml) uses the verified GitHub rollback package when available. After expiry, manual dispatch requires acknowledgement, the existing production approval and a recent App Service backup. Local tests use simulated services. The live workflow is unchanged.
+- **P0.6 published.** [Deploy](../../.github/workflows/deploy.yml) uses the verified GitHub rollback package when available. After expiry, manual dispatch requires acknowledgement, the existing production approval and a recent App Service backup. The 23 December run exercised the manual fallback checks.
 - **P0.7 complete.** The [recovery runbook](<../20 Engineering/Recovery Runbook.md>) covers application rollback, SQL point-in-time recovery, deleted or overwritten images, recovery costs and limits.
-- **P0.8 complete locally.** The [validation record](../20%20Engineering/DEPLOYMENT.md#local-recovery-validation) covers the Release build, automated tests, simulated failure paths and recovered ZIP. The [remaining risks](../20%20Engineering/Recovery%20Runbook.md#remaining-risks) include the untested live identity and restore paths, downtime, data loss and possible recovery charges.
+- **P0.8 complete locally.** The [validation record](../20%20Engineering/DEPLOYMENT.md#local-recovery-validation) covers the Release build, automated tests, simulated failure paths and recovered ZIP. The [remaining risks](../20%20Engineering/Recovery%20Runbook.md#remaining-risks) include untested SCM verification and snapshot restore, downtime, data loss and possible recovery charges.
 
 ### P1 · Verify Linux production settings before the next release
 

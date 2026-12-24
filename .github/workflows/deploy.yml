@@ -36,7 +36,8 @@ jobs:
     env:
       AZURE_WEBAPP_NAME: rollandpaint-prod-ca
       AZURE_RESOURCE_GROUP: mphp-rg
-      PRODUCTION_HEALTH_URL: https://rollandpaint.com/healthz/ready
+      MPH_HOSTED_ORIGIN: https://rollandpaint.com
+      MPH_HOSTED_AUTH: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,11 +84,39 @@ jobs:
         run: |
           python tools/cloud/verify_release_package.py artifacts/rollback \
             --commit "$ROLLBACK_COMMIT" --run-id "$ROLLBACK_RUN" --sha256 "$ROLLBACK_SHA"
+      - name: Rehearse the selected pair before Azure login
+        env:
+          MODE: ${{ steps.release.outputs.rollback_mode }}
+          PRIOR_COMMIT: ${{ steps.release.outputs.rollback_commit }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == artifact ]]; then
+            python tools/cloud/rehearse_linux_package.py artifacts/release --previous artifacts/rollback
+          else
+            python tools/cloud/rehearse_linux_package.py artifacts/release --prior-commit "$PRIOR_COMMIT"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare read-only hosted checks before deployment
+        working-directory: e2e
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
       - uses: azure/login@8c334a195cbb38e46038007b304988d888bf676a # v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Require existing SCM read access before replacing files
+        env:
+          MODE: ${{ steps.release.outputs.rollback_mode }}
+        run: |
+          if [[ "$MODE" == artifact ]]; then
+            python tools/cloud/check_deployed_release.py artifacts/rollback --preflight pinned
+          else
+            python tools/cloud/check_deployed_release.py artifacts/release --preflight access
+          fi
       - name: Confirm a recovery path before deployment
         id: recovery
         env:
@@ -117,17 +146,15 @@ jobs:
         id: deploy
         continue-on-error: true
         run: az webapp deploy --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_WEBAPP_NAME" --src-path artifacts/release/minipainterhub-linux-x64.zip --type zip --clean true --only-show-errors
-      - name: Verify production readiness
+      - name: Verify deployed hashes, sustained readiness and hosted smoke
         id: healthy
         if: steps.deploy.outcome == 'success'
         continue-on-error: true
         run: |
-          for attempt in {1..18}; do
-            if status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HEALTH_URL") && [[ "$status" == 200 ]]; then exit 0; fi
-            sleep 10
-          done
-          exit 1
-      - name: Recover from deployment or readiness failure
+          set -euo pipefail
+          python tools/cloud/check_deployed_release.py artifacts/release
+          npm --prefix e2e run test:hosted
+      - name: Recover from upload, integrity, readiness or smoke failure
         if: steps.deploy.outcome == 'failure' || steps.healthy.outcome == 'failure'
         env:
           VERIFIED: ${{ steps.rollback.outcome }}
@@ -141,17 +168,14 @@ jobs:
             echo "::error::Rollback deployment failed. Operator intervention is required."
             exit 1
           fi
-          for attempt in {1..18}; do
-            if status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$PRODUCTION_HEALTH_URL") && [[ "$status" == 200 ]]; then
-              echo "::error::Deployment failed; restored the pinned previous Linux release."
-              exit 1
-            fi
-            sleep 10
-          done
-          echo "::error::Deployment and rollback readiness failed; operator intervention is required."
+          if python tools/cloud/check_deployed_release.py artifacts/rollback && npm --prefix e2e run test:hosted; then
+            echo "::error::Deployment failed; restored and verified the pinned previous Linux release."
+          else
+            echo "::error::Rollback verification failed; operator intervention is required."
+          fi
           exit 1
       - name: Record the current and previous healthy releases together
-        if: steps.healthy.outcome == 'success'
+        if: steps.deploy.outcome == 'success' && steps.healthy.outcome == 'success'
         env:
           RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
           RELEASE_RUN: ${{ steps.release.outputs.run_id }}
