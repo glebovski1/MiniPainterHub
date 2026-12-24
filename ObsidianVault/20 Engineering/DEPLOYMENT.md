@@ -4,13 +4,26 @@ Use this note for releases, rollback checks and hosted configuration. For an inc
 
 The deployment target is `rollandpaint-prod-ca` on Linux App Service in Canada Central. The November closeout recorded tier B1 and origin `rollandpaint-prod-ca.azurewebsites.net`. Cloudflare fronts [rollandpaint.com](https://rollandpaint.com/). Check [public readiness](https://rollandpaint.com/healthz/ready) through that host. The [November 2026 cutover](<Linux Migration Preplan.md>) retired Windows hosting.
 
-**Check the workflow revision first.** The local P0.6 workflow supports [manual recovery](#rollback) after artifact expiry. Until that revision reaches `master`, the published workflow requires the old GitHub artifact and will stop if it has expired.
+**Release hold, 24 December 2026 UTC.** The 23 December deployment of `75938e0` failed at EF initialization. The operator restored `0cc015b` and all three hosted checks passed. The integrity changes below are local. Do not retry the failed ZIP. Confirm the workflow revision, Linux rehearsal, cost limits and [rollback](#rollback) before another approval.
 
 ## Production CI/CD path
 
 The [release resolver](../../tools/cloud/resolve_release_run.py) accepts a successful push CI run for the current `master` revision. The workflow runs when the repository variable `LINUX_PRODUCTION_ENABLED=true` and uses the protected GitHub `production` environment. Keep the required production reviewer.
 
-CI retains the sealed Linux ZIP and manifest for 30 days from upload. Deploy verifies the candidate and prepares a [recovery path](#rollback) before changing App Service. Only a successful upload followed by HTTP 200 from public readiness advances `production-last-good`. Schema changes require separate review.
+CI retains the sealed Linux ZIP and manifest for 30 days from upload. Deploy verifies the candidate and prepares a [recovery path](#rollback) before changing App Service. The local workflow advances `production-last-good` only after upload, file verification, three consecutive healthy responses and hosted smoke tests. Schema changes require separate review.
+
+## Linux package integrity
+
+The [failed deployment](https://github.com/glebovski1/MiniPainterHub/actions/runs/51432958535) could not load EF Core Abstractions 10.0.16. Both 10.0.14 and 10.0.16 DLLs were 34,616 bytes with the same 1980 ZIP timestamp. The candidate matched NuGet. A size and time comparison predicted 241 transfers and 16 missed changes, exactly matching the logged transfer count. A mixed installation is likely. The failed server copy was unavailable after rollback. Keep the dependency fixes and never rely on `--clean true` alone.
+
+1. [Seal](../../tools/cloud/package_migration.py) using the commit time in UTC rounded down to ZIP's two-second precision. Keep immutable archives and independent file hashes. A timestamp collision on changed same-size files stops rehearsal. Investigate and produce a fresh reviewed revision instead of editing a signed-off ZIP.
+2. The Linux packaging job verifies the archive and each extracted file before upload. [Startup](../../tools/cloud/smoke_sealed_package.py) runs the extracted DLL with loopback SQL Server, a random disposable database, local media and the Lighthouse environment. Require relational migrations, readiness, public APIs and [Blazor startup](../../e2e/scripts/smoke-package.js). This does not exercise production identity, keys or Cloudflare.
+3. [Rehearsal](../../tools/cloud/rehearse_linux_package.py) copies a synthetic predecessor with a same-size EF change, runs incremental upgrade and rollback, and checks both complete inventories. Before Azure login, Deploy repeats this with the verified pinned ZIP when available. Expiry uses the fixture and a previous commit time check. The fixture cannot restore production or waive snapshot approval.
+4. [Deployment checks](../../tools/cloud/check_deployed_release.py) require the existing identity to read the App Service SCM ZIP before upload. With a pinned artifact, verify the installed files against that manifest first. After expiry this preflight proves access only. The operator must confirm the running release. After deployment and after automatic rollback, check every expected SHA-256 in memory, reject stale runtime files and require three consecutive healthy responses ten seconds apart within 18 attempts. Run the [read-only hosted suite](../../e2e/hosted-tests/smoke.spec.js). Failure after upload enters recovery. Never advance the tag on failure.
+
+**Local evidence, 24 December UTC.** Offline Linux and Windows publishes succeeded. Windows simulated both transitions with a 601-file local Linux ZIP against the 599-file recovered release and the expiry fixture. Both ZIPs passed the offline SCM reader. The Windows control ZIP passed LocalDB migrations, API and Chromium startup. The Linux ZIP could not boot on Windows because Magick requires Linux native libraries. No cached Linux runtime or SQL container was available. Real Linux startup, rsync, GitHub jobs and SCM access remain unverified. Local packages are ineligible for release.
+
+**Before enabling these jobs**, confirm the included CI minutes, storage and outbound transfer allowance cover the run. Extra browser and SQL work consumes runner time. SCM ZIP reads can incur egress and are capped at 256 MiB each. If zero additional cost or existing read access is uncertain, stop. Never add a role or loosen the verification gate to proceed.
 
 ## Required GitHub environment configuration
 
@@ -183,7 +196,7 @@ For a first rollout to an existing database, verify delivery to a controlled mai
 1. Check schema compatibility, the current healthy release and the [rollback options](#rollback). Keep the production reviewer and the existing `LINUX_PRODUCTION_ENABLED` gate.
 2. Use the successful push CI run for the current `master`. For a manual run select Actions > Deploy > Run workflow, choose `master` and enter `ci_run_id`. Leave `allow_manual_recovery` off for ordinary deployments.
 3. Review the run and recovery plan before approving the protected `production` job. Decline if the release or recovery point is uncertain. Review the job summary for the verified rollback package or the pre-deployment backup time.
-4. After readiness succeeds, verify the new tag and perform [post-deploy checks](#post-deploy-checks).
+4. After all [integrity and health checks](#linux-package-integrity) succeed, verify the new tag and perform [post-deploy checks](#post-deploy-checks).
 
 ### Release archive
 
@@ -218,6 +231,8 @@ The hold prevents [lifecycle deletion](https://learn.microsoft.com/en-us/azure/s
 Before any separately authorized removal, inventory the protected files, check for pending lifecycle rules and arrange replacement protection. Clear only the `releaseprotection` tag on this container and verify the result. Versioning and 30-day soft delete are recovery measures and allow deletion.
 
 ## Local validation before changing the pipeline
+
+Run `python -B tools/cloud/test_release_integrity.py` and the packaging and recovery tests in CI. For an offline rehearsal, seal the publish output to a fresh directory with `--allow-dirty` for local use only. Run `python -B tools/cloud/rehearse_linux_package.py <sealed-folder>` with and without `--previous <verified-prior-folder>`. Windows models the copy rule. Linux requires rsync. Only use `--startup` in an isolated Linux job with the disposable service and browser setup defined in CI. Never supply a hosted database.
 
 Run the [contributor checks](<../30 Process/CONTRIBUTING.md>) and the packaging checks from [CI](../../.github/workflows/ci.yml). A local publish checks build output only.
 
@@ -257,7 +272,7 @@ After deployment:
 
 ## Rollback
 
-For a failed release, use the [application recovery procedure](Recovery%20Runbook.md#application). The following checks apply when planning a release with the local P0.6 workflow.
+For a failed release, use the [application recovery procedure](Recovery%20Runbook.md#application). Apply these safeguards before approving a release.
 
 1. Keep the required `production` reviewer. The [resolver](../../tools/cloud/resolve_release_run.py) requires the annotated tag to match its commit. When the pinned artifact exists, [verification](../../tools/cloud/verify_release_package.py) checks the manifest, run, commit, ZIP digest, paths, inventory and file hashes. Automatic rollback takes precedence even on a manual run.
 2. Only explicit GitHub expiry or a complete successful lookup with no matching artifact at least 30 days after the healthy tag allows manual recovery. Early disappearance, ambiguous metadata, failed lookups, download errors or failed integrity checks stop deployment.
@@ -266,7 +281,7 @@ For a failed release, use the [application recovery procedure](Recovery%20Runboo
 
 ### Local recovery validation
 
-**P0.8 passed locally on 22 December 2026.** The working copy on `codex/linux-migration` includes unpublished changes. The comparison used the locally cached `origin/master` at `354a109`. No workflow was dispatched and no cloud settings, backups or release tags were changed.
+**P0.8 passed locally on 22 December 2026.** This historical comparison used the working copy on `codex/linux-migration` and the locally cached `origin/master` at `354a109`. No workflow was dispatched and no cloud settings, backups or release tags were changed during that check.
 
 | Check | Result |
 | --- | --- |

@@ -37,6 +37,9 @@ test("hosted Blazor shell loads without redirecting to another host", async ({ p
   const response = await page.goto("/", { waitUntil: "domcontentloaded" });
   expect(response.status()).toBe(200);
   expect(new URL(page.url()).origin).toBe(baseURL);
+  // The authorizing view temporarily nests MainLayout before the home route renders.
+  await expect(page.locator("main .feed-surface")).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByTestId("site-footer")).toHaveCount(1);
   await expect(page.getByTestId("site-footer")).toBeVisible({ timeout: 45_000 });
   expect(failures).toEqual([]);
 });
