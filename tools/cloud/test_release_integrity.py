@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -107,15 +108,49 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected"):
             deployed.check_zip(self.bundle({SERVER: b"app", "stale.dll": b"extra"}), {SERVER: digest(b"app")})
 
-    @patch("check_deployed_release.urllib.request.build_opener")
-    def test_http_200_alone_is_insufficient(self, opener):
+    @patch("check_deployed_release.subprocess.run")
+    def test_http_200_alone_is_insufficient(self, run):
         checks = {key: {"isHealthy": True} for key in ("sql", "migrations", "imageStorage", "configuration")}
-        response = opener.return_value.open.return_value.__enter__.return_value
-        response.status = 200
-        for healthy in (True, False):
-            checks["sql"]["isHealthy"] = healthy
-            response.read.return_value = json.dumps({"status": "Healthy", "checks": checks}).encode()
-            self.assertEqual(deployed.probe(), healthy)
+        response = run.return_value
+        response.returncode = 0
+        def payload(status="Healthy"):
+            return json.dumps({"status": status, "checks": checks}).encode()
+        response.stdout = payload() + b"\n200"
+        self.assertTrue(deployed.probe())
+        args = run.call_args.args[0]
+        self.assertEqual(args[:2], ["curl", "-q"])
+        self.assertEqual(args[-1], "https://rollandpaint.com/healthz/ready")
+        self.assertFalse(set(args) & {"-k", "--insecure", "-L", "--location", "--location-trusted"})
+        self.assertEqual(args[args.index("--max-time") + 1], "20")
+        for code in (b"301", b"403", b"503", b"000"):
+            response.stdout = payload() + b"\n" + code
+            self.assertFalse(deployed.probe())
+        response.stdout = payload("Degraded") + b"\n200"
+        self.assertFalse(deployed.probe())
+        for check in checks.values():
+            for value in (False, 1, "true", None):
+                check["isHealthy"] = value
+                response.stdout = payload() + b"\n200"
+                self.assertFalse(deployed.probe())
+            check["isHealthy"] = True
+        response.stdout = payload() + b"\n200"
+        for failure in (28, 60, 63):
+            response.returncode = failure
+            self.assertFalse(deployed.probe())
+
+    @patch("check_deployed_release.time.sleep")
+    @patch("check_deployed_release.subprocess.run")
+    def test_invalid_responses_never_pass_or_leak(self, run, sleep):
+        run.return_value.returncode = 0
+        with patch("sys.stdout", new_callable=io.StringIO) as log:
+            for body in (b"secret", b"[]", b'{"status":"Healthy","checks":{}}'):
+                run.return_value.stdout = body + b"\n200"
+                with self.assertRaises(RuntimeError):
+                    deployed.stable_readiness()
+            run.side_effect = subprocess.TimeoutExpired("secret", 25)
+            with self.assertRaises(RuntimeError):
+                deployed.stable_readiness()
+            self.assertNotIn("secret", log.getvalue())
 
     @patch("check_deployed_release.time.sleep")
     def test_readiness_resets_after_failure(self, sleep):
