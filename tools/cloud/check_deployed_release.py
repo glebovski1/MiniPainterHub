@@ -1,6 +1,5 @@
 """Check App Service files in memory, then require consecutive public readiness responses."""
 import argparse
-import http.client
 import hashlib
 import io
 import json
@@ -8,7 +7,6 @@ import os
 from pathlib import Path
 import subprocess
 import time
-import urllib.error
 import urllib.request
 import zipfile
 
@@ -69,11 +67,24 @@ def deployed(folder, preflight):
 
 
 def probe():
-    with urllib.request.build_opener(NoRedirect()).open(ORIGIN + "/healthz/ready", timeout=20) as response:
-        data = json.load(response)
-        return (response.status == 200 and data.get("status") == "Healthy"
-                and all(data["checks"][name]["isHealthy"] is True
-                        for name in ("sql", "migrations", "imageStorage", "configuration")))
+    # Disable curlrc before any other option. Never follow redirects or log bodies.
+    result = subprocess.run([
+        "curl", "-q", "--silent", "--proto", "=https", "--max-time", "20",
+        "--max-filesize", "65536", "--write-out", "\\n%{http_code}",
+        ORIGIN + "/healthz/ready",
+    ], capture_output=True, timeout=25)
+    if result.returncode:
+        print(f"Readiness curl exit {result.returncode}", flush=True)
+        return False
+    body, _, status = result.stdout.rpartition(b"\n")
+    if status != b"200":
+        code = int(status) if len(status) == 3 and status.isdigit() else "unknown"
+        print(f"Readiness HTTP {code}", flush=True)
+        return False
+    data = json.loads(body)
+    return (isinstance(data, dict) and data.get("status") == "Healthy"
+            and all(data["checks"][name]["isHealthy"] is True
+                    for name in ("sql", "migrations", "imageStorage", "configuration")))
 
 
 def stable_readiness():
@@ -81,7 +92,8 @@ def stable_readiness():
     for attempt in range(18):
         try:
             consecutive = consecutive + 1 if probe() else 0
-        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as exc:
+            print(f"Readiness failed: {type(exc).__name__}", flush=True)
             consecutive = 0
         if consecutive == 3:
             return
