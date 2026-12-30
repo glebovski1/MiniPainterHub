@@ -159,10 +159,10 @@ else if (IsOpen)
                                                 <div class="viewer-stage__status viewer-stage__status--error" role="alert" data-testid="viewer-image-error">
                                                     <div class="viewer-stage__status-icon"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i></div>
                                                     <div>
-                                                        <div class="viewer-stage__status-title">Image failed to load</div>
-                                                        <p class="viewer-stage__status-text mb-0">Retry the image or switch to another thumbnail.</p>
+                                                        <div class="viewer-stage__status-title">Photo didn't load</div>
+                                                        <p class="viewer-stage__status-text mb-0">The connection may have dropped.</p>
                                                     </div>
-                                                    <button type="button" class="btn btn-sm btn-outline-light" @onclick="RetryCurrentImageAsync">Retry</button>
+                                                    <button type="button" class="btn btn-sm btn-outline-light" @onclick="RetryCurrentImageAsync">Try again</button>
                                                 </div>
                                             }
                                             @if (ShowComposer)

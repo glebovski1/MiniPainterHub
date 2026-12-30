@@ -983,8 +983,9 @@
 }
 
 /* Cinematic rich-viewer polish - child tag target sizing */
-::deep([data-testid="tag-link"]) {
-    min-height: 2.25rem;
+.viewer-panel ::deep .tag-badge {
+    padding-inline: .625rem;
+    min-height: 44px;
 }
 
 /* Cinematic rich-viewer polish - author link target */

@@ -175,6 +175,29 @@ public class SearchTests : BunitContext
         nav.Uri.Should().Contain("q=glazing");
     }
 
+    [Theory]
+    [InlineData("all")]
+    [InlineData("posts")]
+    [InlineData("projects")]
+    [InlineData("users")]
+    [InlineData("tags")]
+    public void NoResults_OffersOneClearActionWithTheActualQuery(string tab)
+    {
+        this.AddAuthorization();
+        this.AddSearchStub();
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo($"/search?q=blue%20primer&tab={tab}");
+
+        var cut = Render<Search>();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".empty-state").Should().ContainSingle();
+            cut.Find(".empty-state__title").TextContent.Should().Be("Nothing matches \"blue primer\"");
+            cut.Find(".empty-state a").GetAttribute("href").Should().Be("/search");
+        });
+    }
+
     [Fact]
     public void FailedSearch_RendersOneFocusTargetAlert()
     {
@@ -197,7 +220,9 @@ public class SearchTests : BunitContext
             var alerts = cut.FindAll("[role='alert']");
             alerts.Should().ContainSingle();
             alerts[0].GetAttribute("tabindex").Should().Be("-1");
-            alerts[0].TextContent.Should().Contain("Search failed. Please try again.");
+            alerts[0].TextContent.Should().Contain("Search results didn't load");
+            alerts[0].TextContent.Should().Contain("The connection may have dropped.");
+            cut.Find("[data-testid='search-error'] button").TextContent.Should().Be("Try again");
             JSInterop.Invocations.Should().NotBeEmpty();
         });
     }

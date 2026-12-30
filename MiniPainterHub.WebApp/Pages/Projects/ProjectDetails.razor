@@ -18,18 +18,19 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_error))
+    else if (_projectMissing)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="project-details-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Project unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadProjectAsync">Retry</button>
-        </div>
+        <EmptyState Title="Project unavailable"
+                    Description="This project may be private, archived, hidden, or no longer available."
+                    TestId="project-details-error">
+            <NavLink class="btn btn-outline-primary" href="/projects">Back to projects</NavLink>
+        </EmptyState>
     }
-    else if (_project is not null)
+    else if (_project is null)
+    {
+        <LoadError Part="Project" TestId="project-details-error" OnRetry="LoadProjectAsync" />
+    }
+    else
     {
         <nav aria-label="Breadcrumb">
             <NavLink class="project-details-back" href="@(_isOwner ? "/projects/mine" : "/projects")">
@@ -132,14 +133,20 @@
         </section>
 
         <section class="project-detail-facts" aria-label="Project details">
-            <div>
-                <span>Updates</span>
-                <strong>@_project.EntryCount</strong>
-            </div>
-            <div>
-                <span>Showcase picks</span>
-                <strong>@_project.ShowcaseCount</strong>
-            </div>
+            @if (_project.EntryCount > 0)
+            {
+                <div>
+                    <span>Updates</span>
+                    <strong>@_project.EntryCount</strong>
+                </div>
+            }
+            @if (_project.ShowcaseCount > 0)
+            {
+                <div>
+                    <span>Showcase picks</span>
+                    <strong>@_project.ShowcaseCount</strong>
+                </div>
+            }
             @if (!string.IsNullOrWhiteSpace(_project.GameSystem))
             {
                 <div>
@@ -192,7 +199,11 @@
                             data-testid="project-diary-tab"
                             @onclick="() => SelectViewAsync(ProjectView.Diary)">
                         <i class="bi bi-journal-text" aria-hidden="true"></i>
-                        Diary <span>@_project.EntryCount</span>
+                        Diary
+                        @if (_project.EntryCount > 0)
+                        {
+                            <span>@_project.EntryCount</span>
+                        }
                     </button>
                     <button class="@GetTabClass(ProjectView.Showcase)"
                             id="project-showcase-tab"
@@ -203,7 +214,11 @@
                             data-testid="project-showcase-tab"
                             @onclick="() => SelectViewAsync(ProjectView.Showcase)">
                         <i class="bi bi-images" aria-hidden="true"></i>
-                        Showcase <span>@_project.ShowcaseCount</span>
+                        Showcase
+                        @if (_project.ShowcaseCount > 0)
+                        {
+                            <span>@_project.ShowcaseCount</span>
+                        }
                     </button>
                 </div>
             </div>
@@ -223,23 +238,14 @@
                     </div>
                 </div>
             }
-            else if (!string.IsNullOrWhiteSpace(_entriesError))
+            else if (_entriesLoadFailed)
             {
-                <div class="status-panel status-panel--error" role="alert" data-testid="project-entries-error">
-                    <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Project posts unavailable</div>
-                        <p class="status-panel__text mb-0">@_entriesError</p>
-                    </div>
-                    <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadEntriesAsync">Retry</button>
-                </div>
+                <LoadError Part="Project updates" TestId="project-entries-error" OnRetry="LoadEntriesAsync" />
             }
             else if (_entries.Count == 0)
             {
-                <EmptyState IconClass="@(_activeView == ProjectView.Diary ? "bi bi-journal-text" : "bi bi-images")"
-                            Title="@(_activeView == ProjectView.Diary ? "No diary updates yet" : "No showcase picks yet")"
+                <EmptyState Title="@(_activeView == ProjectView.Diary ? "No diary updates yet" : "No showcase picks yet")"
                             Description="@BuildEmptyDescription()"
-                            TitleClass="empty-state__title h4"
                             TestId="project-entries-empty">
                     @if (_isOwner && (_activeView == ProjectView.Showcase || (!_project.IsHidden && !_project.IsArchived)))
                     {
@@ -308,7 +314,7 @@
                 </div>
             }
 
-            @if (!_entriesLoading && string.IsNullOrWhiteSpace(_entriesError) && _entries.Count > 0 && _entryTotalPages > 1)
+            @if (!_entriesLoading && !_entriesLoadFailed && _entries.Count > 0 && _entryTotalPages > 1)
             {
                 <nav class="paginator-bar" aria-label="Project post pages">
                     <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="PreviousEntriesPageAsync" disabled="@(_entryPage <= 1 || _entriesLoading)">Previous</button>
@@ -390,8 +396,8 @@
     private bool _canModerate;
     private bool _moderationPanelOpen;
     private bool _moderationBusy;
-    private string? _error;
-    private string? _entriesError;
+    private bool _projectMissing;
+    private bool _entriesLoadFailed;
     private string? _moderationReason;
     private string? _moderationError;
     private string? _moderationResult;
@@ -422,7 +428,7 @@
     private async Task LoadProjectAsync()
     {
         _loading = true;
-        _error = null;
+        _projectMissing = false;
         _entries = Array.Empty<HobbyProjectEntryDto>();
         try
         {
@@ -434,9 +440,7 @@
             if (!result.Success || result.Value is null)
             {
                 _project = null;
-                _error = result.StatusCode == System.Net.HttpStatusCode.NotFound
-                    ? "This project may be private, archived, hidden, or no longer available."
-                    : "We couldn't load this project. Please try again.";
+                _projectMissing = result.StatusCode == System.Net.HttpStatusCode.NotFound;
                 return;
             }
 
@@ -451,7 +455,6 @@
         catch
         {
             _project = null;
-            _error = "We couldn't load this project. Please try again.";
         }
         finally
         {
@@ -467,7 +470,7 @@
         }
 
         _entriesLoading = true;
-        _entriesError = null;
+        _entriesLoadFailed = false;
         try
         {
             var pageSize = _activeView == ProjectView.Diary ? DiaryPageSize : ShowcasePageSize;
@@ -479,7 +482,7 @@
             {
                 _entries = Array.Empty<HobbyProjectEntryDto>();
                 _entryTotalPages = 1;
-                _entriesError = "We couldn't load this project view. Please try again.";
+                _entriesLoadFailed = true;
                 return;
             }
 
@@ -490,7 +493,7 @@
         {
             _entries = Array.Empty<HobbyProjectEntryDto>();
             _entryTotalPages = 1;
-            _entriesError = "We couldn't load this project view. Please try again.";
+            _entriesLoadFailed = true;
         }
         finally
         {

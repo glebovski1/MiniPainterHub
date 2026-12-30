@@ -50,6 +50,29 @@ public class ShellPagesTests : BunitContext
         nav.History.First().Options.ReplaceHistoryEntry.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(false, "Join", "/register")]
+    [InlineData(true, "New post", "/posts/new")]
+    public void EmptyFeed_OffersOneActionForTheCurrentVisitor(bool signedIn, string text, string href)
+    {
+        var auth = this.AddAuthorization();
+        if (signedIn)
+        {
+            auth.SetAuthorized("painter");
+        }
+        this.AddPostStub();
+
+        var cut = Render<MiniPainterHub.WebApp.Pages.Index>();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".empty-state__title").TextContent.Should().Be("No posts yet");
+            var link = cut.FindAll(".empty-state a").Should().ContainSingle().Subject;
+            link.TextContent.Should().Be(text);
+            link.GetAttribute("href").Should().Be(href);
+        });
+    }
+
     [Fact]
     public void Index_RendersLatestPostsHeadingAndCards()
     {

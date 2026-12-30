@@ -57,16 +57,25 @@
                     <div class="profile-panel__handle">@("@")@(Profile?.UserName ?? "painter")</div>
                 </div>
 
-                <div class="metric-grid metric-grid--profile">
-                    <article class="metric-chip">
-                        <span class="metric-chip__label">Followers</span>
-                        <strong class="metric-chip__value">@Profile?.FollowerCount</strong>
-                    </article>
-                    <article class="metric-chip">
-                        <span class="metric-chip__label">Following</span>
-                        <strong class="metric-chip__value">@Profile?.FollowingCount</strong>
-                    </article>
-                </div>
+                @if (Profile is { FollowerCount: > 0 } or { FollowingCount: > 0 })
+                {
+                    <div class="metric-grid metric-grid--profile">
+                        @if (Profile.FollowerCount > 0)
+                        {
+                            <article class="metric-chip">
+                                <span class="metric-chip__label">Followers</span>
+                                <strong class="metric-chip__value">@Profile.FollowerCount</strong>
+                            </article>
+                        }
+                        @if (Profile.FollowingCount > 0)
+                        {
+                            <article class="metric-chip">
+                                <span class="metric-chip__label">Following</span>
+                                <strong class="metric-chip__value">@Profile.FollowingCount</strong>
+                            </article>
+                        }
+                    </div>
+                }
 
                 @if (IsOwner && EditEnabled)
                 {

@@ -22,6 +22,10 @@
             </div>
         </div>
     }
+    else if (_ticket is null && _loadError is null)
+    {
+        <LoadError Part="Support request" OnRetry="LoadAsync" TestId="support-detail-error" />
+    }
     else if (_ticket is null)
     {
         <div class="status-panel status-panel--error" role="alert" data-testid="support-detail-error">
@@ -30,7 +34,7 @@
                 <div class="status-panel__title">Request unavailable</div>
                 <p class="status-panel__text mb-0">@_loadError</p>
             </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
+            <NavLink class="btn btn-outline-secondary" href="/support">Back to support</NavLink>
         </div>
     }
     else
@@ -127,7 +131,10 @@
             if (!result.Success || result.Value is null)
             {
                 _ticket = null;
-                _loadError = "We couldn't find this support request or you don't have access to it.";
+                if (result.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
+                {
+                    _loadError = "We couldn't find this support request or you don't have access to it.";
+                }
                 return;
             }
 
@@ -140,7 +147,6 @@
         catch
         {
             _ticket = null;
-            _loadError = "We couldn't load this support request. Please try again.";
         }
         finally
         {
@@ -162,7 +168,7 @@
             var result = await SupportTickets.ReplyAsync(Id, _reply);
             if (!result.Success || result.Value is null)
             {
-                _replyError = "We couldn't send your reply. Your message is still here so you can retry.";
+                _replyError = "We couldn't send your reply. Your message is still here. Try again.";
                 return;
             }
 
@@ -172,7 +178,7 @@
         }
         catch
         {
-            _replyError = "We couldn't send your reply. Your message is still here so you can retry.";
+            _replyError = "We couldn't send your reply. Your message is still here. Try again.";
         }
         finally
         {

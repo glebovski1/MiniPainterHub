@@ -33,7 +33,7 @@
 }
 
 .guide-step__number {
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.78rem;
     font-weight: 900;
     letter-spacing: 0.16em;

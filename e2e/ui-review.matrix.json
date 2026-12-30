@@ -23,6 +23,7 @@
     "MiniPainterHub.WebApp/App.razor",
     "MiniPainterHub.WebApp/Shared/PageHero.razor",
     "MiniPainterHub.WebApp/Shared/EmptyState.razor",
+    "MiniPainterHub.WebApp/Shared/LoadError.razor",
     "MiniPainterHub.WebApp/Shared/SectionHeader.razor",
     "MiniPainterHub.WebApp/Shared/UserPanel*.razor",
     "MiniPainterHub.WebApp/Shared/SidebarNavItem.razor",

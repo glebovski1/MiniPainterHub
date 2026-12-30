@@ -15,10 +15,13 @@
                         <i class="bi bi-images" aria-hidden="true"></i>
                         <span>My projects</span>
                     </NavLink>
-                    <NavLink class="btn btn-primary" href="/projects/new" data-testid="projects-new-link">
-                        <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                        <span>Start a project</span>
-                    </NavLink>
+                    @if (_projects.Count > 0 || HasFilters || _loadFailed)
+                    {
+                        <NavLink class="btn btn-primary" href="/projects/new" data-testid="projects-new-link">
+                            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                            <span>Start a project</span>
+                        </NavLink>
+                    }
                 </Authorized>
             </AuthorizeView>
         </Actions>
@@ -30,7 +33,7 @@
             <h2 id="project-list-heading">Projects taking shape</h2>
             <p>Each project keeps progress posts in a diary and turns selected updates into a focused showcase.</p>
         </div>
-        @if (!_loading && string.IsNullOrWhiteSpace(_error))
+        @if (!_loading && !_loadFailed && _totalCount > 0)
         {
             <div class="project-list-count" aria-live="polite">
                 <strong>@_totalCount</strong>
@@ -98,23 +101,14 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_error))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="projects-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Projects are unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
-        </div>
+        <LoadError Part="Projects" TestId="projects-error" OnRetry="LoadAsync" />
     }
     else if (_projects.Count == 0)
     {
-        <EmptyState IconClass="bi bi-images"
-                    Title="@(HasFilters ? "No projects match those filters" : "The first workbench is ready")"
+        <EmptyState Title="@(HasFilters ? "No projects match those filters" : "The first workbench is ready")"
                     Description="@(HasFilters ? "Try a broader search or clear one of the filters." : "Start a project to turn progress posts into a painting diary and finished showcase.")"
-                    TitleClass="empty-state__title h4"
                     TestId="projects-empty">
             @if (HasFilters)
             {
@@ -124,10 +118,10 @@
             {
                 <AuthorizeView>
                     <Authorized>
-                        <NavLink class="btn btn-primary mt-2" href="/projects/new">Start the first project</NavLink>
+                        <NavLink class="btn btn-primary" href="/projects/new" data-testid="projects-new-link">Start a project</NavLink>
                     </Authorized>
                     <NotAuthorized>
-                        <NavLink class="btn btn-primary mt-2" href="/login?returnUrl=%2Fprojects%2Fnew">Sign in to start one</NavLink>
+                        <NavLink class="btn btn-primary" href="/login?returnUrl=%2Fprojects%2Fnew">Start a project</NavLink>
                     </NotAuthorized>
                 </AuthorizeView>
             }
@@ -165,7 +159,7 @@
     private int _totalCount;
     private int _totalPages = 1;
     private bool _loading = true;
-    private string? _error;
+    private bool _loadFailed;
 
     private bool HasFilters =>
         !string.IsNullOrWhiteSpace(_query.Search)
@@ -182,7 +176,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
         try
         {
             var result = await Projects.GetAllAsync(_query);
@@ -239,7 +233,7 @@
         _projects = Array.Empty<HobbyProjectSummaryDto>();
         _totalCount = 0;
         _totalPages = 1;
-        _error = "We couldn't load hobby projects. Please try again.";
+        _loadFailed = true;
     }
 
     private static string FormatStatus(string status) => status switch

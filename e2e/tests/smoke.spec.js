@@ -1036,13 +1036,13 @@ test("comment and like flow works on post details", async ({ page }) => {
   const likeButton = page.getByTestId("post-like-toggle");
   const likeCount = page.getByTestId("post-like-toggle-count");
 
-  const initial = Number.parseInt((await likeCount.innerText()).trim(), 10);
+  const initial = Number.parseInt((await likeCount.innerText()).trim(), 10) || 0;
 
   await likeButton.click();
   await expect(likeCount).toHaveText(String(initial + 1));
 
   await likeButton.click();
-  await expect(likeCount).toHaveText(String(initial));
+  await expect(likeCount).toHaveText(initial ? String(initial) : "Like");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(180);

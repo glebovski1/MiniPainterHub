@@ -10,7 +10,7 @@
 {
     <h1 class="mb-4">@UserName</h1>
 }
-<CardList LoadPostsHandler="LoadPosts"></CardList>
+<CardList LoadPostsHandler="LoadPosts" EmptyContent="EmptyContent" />
 
 
 @code {
@@ -20,6 +20,9 @@
 
     [Parameter]
     public string? UserName { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? EmptyContent { get; set; }
 
     [Parameter]
     public bool ShowTitle { get; set; } = true;

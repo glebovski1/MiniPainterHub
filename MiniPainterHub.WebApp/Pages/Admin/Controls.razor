@@ -18,10 +18,14 @@
                     <span class="metric-chip__label">Critical controls</span>
                     <span class="metric-chip__value">4</span>
                 </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Disabled now</span>
-                    <span class="metric-chip__value">@_controls.Count(c => !c.EffectiveEnabled)</span>
-                </div>
+                @{ var count = _controls.Count(c => !c.EffectiveEnabled); }
+                @if (count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Disabled now</span>
+                        <span class="metric-chip__value">@count</span>
+                    </div>
+                }
                 <div class="metric-chip">
                     <span class="metric-chip__label">Access</span>
                     <span class="metric-chip__value">Admin only</span>
@@ -30,7 +34,11 @@
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
+    {
+        <LoadError Part="Site controls" TestId="admin-controls-error" OnRetry="LoadAsync" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="status-panel status-panel--error" data-testid="admin-controls-error">
             <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
@@ -137,6 +145,7 @@
     private bool _loading;
     private bool _saving;
     private string? _savingKey;
+    private bool _loadFailed;
     private string? _error;
 
     protected override async Task OnInitializedAsync()
@@ -147,6 +156,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadFailed = false;
         _error = null;
         try
         {
@@ -154,7 +164,7 @@
             if (!result.Success || result.Value is null)
             {
                 _controls.Clear();
-                _error = "Could not load controls.";
+                _loadFailed = true;
                 return;
             }
 

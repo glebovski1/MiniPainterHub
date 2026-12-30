@@ -16,14 +16,21 @@
             </div>
 
             <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Loaded</span>
-                    <span class="metric-chip__value">@_items.Count</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Open signals</span>
-                    <span class="metric-chip__value">@_items.Sum(i => i.OpenReportCount)</span>
-                </div>
+                @if (_items.Count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Loaded</span>
+                        <span class="metric-chip__value">@_items.Count</span>
+                    </div>
+                }
+                @{ var count = _items.Sum(i => i.OpenReportCount); }
+                @if (count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Open signals</span>
+                        <span class="metric-chip__value">@count</span>
+                    </div>
+                }
                 <div class="metric-chip">
                     <span class="metric-chip__label">Window</span>
                     <span class="metric-chip__value">Last @_query.WindowHours h</span>
@@ -80,7 +87,11 @@
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
+    {
+        <LoadError Part="Inbox" TestId="admin-inbox-error" OnRetry="LoadAsync" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="status-panel status-panel--error" data-testid="admin-inbox-error">
             <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
@@ -103,15 +114,13 @@
                     </div>
                 </div>
             }
-            else if (_items.Count == 0)
+            else if (_items.Count == 0 && !_loadFailed)
             {
-                <EmptyState IconClass="bi bi-inbox"
-                            Title="No matching content"
+                <EmptyState Title="No matching content"
                             Description="Try a wider window or clear the search filter."
-                            TitleClass="empty-state__title h4"
                             TestId="admin-inbox-empty" />
             }
-            else
+            else if (!_loadFailed)
             {
                 <div class="table-responsive">
                     <table class="table table-sm align-middle admin-inbox-table">
@@ -202,13 +211,7 @@
             }
             else if (_detail is null)
             {
-                <div class="admin-inspector__empty">
-                    <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
-                    <div>
-                        <strong>Select a row</strong>
-                        <p class="mb-0">Inspector details and actions appear here.</p>
-                    </div>
-                </div>
+                <EmptyState Title="Select a row" Description="Inspector details and actions appear here." TitleTag="h3" />
             }
             else
             {
@@ -312,6 +315,7 @@
     private bool _detailLoading;
     private bool _actionBusy;
     private int _totalPages = 1;
+    private bool _loadFailed;
     private string? _error;
     private string? _selectedTargetKey;
     private AdminInboxDetailDto? _detail;
@@ -357,6 +361,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadFailed = false;
         _error = null;
 
         try
@@ -367,7 +372,7 @@
                 _items.Clear();
                 _totalPages = 1;
                 ClearSelection();
-                _error = "Could not load admin inbox.";
+                _loadFailed = true;
                 return;
             }
 

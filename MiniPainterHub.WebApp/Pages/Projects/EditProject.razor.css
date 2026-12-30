@@ -200,7 +200,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.78rem;
     font-weight: 750;
     line-height: 1.4;
@@ -281,7 +281,7 @@
 
 .project-completion-note {
     background: rgba(184, 106, 67, 0.1);
-    color: var(--accent-clay);
+    color: var(--clay-text);
 }
 
 .project-visibility-note {

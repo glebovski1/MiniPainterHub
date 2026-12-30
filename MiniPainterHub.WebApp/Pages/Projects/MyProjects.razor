@@ -14,10 +14,13 @@
                 <i class="bi bi-compass" aria-hidden="true"></i>
                 <span>Explore projects</span>
             </NavLink>
-            <NavLink class="btn btn-primary" href="/projects/new" data-testid="my-projects-new-link">
-                <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                <span>Start a project</span>
-            </NavLink>
+            @if (_projects.Count > 0 || HasFilters || _loadFailed)
+            {
+                <NavLink class="btn btn-primary" href="/projects/new" data-testid="my-projects-new-link">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                    <span>Start a project</span>
+                </NavLink>
+            }
         </Actions>
     </PageHero>
 
@@ -27,11 +30,15 @@
             <h2 id="my-projects-heading">Your diaries and showcases</h2>
             <p>Empty projects stay visible here while public discovery begins after the first post is linked.</p>
         </div>
-        @if (!_loading && string.IsNullOrWhiteSpace(_error))
+        @if (!_loading && !_loadFailed && _totalCount > 0)
         {
             <div class="my-projects-overview__metrics" aria-label="Project summary">
                 <span><strong>@_totalCount</strong> total</span>
-                <span><strong>@_projects.Count(project => project.Status == HobbyProjectStatuses.Completed)</strong> completed on this page</span>
+                @{ var completed = _projects.Count(project => project.Status == HobbyProjectStatuses.Completed); }
+                @if (completed > 0)
+                {
+                    <span><strong>@completed</strong> completed on this page</span>
+                }
             </div>
         }
     </section>
@@ -89,23 +96,14 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_error))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="my-projects-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Your projects are unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
-        </div>
+        <LoadError Part="Your projects" TestId="my-projects-error" OnRetry="LoadAsync" />
     }
     else if (_projects.Count == 0)
     {
-        <EmptyState IconClass="bi bi-images"
-                    Title="@(HasFilters ? "No projects match those filters" : "Start your first hobby project")"
+        <EmptyState Title="@(HasFilters ? "No projects match those filters" : "Start your first hobby project")"
                     Description="@(HasFilters ? "Clear a filter to see more of your project shelf." : "Use one project to collect progress posts now and curate the finished showcase later.")"
-                    TitleClass="empty-state__title h4"
                     TestId="my-projects-empty">
             @if (HasFilters)
             {
@@ -113,7 +111,7 @@
             }
             else
             {
-                <NavLink class="btn btn-primary mt-2" href="/projects/new">Start a project</NavLink>
+                <NavLink class="btn btn-primary" href="/projects/new" data-testid="my-projects-new-link">Start a project</NavLink>
             }
         </EmptyState>
     }
@@ -145,7 +143,7 @@
     private int _totalCount;
     private int _totalPages = 1;
     private bool _loading = true;
-    private string? _error;
+    private bool _loadFailed;
 
     private bool HasFilters =>
         !string.IsNullOrWhiteSpace(_query.Search)
@@ -158,7 +156,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
         try
         {
             var result = await Projects.GetMineAsync(_query);
@@ -215,7 +213,7 @@
         _projects = Array.Empty<HobbyProjectSummaryDto>();
         _totalCount = 0;
         _totalPages = 1;
-        _error = "We couldn't load your hobby projects. Please try again.";
+        _loadFailed = true;
     }
 
     private static string FormatStatus(string status) => status switch

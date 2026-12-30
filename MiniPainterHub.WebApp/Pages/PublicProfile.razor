@@ -24,23 +24,15 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_error))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load profile</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-        </div>
+        <LoadError Part="Profile" OnRetry="LoadProfileAsync" />
     }
     else if (_profile is null)
     {
-        <section class="empty-state">
-            <div class="empty-state__icon"><i class="bi bi-person-x" aria-hidden="true"></i></div>
-            <h1 class="empty-state__title h4">Profile not found</h1>
-            <p class="empty-state__text mb-0">This painter profile may no longer be available.</p>
-        </section>
+        <EmptyState Title="Profile not found" TitleTag="h1" Description="This painter profile may no longer be available.">
+            <NavLink class="btn btn-outline-primary" href="/search">Find painters</NavLink>
+        </EmptyState>
     }
     else
     {
@@ -116,16 +108,22 @@
                 </div>
 
                 <div class="public-profile-card__stats" aria-label="Profile stats">
-                    <article class="public-profile-stat">
-                        <span class="public-profile-stat__label">Followers</span>
-                        <strong class="public-profile-stat__value">@_profile.FollowerCount</strong>
-                        <span class="public-profile-stat__detail">People keeping up with the work</span>
-                    </article>
-                    <article class="public-profile-stat">
-                        <span class="public-profile-stat__label">Following</span>
-                        <strong class="public-profile-stat__value">@_profile.FollowingCount</strong>
-                        <span class="public-profile-stat__detail">Artists and friends in the orbit</span>
-                    </article>
+                    @if (_profile.FollowerCount > 0)
+                    {
+                        <article class="public-profile-stat">
+                            <span class="public-profile-stat__label">Followers</span>
+                            <strong class="public-profile-stat__value">@_profile.FollowerCount</strong>
+                            <span class="public-profile-stat__detail">People keeping up with the work</span>
+                        </article>
+                    }
+                    @if (_profile.FollowingCount > 0)
+                    {
+                        <article class="public-profile-stat">
+                            <span class="public-profile-stat__label">Following</span>
+                            <strong class="public-profile-stat__value">@_profile.FollowingCount</strong>
+                            <span class="public-profile-stat__detail">Artists and friends in the orbit</span>
+                        </article>
+                    }
                     <article class="public-profile-stat">
                         <span class="public-profile-stat__label">Member since</span>
                         <strong class="public-profile-stat__value">@_profile.DateJoined.ToLocalTime().ToString("MMM yyyy")</strong>
@@ -187,14 +185,16 @@
     private bool _busy;
     private bool _isAuthenticated;
     private bool _isOwner;
-    private string? _error;
+    private bool _loadFailed;
     private IReadOnlyList<HobbyProjectSummaryDto> _projects = Array.Empty<HobbyProjectSummaryDto>();
     private ProfileSignal[] _profileSignals = Array.Empty<ProfileSignal>();
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadProfileAsync();
+
+    private async Task LoadProfileAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
 
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
         var currentUserId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -216,9 +216,9 @@
                 ? projectsResult.Value.Items.ToArray()
                 : Array.Empty<HobbyProjectSummaryDto>();
         }
-        catch (Exception ex)
+        catch
         {
-            _error = ex.Message;
+            _loadFailed = true;
             _profile = null;
             _profileSignals = Array.Empty<ProfileSignal>();
             _projects = Array.Empty<HobbyProjectSummaryDto>();

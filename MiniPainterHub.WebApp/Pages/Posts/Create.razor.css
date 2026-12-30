@@ -214,7 +214,7 @@
 }
 
 .image-card__status--warning {
-    color: var(--accent-clay);
+    color: var(--clay-text);
 }
 
 .image-card__actions {
@@ -294,7 +294,7 @@
 
 .preview-post-card__eyebrow {
     margin: 0;
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.75rem;
     font-weight: 800;
     text-transform: uppercase;

@@ -1,6 +1,5 @@
 @using MiniPainterHub.Common.DTOs
 @using MiniPainterHub.WebApp.Services
-@using System.Net
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
@@ -26,22 +25,9 @@
         </Authorized>
     </AuthorizeView>
 
-    @if (!string.IsNullOrEmpty(_loadError))
+    @if (_loadFailed)
     {
-        <div class="status-panel status-panel--warning" role="alert">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load comments</div>
-                <p class="status-panel__text mb-0">
-                    @_loadError
-                    @if (_errorStatus.HasValue)
-                    {
-                        <span class="small">(Status: @((int)_errorStatus.Value))</span>
-                    }
-                </p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" @onclick="ReloadAsync">Retry</button>
-        </div>
+        <LoadError Part="Comments" OnRetry="ReloadAsync" />
     }
     else if (_comments == null)
     {
@@ -55,11 +41,7 @@
     }
     else if (!_comments.Items.Any())
     {
-        <section class="empty-state">
-            <div class="empty-state__icon"><i class="bi bi-chat" aria-hidden="true"></i></div>
-            <h3 class="empty-state__title h5">No comments yet</h3>
-            <p class="empty-state__text mb-0">Be the first to add a helpful note.</p>
-        </section>
+        <EmptyState Title="No comments yet" Description="Be the first to add a helpful note." TitleTag="h3" />
     }
     else
     {
@@ -87,12 +69,9 @@
                         <span>Loading more comments</span>
                     </div>
                 }
-                else if (!string.IsNullOrWhiteSpace(_loadMoreError))
+                else if (_loadMoreFailed)
                 {
-                    <div class="comment-list__load-more-error" role="alert" data-testid="viewer-comments-load-more-error">
-                        <span>@_loadMoreError</span>
-                        <button type="button" class="btn btn-link btn-sm" @onclick="LoadMoreAsync">Try again</button>
-                    </div>
+                    <LoadError Part="More comments" OnRetry="LoadMoreAsync" TestId="viewer-comments-load-more-error" />
                 }
 
                 @if (HasMorePages)
@@ -142,9 +121,8 @@
     private const string InfiniteScrollModulePath = "/JSHelpers/commentListInfiniteScroll.js";
     private PagedResult<CommentDto>? _comments;
     private int _page = 1;
-    private string? _loadError;
-    private string? _loadMoreError;
-    private HttpStatusCode? _errorStatus;
+    private bool _loadFailed;
+    private bool _loadMoreFailed;
     private string _visibilityFilter = "active";
     private bool _isLoadingMore;
     private bool _needsObserverRegistration;
@@ -153,7 +131,7 @@
     private ElementReference _loadMoreSentinel;
     private IJSObjectReference? _infiniteScrollModule;
     private DotNetObjectReference<CommentList>? _dotNetReference;
-    private bool isLoading => (_comments == null && string.IsNullOrWhiteSpace(_loadError)) || _isLoadingMore;
+    private bool isLoading => (_comments == null && !_loadFailed) || _isLoadingMore;
     private bool HasMorePages => IsViewerPanel && _comments is { PageSize: > 0 } && _page < _comments.TotalPages;
     private string VisibilitySelectId => IsViewerPanel ? "viewer-comment-visibility-select" : "comment-visibility-select";
 
@@ -199,9 +177,8 @@
 
     private async Task LoadPageAsync()
     {
-        _loadError = null;
-        _loadMoreError = null;
-        _errorStatus = null;
+        _loadFailed = false;
+        _loadMoreFailed = false;
 
         var loaded = await FetchPageAsync(_page, append: false);
         _needsObserverRegistration = loaded && HasMorePages;
@@ -217,7 +194,7 @@
         }
 
         _isLoadingMore = true;
-        _loadMoreError = null;
+        _loadMoreFailed = false;
         await InvokeAsync(StateHasChanged);
 
         var loaded = false;
@@ -244,14 +221,11 @@
         {
             if (append)
             {
-                _loadMoreError = "We couldn't load more comments. Try again.";
+                _loadMoreFailed = true;
                 return false;
             }
 
-            _errorStatus = response.StatusCode;
-            _loadError = response.StatusCode == HttpStatusCode.NotFound
-                ? "Comments could not be found for this post."
-                : "We couldn't load comments right now. Please try again.";
+            _loadFailed = true;
             _comments = null;
             return false;
         }
@@ -273,7 +247,7 @@
 
         _comments = loadedPage;
         _page = page;
-        _loadMoreError = null;
+        _loadMoreFailed = false;
         return true;
     }
 

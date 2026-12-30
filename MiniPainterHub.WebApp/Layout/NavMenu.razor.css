@@ -174,7 +174,7 @@
 .atelier-nav ::deep .atelier-nav__register {
     border-color: rgba(184, 106, 67, 0.18);
     background: rgba(184, 106, 67, 0.08);
-    color: var(--accent-clay) !important;
+    color: var(--clay-text) !important;
 }
 
 .atelier-nav__more {

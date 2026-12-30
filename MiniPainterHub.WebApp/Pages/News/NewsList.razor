@@ -29,16 +29,9 @@
                        TitleClass="section-heading__title h3 mb-0"
                        SectionName="News List" />
 
-        @if (!string.IsNullOrWhiteSpace(_loadError))
+        @if (_loadFailed)
         {
-            <div class="status-panel status-panel--error" role="alert" data-testid="news-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Couldn't load news</div>
-                    <p class="status-panel__text mb-0">@_loadError</p>
-                </div>
-                <button class="btn btn-link btn-sm ms-auto" @onclick="LoadNewsAsync">Retry</button>
-            </div>
+            <LoadError Part="News" TestId="news-error" OnRetry="LoadNewsAsync" />
         }
         else if (_isLoading)
         {
@@ -52,10 +45,10 @@
         }
         else if (_items.Count == 0)
         {
-            <EmptyState IconClass="bi bi-megaphone"
-                        Title="No announcements yet"
-                        Description="Admin-written updates will appear here."
-                        TitleClass="empty-state__title h4" />
+            <EmptyState Title="No news yet"
+                        Description="Updates about Roll &amp; Paint go here. New work shows up in the feed first.">
+                <NavLink class="btn btn-outline-primary" href="/">See the latest posts</NavLink>
+            </EmptyState>
         }
         else
         {
@@ -84,7 +77,7 @@
     private const int PageSize = 10;
     private List<NewsAnnouncementSummaryDto> _items = new();
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,13 +87,13 @@
     private async Task LoadNewsAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
         var result = await NewsService.GetAllAsync(1, PageSize);
         if (!result.Success)
         {
             _items = new List<NewsAnnouncementSummaryDto>();
-            _loadError = "Announcements are unavailable right now.";
+            _loadFailed = true;
             _isLoading = false;
             return;
         }

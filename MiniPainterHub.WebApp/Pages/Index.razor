@@ -14,6 +14,19 @@
                        Title="Latest community posts"
                        Description="Freshly shared miniatures, paint recipes, and work-in-progress notes."
                        SectionName="Latest Posts" />
-        <CardList></CardList>
+        <CardList>
+            <EmptyContent>
+                <EmptyState Title="No posts yet" Description="Share what's on your desk, finished or not." TitleTag="h3">
+                    <AuthorizeView>
+                        <Authorized>
+                            <NavLink class="btn btn-primary" href="/posts/new">New post</NavLink>
+                        </Authorized>
+                        <NotAuthorized>
+                            <NavLink class="btn btn-primary" href="/register">Join</NavLink>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </EmptyState>
+            </EmptyContent>
+        </CardList>
     </section>
 </div>

@@ -126,7 +126,7 @@
     padding: 0.8rem;
     border-radius: var(--radius-sm);
     background: rgba(184, 106, 67, 0.09);
-    color: var(--accent-clay);
+    color: var(--clay-text);
 }
 
 .project-details-goal div {
@@ -309,7 +309,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    color: var(--accent-clay);
+    color: var(--clay-text);
 }
 
 .project-showcase {
@@ -397,7 +397,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.28rem;
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.7rem;
     font-weight: 850;
 }

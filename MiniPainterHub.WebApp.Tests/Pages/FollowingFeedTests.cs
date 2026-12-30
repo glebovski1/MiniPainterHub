@@ -4,6 +4,7 @@ using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Pages;
 using MiniPainterHub.WebApp.Services.Http;
 using MiniPainterHub.WebApp.Tests.Infrastructure;
+using System.Collections.Generic;
 using System.Net;
 using System.Threading.Tasks;
 using Xunit;
@@ -17,6 +18,7 @@ public class FollowingFeedTests : BunitContext
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddModerationStub();
+        this.AddFollowStub();
         this.AddPostStub(new StubPostService
         {
             GetFollowingFeedHandler = (_, _) => Task.FromResult(
@@ -51,24 +53,19 @@ public class FollowingFeedTests : BunitContext
         });
     }
 
-    [Fact]
-    public void WhenFollowingFeedIsEmpty_RendersEmptyState()
+    [Theory]
+    [InlineData(false, "You don't follow anyone yet", "Find painters", "/search")]
+    [InlineData(true, "Nothing new from painters you follow", "See everyone's posts", "/")]
+    public void WhenFollowingFeedIsEmpty_ShowsOneRelevantAction(bool followsAnyone, string title, string action, string href)
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddModerationStub();
-        this.AddPostStub(new StubPostService
+        this.AddPostStub();
+        this.AddFollowStub(new StubFollowService
         {
-            GetFollowingFeedHandler = (_, _) => Task.FromResult(
-                new ApiResult<PagedResult<PostSummaryDto>>(
-                    true,
-                    HttpStatusCode.OK,
-                    new PagedResult<PostSummaryDto>
-                    {
-                        Items = new PostSummaryDto[0],
-                        PageNumber = 1,
-                        PageSize = 9,
-                        TotalCount = 0
-                    }))
+            GetFollowingHandler = () => Task.FromResult<IReadOnlyList<UserListItemDto>>(followsAnyone
+                ? new[] { new UserListItemDto { UserId = "other-painter" } }
+                : System.Array.Empty<UserListItemDto>())
         });
 
         var cut = Render<FollowingFeed>();
@@ -76,8 +73,10 @@ public class FollowingFeedTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Markup.Should().Contain("Following feed");
-            cut.Markup.Should().Contain("Your following feed is quiet");
-            cut.Markup.Should().Contain("Manage connections");
+            cut.Find(".empty-state__title").TextContent.Should().Be(title);
+            var link = cut.FindAll(".empty-state a").Should().ContainSingle().Subject;
+            link.TextContent.Should().Be(action);
+            link.GetAttribute("href").Should().Be(href);
         });
     }
 }

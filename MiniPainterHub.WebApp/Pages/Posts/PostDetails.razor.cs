@@ -27,8 +27,7 @@ public partial class PostDetails
     private PostViewerDto? viewer;
     private LikeDto? likes;
     private bool isLoading;
-    private string? loadError;
-    private HttpStatusCode? loadStatus;
+    private bool loadFailed;
     private bool _postModerationBusy;
     private string? _postModerationError;
     private string? _postModerationResult;
@@ -159,8 +158,7 @@ public partial class PostDetails
     private async Task LoadPostAsync()
     {
         isLoading = true;
-        loadError = null;
-        loadStatus = null;
+        loadFailed = false;
 
         try
         {
@@ -192,8 +190,7 @@ public partial class PostDetails
             post = null;
             viewer = null;
             likes = null;
-            loadStatus = null;
-            loadError = "We couldn't load this post. Please try again in a moment.";
+            loadFailed = true;
         }
         finally
         {
@@ -227,10 +224,7 @@ public partial class PostDetails
         post = null;
         viewer = null;
         likes = null;
-        loadStatus = viewerResponse.StatusCode ?? postResponse.StatusCode ?? experienceStatus;
-        loadError = loadStatus == HttpStatusCode.NotFound
-            ? "This post could not be found."
-            : "We couldn't load this post. Please check your connection and try again.";
+        loadFailed = (viewerResponse.StatusCode ?? postResponse.StatusCode ?? experienceStatus) != HttpStatusCode.NotFound;
     }
 
     /// <summary>

@@ -1533,7 +1533,7 @@ const scenarioGroups = {
     });
     await page.getByTestId("viewer-stage-image").dispatchEvent("error");
     await expect(page.getByTestId("viewer-image-error")).toBeVisible();
-    await clickReliably(page.getByRole("button", { name: "Retry", exact: true }));
+    await clickReliably(page.getByTestId("viewer-image-error").getByRole("button", { name: "Try again", exact: true }));
     await Promise.race([
       delayedImageRequested,
       page.waitForTimeout(5_000).then(() => {
@@ -1739,7 +1739,8 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
 
     await page.goto("/messages");
-    await expect(page.getByRole("heading", { name: "No conversations yet", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No messages yet", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find painters", exact: true })).toHaveAttribute("href", "/search");
     await expect(page.locator(".message-inbox-panel .spinner-border")).toHaveCount(0);
     await capture(page, manifest, {
       name: "messages-empty-desktop",

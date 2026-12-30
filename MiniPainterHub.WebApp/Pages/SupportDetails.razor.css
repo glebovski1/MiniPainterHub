@@ -48,7 +48,7 @@
 }
 
 .support-ticket-heading__category {
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-weight: 900;
     letter-spacing: 0.08em;
     text-transform: uppercase;

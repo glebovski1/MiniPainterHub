@@ -16,6 +16,33 @@ namespace MiniPainterHub.WebApp.Tests.Pages.News;
 public class NewsListTests : BunitContext
 {
     [Fact]
+    public void FailedNewsLoad_TryAgainRecoversToTheFeedLink()
+    {
+        this.AddAuthorization();
+        var failed = true;
+        this.AddNewsStub(new StubNewsAnnouncementService
+        {
+            GetAllHandler = (_, _) => Task.FromResult(failed
+                ? new ApiResult<PagedResult<NewsAnnouncementSummaryDto>>(false, HttpStatusCode.ServiceUnavailable, null)
+                : new ApiResult<PagedResult<NewsAnnouncementSummaryDto>>(true, HttpStatusCode.OK, new PagedResult<NewsAnnouncementSummaryDto>()))
+        });
+
+        var cut = Render<NewsList>();
+        var error = cut.WaitForElement("[data-testid='news-error']");
+        error.TextContent.Should().Contain("News didn't load").And.NotContain("503");
+
+        failed = false;
+        cut.Find("button").Click();
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll("[role='alert']").Should().BeEmpty();
+            cut.Find(".empty-state__title").TextContent.Should().Be("No news yet");
+            cut.Find(".empty-state__text").TextContent.Should().Contain("Roll & Paint");
+            cut.Find(".empty-state a").GetAttribute("href").Should().Be("/");
+        });
+    }
+
+    [Fact]
     public void WhenAnnouncementsLoad_RendersNewsCards()
     {
         this.AddAuthorization();
