@@ -32,21 +32,6 @@ internal sealed partial class PublicSeoDocumentService
                 "Share painted miniatures, works in progress, paint recipes, techniques, and thoughtful critique with a community of miniature painters.",
                 "Miniature painting community",
                 "Discover painted miniatures, practical paint recipes, works in progress, hobby projects, and generous critique from painters across the community."),
-            ["/posts/all"] = new(
-                "Explore Miniature Painting Posts | Roll & Paint",
-                "Browse painted miniatures, works in progress, paint recipes, techniques, and painting notes shared by the Roll & Paint community.",
-                "Explore miniature painting posts",
-                "Browse the community archive and discover how other painters approach miniatures, recipes, techniques, and works in progress."),
-            ["/posts/top"] = new(
-                "Top Miniature Painting Posts | Roll & Paint",
-                "See standout painted miniatures and popular painting projects selected by the Roll & Paint community.",
-                "Top miniature painting posts",
-                "Explore highly rated recent miniatures and painting projects from the community."),
-            ["/home"] = new(
-                "Community Highlights | Roll & Paint",
-                "Discover recent miniature painting highlights, standout models, and community favourites from Roll & Paint.",
-                "Community painting highlights",
-                "A rotating showcase of recent miniatures and community favourites."),
             ["/projects"] = new(
                 "Miniature Painting Projects | Roll & Paint",
                 "Follow miniature painting projects from planning and base coats through finished models, armies, terrain, and dioramas.",
@@ -248,8 +233,7 @@ internal sealed partial class PublicSeoDocumentService
     {
         var links = path switch
         {
-            "/" or "/posts/all" => await GetPostLinksAsync(top: false, cancellationToken),
-            "/posts/top" or "/home" => await GetPostLinksAsync(top: true, cancellationToken),
+            "/" => await GetPostLinksAsync(cancellationToken),
             "/projects" => await GetProjectLinksAsync(cancellationToken),
             "/guides" => await GetGuideLinksAsync(cancellationToken),
             "/news" => await GetNewsLinksAsync(cancellationToken),
@@ -492,7 +476,7 @@ internal sealed partial class PublicSeoDocumentService
             name,
             "Miniature painter on Roll & Paint",
             description,
-            new SnapshotLink("/posts/all", "Explore community painting posts"));
+            new SnapshotLink("/", "Explore community painting posts"));
 
         return Public(CreateDocument(
             $"{name} | Roll & Paint",
@@ -509,17 +493,13 @@ internal sealed partial class PublicSeoDocumentService
             }));
     }
 
-    private async Task<IReadOnlyList<SnapshotLink>> GetPostLinksAsync(bool top, CancellationToken cancellationToken)
-    {
-        var query = _db.Posts.AsNoTracking().Where(post => !post.IsDeleted);
-        query = top
-            ? query.OrderByDescending(post => post.Likes.Count).ThenByDescending(post => post.CreatedUtc)
-            : query.OrderByDescending(post => post.CreatedUtc);
-
-        return await query.Take(12)
+    private async Task<IReadOnlyList<SnapshotLink>> GetPostLinksAsync(CancellationToken cancellationToken) =>
+        await _db.Posts.AsNoTracking()
+            .Where(post => !post.IsDeleted)
+            .OrderByDescending(post => post.CreatedUtc)
+            .Take(12)
             .Select(post => new SnapshotLink($"/posts/{post.Id}", post.Title))
             .ToListAsync(cancellationToken);
-    }
 
     private async Task<IReadOnlyList<SnapshotLink>> GetProjectLinksAsync(CancellationToken cancellationToken) =>
         await _db.HobbyProjects.AsNoTracking()

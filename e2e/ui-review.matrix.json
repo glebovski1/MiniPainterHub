@@ -63,12 +63,10 @@
       ]
     },
     "community": {
-      "description": "Home feed, archive, top posts, and shared feed cards.",
+      "description": "Home feed and shared feed cards.",
       "patterns": [
         "MiniPainterHub.WebApp/Pages/Index.razor",
-        "MiniPainterHub.WebApp/Pages/Home.razor",
-        "MiniPainterHub.WebApp/Pages/Posts/AllPosts.razor",
-        "MiniPainterHub.WebApp/Pages/Posts/TopPosts.razor",
+        "MiniPainterHub.WebApp/Pages/RetiredFeedRedirect.razor",
         "MiniPainterHub.WebApp/Shared/PostCard.razor",
         "MiniPainterHub.WebApp/Shared/PostCard.razor.css",
         "MiniPainterHub.WebApp/Shared/CardList.razor",

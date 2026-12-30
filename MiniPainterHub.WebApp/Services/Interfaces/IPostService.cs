@@ -12,8 +12,6 @@ namespace MiniPainterHub.WebApp.Services.Interfaces
 
         Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize);
 
-        public Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet);
-
         /// <summary>Fetches a single post by ID.</summary>
         Task<PostDto> GetByIdAsync(int id);
 

@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Net.Http;
 using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Services.Http;
@@ -87,16 +86,6 @@ namespace MiniPainterHub.WebApp.Services
             }
 
             return result;
-        }
-
-        public async Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet)
-        {
-            var safeCount = Math.Clamp(count, 1, 20);
-            var lookbackDays = Math.Clamp((int)Math.Ceiling(timeOffcet.TotalDays), 1, 365);
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/posts/top?count={safeCount}&lookbackDays={lookbackDays}");
-            var posts = await _api.SendAsync<List<PostSummaryDto>>(request);
-
-            return posts ?? Enumerable.Empty<PostSummaryDto>();
         }
     }
 }

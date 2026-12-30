@@ -308,8 +308,8 @@ async function clearAuth(page) {
   await page.evaluate(() => localStorage.removeItem("authToken"));
 }
 
-async function loginAsSeedUser(page) {
-  await page.goto("/login");
+async function loginAsSeedUser(page, loginUrl = "/login") {
+  await page.goto(loginUrl);
   await page.getByTestId("login-username").fill("user");
   await page.getByTestId("login-password").fill(USER_PASSWORD);
   await page.getByTestId("login-submit").click();
@@ -466,6 +466,20 @@ test("public shell exposes canonical SEO metadata, robots, sitemap, and real 404
   const missing = await request.get("/this-page-does-not-exist");
   expect(missing.status()).toBe(404);
   expect(await missing.text()).toContain('<meta name="robots" content="noindex,nofollow"');
+});
+
+test("retired community addresses open the latest feed", async ({ page }) => {
+  for (const path of ["/posts/top", "/home", "/posts/all"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/");
+    await expect(page.locator(".feed-surface")).toBeVisible();
+  }
+});
+
+test("signing in with a retired return address opens the latest feed", async ({ page }) => {
+  await loginAsSeedUser(page, "/login?returnUrl=%2Fposts%2Ftop");
+  await expect(page).toHaveURL("/");
+  await expect(page.locator(".feed-surface")).toBeVisible();
 });
 
 test("login with seeded user succeeds", async ({ page }) => {
@@ -733,7 +747,6 @@ test("mobile navigation, More menu, and personal panel work", async ({ page }) =
   await expect(collapse).toHaveClass(/show/);
 
   await page.getByTestId("nav-more").click();
-  await expect(page.getByTestId("nav-more-highlights")).toBeVisible();
   await expect(page.getByTestId("nav-more-about")).toBeVisible();
 
   await page.getByTestId("nav-search-link").click();

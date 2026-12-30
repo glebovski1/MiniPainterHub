@@ -56,6 +56,7 @@
 
     <div class="collapse navbar-collapse atelier-nav__collapse align-items-center" id="navbarNav">
         <NavLink class="atelier-nav__search-link"
+                 ActiveClass=""
                  href="/search"
                  data-testid="nav-search-link"
                  @onclick="CloseNavigationAsync">
@@ -71,7 +72,7 @@
                 </NavLink>
             </li>
             <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/posts/all" @onclick="CloseNavigationAsync">
+                <NavLink class="nav-link atelier-nav__link" href="/search" @onclick="CloseNavigationAsync">
                     <i class="bi bi-grid-1x2" aria-hidden="true"></i>
                     <span>Explore</span>
                 </NavLink>
@@ -105,24 +106,6 @@
                     <span>More</span>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end atelier-nav__dropdown" aria-labelledby="navMoreMenu">
-                    <li>
-                        <NavLink class="dropdown-item atelier-nav__dropdown-item"
-                                 href="/posts/top"
-                                 data-testid="nav-more-top-posts"
-                                 @onclick="CloseNavigationAsync">
-                            <i class="bi bi-trophy" aria-hidden="true"></i>
-                            <span>Top posts</span>
-                        </NavLink>
-                    </li>
-                    <li>
-                        <NavLink class="dropdown-item atelier-nav__dropdown-item"
-                                 href="/home"
-                                 data-testid="nav-more-highlights"
-                                 @onclick="CloseNavigationAsync">
-                            <i class="bi bi-stars" aria-hidden="true"></i>
-                            <span>Highlights</span>
-                        </NavLink>
-                    </li>
                     <li>
                         <NavLink class="dropdown-item atelier-nav__dropdown-item"
                                  href="/about"
