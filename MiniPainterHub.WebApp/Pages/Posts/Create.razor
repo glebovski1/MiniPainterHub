@@ -105,6 +105,18 @@
             }
         </div>
 
+        <div class="composer-field">
+            <label for="post-question">What would you like feedback on? <small>optional</small></label>
+            <textarea id="post-question" class="form-control" rows="2" maxlength="200" data-testid="create-post-question"
+                      @bind="newPost.FeedbackQuestion" @bind:after="PersistDraftAsync" disabled="@_isSubmitting"></textarea>
+        </div>
+        <div class="composer-field">
+            <label for="post-inspiration">Inspired by <small>optional</small></label>
+            <span id="inspiration-hint">A painter, a teacher or a tutorial.</span>
+            <input id="post-inspiration" class="form-control" maxlength="120" data-testid="create-post-inspiration"
+                   aria-describedby="inspiration-hint" @bind="newPost.InspiredBy" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" />
+        </div>
+
         <div class="composer-folds">
             <button type="button" class="composer-toggle" data-testid="create-post-recipe-toggle"
                     aria-controls="post-recipe" aria-expanded="@Expanded(_recipeOpen)" @onclick="() => _recipeOpen = !_recipeOpen">

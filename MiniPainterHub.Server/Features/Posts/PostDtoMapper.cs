@@ -20,6 +20,8 @@ internal static class PostDtoMapper
             Techniques = post.Techniques,
             Difficulty = post.Difficulty,
             TimeSpent = post.TimeSpent,
+            FeedbackQuestion = post.FeedbackQuestion,
+            InspiredBy = post.InspiredBy,
             CreatedAt = post.CreatedUtc,
             AuthorName = ResolveDisplayName(post.CreatedBy?.UserName, post.CreatedBy?.Profile?.DisplayName),
             ImageUrl = post.Images
