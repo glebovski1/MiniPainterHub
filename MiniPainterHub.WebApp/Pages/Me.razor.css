@@ -1,1 +1,1 @@
-.me { max-width: 480px; margin-inline: auto; }
+.me { width: min(100%, 480px); margin-inline: auto; }
