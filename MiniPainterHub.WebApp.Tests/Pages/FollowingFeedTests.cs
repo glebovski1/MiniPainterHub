@@ -48,7 +48,7 @@ public class FollowingFeedTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Following feed");
+            cut.Markup.Should().Contain("Latest posts");
             cut.Markup.Should().Contain("Followed post");
         });
     }
@@ -72,7 +72,7 @@ public class FollowingFeedTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Following feed");
+            cut.Markup.Should().Contain("Latest posts");
             cut.Find(".empty-state__title").TextContent.Should().Be(title);
             var link = cut.FindAll(".empty-state a").Should().ContainSingle().Subject;
             link.TextContent.Should().Be(action);

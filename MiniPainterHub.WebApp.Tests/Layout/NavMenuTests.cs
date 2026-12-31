@@ -16,6 +16,9 @@ public class NavMenuTests : BunitContext
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddConversationStub();
+        this.AddAdminStub();
         Services.AddSingleton(new UserPanelState());
 
         var cut = Render<NavMenu>();
@@ -28,7 +31,7 @@ public class NavMenuTests : BunitContext
             cut.Markup.Should().NotContain("Top posts");
             cut.Markup.Should().NotContain("Highlights");
             cut.Markup.Should().NotContain("Following");
-            cut.Markup.Should().NotContain("Messages");
+            cut.Markup.Should().Contain("Messages");
             cut.FindAll("[data-testid='nav-login']").Should().BeEmpty();
             cut.Find("[data-testid='nav-search-link']").GetAttribute("href").Should().Be("/search");
             cut.Find("[data-testid='nav-projects']").GetAttribute("href").Should().Be("/projects");
@@ -47,6 +50,9 @@ public class NavMenuTests : BunitContext
         var auth = this.AddAuthorization();
         auth.SetNotAuthorized();
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddConversationStub();
+        this.AddAdminStub();
         Services.AddSingleton(new UserPanelState());
 
         var cut = Render<NavMenu>();
@@ -74,6 +80,9 @@ public class NavMenuTests : BunitContext
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddConversationStub();
+        this.AddAdminStub();
         Services.AddSingleton(new UserPanelState());
         var nav = Services.GetRequiredService<BunitNavigationManager>();
         nav.NavigateTo("/search");

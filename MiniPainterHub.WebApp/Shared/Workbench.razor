@@ -1,0 +1,117 @@
+@using System.Security.Claims
+@inject IHobbyProjectService Projects
+@inject IProfileService Profiles
+@inject UserPanelState Panel
+
+<div class="workbench" data-testid="workbench">
+    @if (!Compact)
+    {
+        <div class="bench-heading">
+            <h2>Your workbench</h2>
+            <button type="button" class="btn btn-link" aria-label="Hide workbench" @onclick="Panel.ToggleDesktopCollapsed">
+                <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+            </button>
+        </div>
+    }
+    <a class="bench-profile" href="@($"/users/{_userId}")">
+        <UserAvatar Name="@_name" ImageUrl="@_profile?.AvatarUrl" Size="44" />
+        <span><strong>@_name</strong><small>My profile</small></span>
+    </a>
+    <h3>On your desk</h3>
+    @if (_loading)
+    {
+        <p role="status">Loading projects…</p>
+    }
+    else if (_failed)
+    {
+        <LoadError Part="Projects" OnRetry="LoadAsync" />
+    }
+    else if (_project is { } project)
+    {
+        <a class="bench-project" href="@($"/projects/{project.Id}")">
+            @if ((project.CoverThumbnailUrl ?? project.CoverImageUrl) is { Length: > 0 } cover)
+            {
+                <img src="@cover" alt="" />
+            }
+            <strong>@project.Title</strong>
+            <small>@Status(project.Status)@(project.EntryCount > 0 ? $", {project.EntryCount} update{(project.EntryCount == 1 ? "" : "s")}" : "")</small>
+            <small>Last update @project.UpdatedUtc.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)</small>
+        </a>
+        <a class="btn btn-outline-primary" data-testid="workbench-update" href="@($"/posts/new?projectId={project.Id}")">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add an update
+        </a>
+    }
+    else
+    {
+        <p>Nothing yet. Start a project to keep one piece's updates together.</p>
+        <a class="btn btn-outline-primary" href="/projects/new" data-testid="new-project-quick-action">Start a project</a>
+    }
+    <a class="bench-link" href="/projects/mine" data-testid="my-projects-nav-link">My projects</a>
+    <a class="bench-link" href="/posts/mine">My posts</a>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = default!;
+    [Parameter] public bool Compact { get; set; }
+    private HobbyProjectSummaryDto? _project;
+    private UserProfileDto? _profile;
+    private string? _userId;
+    private string? _name;
+    private bool _failed;
+    private bool _loading;
+
+    private static string Status(string status) => status switch
+    {
+        HobbyProjectStatuses.InProgress => "In progress",
+        HobbyProjectStatuses.OnHold => "On hold",
+        _ => status
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Authentication).User;
+        _userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        _name = user.Identity?.Name;
+        await Task.WhenAll(LoadProfileAsync(), LoadAsync());
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        _profile = await Profiles.GetMineAsync();
+        if (!string.IsNullOrWhiteSpace(_profile?.DisplayName))
+        {
+            _name = _profile.DisplayName;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _failed = false;
+        var query = new HobbyProjectQueryDto();
+        try
+        {
+            while (true)
+            {
+                var result = await Projects.GetMineAsync(query);
+                if (!result.Success || result.Value is not { } page)
+                {
+                    _failed = true;
+                    return;
+                }
+
+                _project = page.Items.FirstOrDefault(p => !p.IsArchived && p.Status != HobbyProjectStatuses.Completed);
+                if (_project is not null || query.PageNumber >= page.TotalPages)
+                {
+                    return;
+                }
+
+                query.PageNumber++;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

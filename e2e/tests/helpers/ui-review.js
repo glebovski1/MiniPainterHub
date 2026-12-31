@@ -314,7 +314,7 @@ async function authenticateViaApi(page, request, userName, password) {
   await page.reload();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("authToken"))).toBeTruthy();
 
-  const logoutLink = page.getByTestId("nav-logout");
+  const logoutLink = page.getByTestId("nav-account");
   if (!(await logoutLink.isVisible().catch(() => false))) {
     const navToggle = page.getByRole("button", { name: /toggle navigation/i });
     if (await navToggle.isVisible().catch(() => false)) {

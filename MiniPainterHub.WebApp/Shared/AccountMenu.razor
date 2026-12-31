@@ -1,0 +1,71 @@
+@using System.Security.Claims
+@implements IDisposable
+@inject IConversationSummaryService Messages
+@inject ISupportTicketService Support
+@inject IProfileService Profiles
+@inject IAdminService Admin
+
+<div class="account-tools">
+    @if (ShowNewPost)
+    {
+        <a class="btn btn-primary dashboard-create-btn" href="/posts/new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New post</a>
+    }
+    <a class="message-link" href="/messages" aria-label="Messages" data-testid="nav-messages">
+        <i class="bi bi-chat" aria-hidden="true"></i>
+        @if (Messages.UnreadConversationCount > 0)
+        {
+            <span class="count">@Messages.UnreadConversationCount</span>
+        }
+    </a>
+    <div class="dropdown">
+        <button type="button" class="picture" data-testid="nav-account" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Your account">
+            <UserAvatar ImageUrl="@_profile?.AvatarUrl" Name="@_name" Size="40" />
+            @if (Support.UnreadCount > 0)
+            {
+                <span class="count">@Support.UnreadCount</span>
+            }
+        </button>
+        <div class="dropdown-menu dropdown-menu-end">
+            <div class="account-name"><UserAvatar ImageUrl="@_profile?.AvatarUrl" Name="@_name" Size="40" /> @_name</div>
+            <AccountLinks UserId="@_id" SupportCount="@Support.UnreadCount" InboxCount="@_inbox" OnLogout="OnLogout" />
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = default!;
+    [Parameter] public EventCallback OnLogout { get; set; }
+    [Parameter] public bool ShowNewPost { get; set; }
+    private UserProfileDto? _profile;
+    private string? _name;
+    private string? _id;
+    private int _inbox;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Authentication).User;
+        _name = user.Identity?.Name;
+        _id = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        Support.UnreadCountChanged += Refresh;
+        Messages.OnChange += Refresh;
+        _profile = await Profiles.GetMineAsync();
+        if (!string.IsNullOrWhiteSpace(_profile?.DisplayName))
+        {
+            _name = _profile.DisplayName;
+        }
+
+        if (user.IsInRole("Admin") || user.IsInRole("Moderator"))
+        {
+            var result = await Admin.GetInboxAsync(new AdminInboxQueryDto());
+            _inbox = result.Value?.TotalCount ?? 0;
+        }
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Support.UnreadCountChanged -= Refresh;
+        Messages.OnChange -= Refresh;
+    }
+}

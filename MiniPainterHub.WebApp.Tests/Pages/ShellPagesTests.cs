@@ -107,9 +107,9 @@ public class ShellPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Latest Posts");
+            cut.Markup.Should().Contain("Latest posts");
             cut.Markup.Should().Contain("Latest post");
-            cut.Find(".page-hero").ClassList.Should().Contain("page-hero--compact");
+            cut.Find(".feed-heading h1").TextContent.Should().Be("Latest posts");
             cut.FindAll(".page-hero__actions").Should().BeEmpty();
         });
     }

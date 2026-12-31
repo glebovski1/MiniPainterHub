@@ -284,7 +284,7 @@ function renderExpectationFor(route) {
         const app = document.querySelector("#app");
         const text = app?.textContent || "";
         return !app?.querySelector(".loading-progress-shell")
-          && text.includes("Latest community posts")
+          && text.includes("Latest posts")
           && Boolean(document.querySelector(".post-card"));
       }
     };

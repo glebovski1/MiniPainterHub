@@ -1,0 +1,7 @@
+.visitor-welcome { padding: 20px; border-radius: 14px; border: 1px solid var(--border-soft); background: var(--surface); }
+h2 { margin: 0; font: 400 30px/32px var(--font-display); }
+p { margin: 12px 0 16px; color: var(--ink-soft); font-size: 15px; }
+div { display: grid; gap: 8px; }
+@media (max-width: 991.98px) {
+    div { grid-template-columns: 1fr 1fr; }
+}
