@@ -10,8 +10,8 @@
         <NavLink class="navbar-brand atelier-brand" href="/" @onclick="CloseNavigationAsync">
             <img class="atelier-brand__mark"
                  src="brand/roll-and-paint-mark.svg"
-                 width="50"
-                 height="50"
+                 width="40"
+                 height="40"
                  alt=""
                  data-testid="brand-mark" />
             <span class="atelier-brand__title">Roll &amp; Paint</span>
@@ -49,89 +49,24 @@
     </div>
 
     <div class="collapse navbar-collapse atelier-nav__collapse align-items-center" id="navbarNav">
-        <NavLink class="atelier-nav__search-link"
-                 ActiveClass=""
-                 href="/search"
-                 data-testid="nav-search-link"
-                 @onclick="CloseNavigationAsync">
-            <i class="bi bi-search" aria-hidden="true"></i>
-            <span>Search</span>
-        </NavLink>
+        <div class="atelier-nav__links">
+            <NavLink class="@(IsPost ? "active" : null)" href="/" Match="NavLinkMatch.All" @onclick="CloseNavigationAsync">Feed</NavLink>
+            <NavLink href="/search" data-testid="nav-search-link" @onclick="CloseNavigationAsync">Explore</NavLink>
+            <NavLink href="/projects" data-testid="nav-projects" @onclick="CloseNavigationAsync">Projects</NavLink>
+            <NavLink href="/guides" @onclick="CloseNavigationAsync">Guides</NavLink>
+            <NavLink href="/news" @onclick="CloseNavigationAsync">News</NavLink>
+        </div>
 
-        <ul class="navbar-nav atelier-nav__links mb-2 mb-xl-0">
-            <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/" Match="NavLinkMatch.All" @onclick="CloseNavigationAsync">
-                    <i class="bi bi-clock-history" aria-hidden="true"></i>
-                    <span>Latest</span>
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/search" @onclick="CloseNavigationAsync">
-                    <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                    <span>Explore</span>
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/projects" data-testid="nav-projects" @onclick="CloseNavigationAsync">
-                    <i class="bi bi-images" aria-hidden="true"></i>
-                    <span>Projects</span>
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/guides" @onclick="CloseNavigationAsync">
-                    <i class="bi bi-journal-text" aria-hidden="true"></i>
-                    <span>Guides</span>
-                </NavLink>
-            </li>
-            <li class="nav-item">
-                <NavLink class="nav-link atelier-nav__link" href="/news" @onclick="CloseNavigationAsync">
-                    <i class="bi bi-megaphone" aria-hidden="true"></i>
-                    <span>News</span>
-                </NavLink>
-            </li>
-            <li class="nav-item dropdown atelier-nav__more-menu">
-                <button class="nav-link atelier-nav__link atelier-nav__more dropdown-toggle"
-                        type="button"
-                        id="navMoreMenu"
-                        data-bs-toggle="dropdown"
-                        data-testid="nav-more"
-                        aria-expanded="false">
-                    <i class="bi bi-three-dots" aria-hidden="true"></i>
-                    <span>More</span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end atelier-nav__dropdown" aria-labelledby="navMoreMenu">
-                    <li>
-                        <NavLink class="dropdown-item atelier-nav__dropdown-item"
-                                 href="/about"
-                                 data-testid="nav-more-about"
-                                 @onclick="CloseNavigationAsync">
-                            <i class="bi bi-info-circle" aria-hidden="true"></i>
-                            <span>About</span>
-                        </NavLink>
-                    </li>
-                    <li>
-                        <NavLink class="dropdown-item atelier-nav__dropdown-item"
-                                 href="/privacy"
-                                 data-testid="nav-more-privacy"
-                                 @onclick="CloseNavigationAsync">
-                            <i class="bi bi-shield-check" aria-hidden="true"></i>
-                            <span>Privacy</span>
-                        </NavLink>
-                    </li>
-                    <li>
-                        <NavLink class="dropdown-item atelier-nav__dropdown-item"
-                                 href="/terms"
-                                 data-testid="nav-more-terms"
-                                 @onclick="CloseNavigationAsync">
-                            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-                            <span>Terms</span>
-                        </NavLink>
-                    </li>
-                </ul>
-            </li>
-        </ul>
+        @if (Path != "/search")
+        {
+            <form class="header-search" role="search" @onsubmit="Search" @onsubmit:preventDefault>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" aria-label="Search posts, painters and projects" placeholder="Search posts, painters and projects"
+                       @bind="_query" @bind:event="oninput" />
+            </form>
+        }
 
-        <ul class="navbar-nav atelier-nav__session ms-auto mb-2 mb-xl-0">
+        <ul class="navbar-nav atelier-nav__session ms-auto">
             <AuthorizeView>
                 <Authorized>
                     <li class="nav-item d-none d-lg-block"><AccountMenu OnLogout="Logout" ShowNewPost="@ShowWorkbench" /></li>
@@ -144,14 +79,12 @@
                 </Authorized>
                 <NotAuthorized>
                     <li class="nav-item">
-                        <NavLink class="nav-link atelier-nav__link" href="/login" data-testid="nav-login" @onclick="CloseNavigationAsync">
-                            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <NavLink class="sign-in" href="/login" data-testid="nav-login" @onclick="CloseNavigationAsync">
                             <span>Sign in</span>
                         </NavLink>
                     </li>
                     <li class="nav-item">
-                        <NavLink class="nav-link atelier-nav__link atelier-nav__register" href="/register" @onclick="CloseNavigationAsync">
-                            <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        <NavLink class="btn btn-primary" href="/register" @onclick="CloseNavigationAsync">
                             <span>Join</span>
                         </NavLink>
                     </li>
@@ -163,6 +96,16 @@
 
 @code {
     [Parameter] public bool ShowWorkbench { get; set; } = true;
+
+    private string _query = string.Empty;
+    private string Path => new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant();
+    private bool IsPost => Path.Split('/') is ["", "posts", var id] && int.TryParse(id, out _);
+
+    private void Search()
+    {
+        Nav.NavigateTo($"/search?q={Uri.EscapeDataString(_query.Trim())}");
+        _query = string.Empty;
+    }
 
     private async Task CloseNavigationAsync()
     {

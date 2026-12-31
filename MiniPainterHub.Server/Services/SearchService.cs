@@ -30,6 +30,20 @@ namespace MiniPainterHub.Server.Services
             _cache = cache;
         }
 
+        public Task<SearchTagResultDto[]> GetPopularTagsAsync(CancellationToken cancellationToken = default) =>
+            _appDbContext.Tags.AsNoTracking()
+                .Select(tag => new SearchTagResultDto
+                {
+                    Name = tag.DisplayName,
+                    Slug = tag.Slug,
+                    PostCount = tag.PostTags.Count(link => !link.Post.IsDeleted)
+                })
+                .Where(tag => tag.PostCount > 0)
+                .OrderByDescending(tag => tag.PostCount)
+                .ThenBy(tag => tag.Name)
+                .Take(8)
+                .ToArrayAsync(cancellationToken);
+
         public async Task<SearchOverviewDto> GetOverviewAsync(string? query, CancellationToken cancellationToken = default)
         {
             if (!HasSearchTerm(query))

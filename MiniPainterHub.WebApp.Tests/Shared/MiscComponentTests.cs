@@ -28,6 +28,7 @@ public class MiscComponentTests : BunitContext
                 builder.AddMarkupContent(0, "<div class=\"metric-chip\">3 posts</div>");
             })));
 
+        cut.FindAll(".page-hero__eyebrow").Should().BeEmpty();
         cut.Find(".page-hero").Should().NotBeNull();
         cut.Find(".page-hero__header--with-actions").Should().NotBeNull();
         cut.Find(".page-hero__actions .btn").TextContent.Should().Contain("Create");
@@ -46,6 +47,7 @@ public class MiscComponentTests : BunitContext
                 builder.AddMarkupContent(0, "<a class=\"btn btn-outline-secondary\" href=\"/posts/all\">View all</a>");
             })));
 
+        cut.FindAll(".section-label").Should().BeEmpty();
         cut.Find(".section-heading__content").TextContent.Should().Contain("Latest work");
         cut.Find(".section-heading__actions .btn").TextContent.Should().Contain("View all");
     }

@@ -147,6 +147,7 @@ internal static class BunitTestContextExtensions
 
     public static StubSearchService AddSearchStub(this BunitContext context, StubSearchService? stub = null)
     {
+        context.EnsureHobbyProjectStub();
         stub ??= new StubSearchService();
         context.Services.AddSingleton<ISearchService>(stub);
         return stub;

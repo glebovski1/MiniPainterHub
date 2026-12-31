@@ -12,14 +12,12 @@
             <div class="auth-completion-card__icon auth-completion-card__icon--working">
                 <span class="spinner-border" aria-hidden="true"></span>
             </div>
-            <p class="section-label mb-2">Secure handoff</p>
             <h1 class="h3">Finishing your @_provider sign-in</h1>
             <p class="text-muted mb-0">Roll &amp; Paint is verifying the completed sign-in and preparing your studio session.</p>
         }
         else
         {
             <div class="auth-completion-card__icon"><i class="bi @_icon" aria-hidden="true"></i></div>
-            <p class="section-label mb-2">@_eyebrow</p>
             <h1 class="h3" data-testid="external-auth-result-title">@_title</h1>
             <p class="text-muted mb-0" data-testid="external-auth-result-message">@_message</p>
 
@@ -42,7 +40,6 @@
 
     private bool _loading = true;
     private string _provider = ExternalAuthProviderNames.Google;
-    private string _eyebrow = "External sign-in";
     private string _title = "Sign-in could not be completed";
     private string _message = "Please try again or use your username and password.";
     private string _icon = "bi-exclamation-circle";
@@ -129,7 +126,6 @@
     private void ShowCancelled()
     {
         _loading = false;
-        _eyebrow = "Sign-in cancelled";
         _title = "No changes were made";
         _message = $"{_provider} sign-in was cancelled before Roll & Paint received an account confirmation.";
         _icon = "bi-x-circle";
@@ -140,7 +136,6 @@
     private void ShowEmailConflict()
     {
         _loading = false;
-        _eyebrow = "Account already exists";
         _title = $"Sign in before connecting {_provider}";
         _message = $"That verified {_provider} email matches an existing Roll & Paint account. Sign in with its username and password, then connect {_provider} from Sign-in methods. Accounts are never merged automatically.";
         _icon = "bi-person-lock";
@@ -151,7 +146,6 @@
     private void ShowExpired()
     {
         _loading = false;
-        _eyebrow = "Session expired";
         _title = $"Start {_provider} sign-in again";
         _message = "The secure sign-in handoff is no longer valid. Nothing was changed on your account.";
         _icon = "bi-clock-history";
@@ -162,7 +156,6 @@
     private void ShowUnverified()
     {
         _loading = false;
-        _eyebrow = "Verified email required";
         _title = $"{_provider} could not verify this account";
         _message = $"Roll & Paint requires a verified email from {_provider}. Verify the email on that account, then try again.";
         _icon = "bi-envelope-exclamation";
@@ -173,7 +166,6 @@
     private void ShowForbidden()
     {
         _loading = false;
-        _eyebrow = "Sign-in unavailable";
         _title = "This account cannot sign in right now";
         _message = "The account or new registrations are currently restricted. Contact the site administrator if you need help.";
         _icon = "bi-shield-lock";
@@ -184,7 +176,6 @@
     private void ShowUnavailable()
     {
         _loading = false;
-        _eyebrow = $"{_provider} sign-in";
         _title = "Sign-in could not be completed";
         _message = "The provider or Roll & Paint is temporarily unavailable. Try again or use your username and password.";
         _icon = "bi-exclamation-circle";

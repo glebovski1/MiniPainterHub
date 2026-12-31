@@ -23,6 +23,10 @@ namespace MiniPainterHub.WebApp.Services
             _api = api;
         }
 
+        public Task<ApiResult<SearchTagResultDto[]?>> GetPopularTagsAsync(CancellationToken cancellationToken = default) =>
+            _api.SendForResultAsync<SearchTagResultDto[]?>(
+                new HttpRequestMessage(HttpMethod.Get, "api/search/tags/popular"), InlineErrorOptions, cancellationToken);
+
         public Task<ApiResult<SearchOverviewDto?>> GetOverviewAsync(string? query, CancellationToken cancellationToken = default) =>
             _api.SendForResultAsync<SearchOverviewDto?>(
                 new HttpRequestMessage(HttpMethod.Get, $"api/search/overview{BuildQuery(new Dictionary<string, string?> { ["q"] = query })}"),
