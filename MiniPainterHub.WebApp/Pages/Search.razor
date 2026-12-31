@@ -236,7 +236,7 @@
     private PagedResult<SearchTagResultDto> _tagResults = EmptyPage<SearchTagResultDto>();
 
     private string NormalizedQuery => string.IsNullOrWhiteSpace(Query) ? string.Empty : Query.Trim();
-    private string CurrentTab => Tab?.Trim().ToLowerInvariant() switch
+    private string CurrentTab => ActiveTag is not null ? "posts" : Tab?.Trim().ToLowerInvariant() switch
     {
         "posts" => "posts",
         "projects" => "projects",

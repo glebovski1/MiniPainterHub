@@ -59,6 +59,9 @@
 
         @if (Path != "/search")
         {
+            <NavLink class="search-shortcut btn btn-outline-secondary" href="/search" aria-label="Search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </NavLink>
             <form class="header-search" role="search" @onsubmit="Search" @onsubmit:preventDefault>
                 <i class="bi bi-search" aria-hidden="true"></i>
                 <input type="search" aria-label="Search posts, painters and projects" placeholder="Search posts, painters and projects"
