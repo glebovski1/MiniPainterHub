@@ -2022,7 +2022,8 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
     await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     const link = page.getByTestId("post-details-project-link");
     if (visible) {
-      await expect(link).toHaveText(`Part of ${projectTitle}`);
+      await expect(link).toContainText(`Part of ${projectTitle}`);
+      await expect(link).toContainText("Command group complete");
     } else {
       await expect(link).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(projectTitle);
