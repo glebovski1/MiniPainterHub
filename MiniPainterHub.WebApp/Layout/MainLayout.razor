@@ -8,11 +8,9 @@
 <div class="app-layout @(IsPostDetail ? "app-layout--post" : null)">
     <header id="appHeader" class="app-header">
         <div class="page-shell page-shell--wide">
-            <NavMenu ShowWorkbench="@(!IsPostComposer && !IsForm)" />
+            <NavMenu ShowNewPost="@(!IsPostComposer && !IsForm)" />
         </div>
     </header>
-
-    <UserPanelOverlay />
 
     <main class="app-main">
         <div class="page-shell page-shell--wide">
@@ -65,6 +63,10 @@
             </nav>
         </div>
     </footer>
+    @if (!IsPostComposer)
+    {
+        <PhoneTabs Path="@Path" IsPost="@IsPostDetail" />
+    }
 </div>
 
 @code {
@@ -121,6 +123,7 @@
         || path.StartsWith("/connections", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/login", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/me", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/messages", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/register", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/resend-confirmation", StringComparison.OrdinalIgnoreCase)

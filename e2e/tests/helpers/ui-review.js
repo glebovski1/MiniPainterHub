@@ -314,16 +314,7 @@ async function authenticateViaApi(page, request, userName, password) {
   await page.reload();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("authToken"))).toBeTruthy();
 
-  const logoutLink = page.getByTestId("nav-account");
-  if (!(await logoutLink.isVisible().catch(() => false))) {
-    const navToggle = page.getByRole("button", { name: /toggle navigation/i });
-    if (await navToggle.isVisible().catch(() => false)) {
-      await navToggle.click();
-      await settle(page, 250);
-    }
-  }
-
-  await expect(logoutLink).toBeAttached();
+  await expect(page.getByTestId("nav-account")).toBeAttached();
   await settle(page, 700);
 }
 
@@ -402,20 +393,6 @@ async function setDesktopPanelCollapsed(page, collapsed) {
     await expect(collapsed ? show : hide).toBeVisible();
     await settle(page, 500);
   }
-}
-
-async function openMobilePanel(page) {
-  await page.goto("/");
-  await settle(page, 600);
-  const button = page.locator('button[aria-controls="userPanelOffcanvas"]');
-  const panel = page.locator("#userPanelOffcanvas");
-  await expect(button).toBeVisible();
-  await clickReliably(button);
-
-  await expect(panel).toHaveClass(/show/);
-  await expect(panel).toBeVisible({ timeout: 2_000 });
-
-  await settle(page, 400);
 }
 
 async function ensureProfileExistsForCurrentUser(page, request, details) {
@@ -534,12 +511,8 @@ const scenarioGroups = {
     });
 
     await setViewport(page, VIEWPORTS.mobile);
-    const navToggle = page.getByTestId("nav-toggle");
-    const navCollapse = page.locator("#navbarNav");
-    await clickReliably(navToggle);
-    await expect(navToggle).toHaveAttribute("aria-expanded", "true");
-    await expect(navCollapse).toHaveClass(/show/);
-    await expect(page.getByTestId("site-footer").locator('a[href="/about"]')).toBeVisible();
+    const tabs = page.getByRole("navigation", { name: "Main tabs" });
+    await expect(tabs).toBeVisible();
     await capture(page, manifest, {
       name: "shell-home-mobile-navigation-open",
       group: "shell",
@@ -549,12 +522,10 @@ const scenarioGroups = {
       stateTags: ["shell", "community", "mobile", "navigation-open"]
     });
 
-    await clickReliably(page.getByTestId("nav-search-link"));
+    await clickReliably(tabs.locator("a[href='/search']"));
     await page.waitForURL((url) => url.pathname === "/search");
-    await expect(navToggle).toHaveAttribute("aria-expanded", "false");
-    await expect(navCollapse).not.toHaveClass(/show/);
-
-    await openMobilePanel(page);
+    await clickReliably(tabs.locator("a[href='/me']"));
+    await expect(page.locator("main a[href='/messages']")).toBeVisible();
     await capture(page, manifest, {
       name: "shell-home-mobile-panel-open",
       group: "shell",

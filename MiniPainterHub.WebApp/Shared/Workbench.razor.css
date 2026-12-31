@@ -21,3 +21,21 @@ small, p { font-size: 14px; line-height: 21px; font-weight: 500; color: var(--in
 .bench-project strong { margin-bottom: 6px; }
 .bench-link { display: flex; align-items: center; min-height: 44px; border-top: 1px solid var(--border-soft); }
 .btn + .bench-link { margin-top: 8px; }
+
+.desk { display: grid; gap: 8px; }
+.desk + .bench-link { margin-top: 8px; }
+.compact { background: none; border: none; padding: 0; gap: 0; font-size: 16px; }
+.compact .bench-profile { margin-bottom: 20px; }
+.compact .bench-profile strong { font-size: 20px; }
+.compact .bench-profile small { font-weight: 800; color: var(--primary-700); }
+.compact .desk {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 14px;
+    padding: 16px;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+.compact .bench-project img { float: left; width: 104px; margin: 0 14px 0 0; }
+.compact .bench-link { min-height: 50px; border-top: 0; border-bottom: 1px solid var(--border-soft); margin: 0; }
+.compact .bench-link::after { content: "›"; margin-left: auto; font-size: 22px; }

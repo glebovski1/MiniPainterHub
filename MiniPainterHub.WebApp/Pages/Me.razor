@@ -1,0 +1,38 @@
+@page "/me"
+@attribute [Authorize]
+@implements IDisposable
+@inject IConversationSummaryService Messages
+@inject ISupportTicketService Support
+@inject IAuthService Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Me | Roll &amp; Paint</PageTitle>
+
+<div class="me">
+    <h1 class="visually-hidden">Me</h1>
+    <Workbench Compact="true" />
+    <AccountLinks Compact="true" MessageCount="Messages.UnreadConversationCount"
+                  SupportCount="Support.UnreadCount" OnLogout="LogoutAsync" />
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Messages.OnChange += Refresh;
+        Support.UnreadCountChanged += Refresh;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task LogoutAsync()
+    {
+        await Auth.LogoutAsync();
+        Navigation.NavigateTo("/login");
+    }
+
+    public void Dispose()
+    {
+        Messages.OnChange -= Refresh;
+        Support.UnreadCountChanged -= Refresh;
+    }
+}

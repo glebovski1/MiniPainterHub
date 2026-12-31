@@ -168,3 +168,10 @@
 @media (max-width: 991.98px) {
     .app-header { position: relative; }
 }
+
+@media (max-width: 991.98px) {
+    .app-layout:not(:has(.post-composer)) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+    .app-layout .app-main { padding-top: 16px; }
+    .app-layout--post .app-main { padding-top: 0; }
+    .app-main > .page-shell { padding-inline: 16px; }
+}

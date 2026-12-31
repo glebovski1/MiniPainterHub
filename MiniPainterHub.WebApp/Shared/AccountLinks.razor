@@ -1,5 +1,12 @@
-<nav class="account-links" aria-label="Your account">
-    <a href="@($"/users/{UserId}")">My profile</a>
+<nav class="account-links @(Compact ? "compact" : null)" aria-label="Your account">
+    @if (Compact)
+    {
+        <a href="/messages">Messages @if (MessageCount > 0) { <span>@MessageCount</span> }</a>
+    }
+    else
+    {
+        <a href="@($"/users/{UserId}")">My profile</a>
+    }
     <a href="/connections">Connections</a>
     <a href="/support" data-testid="support-nav-link">Support @if (SupportCount > 0) { <span>@SupportCount</span> }</a>
     <a href="/account/sign-in-methods" data-testid="sign-in-methods-nav-link">Sign-in methods</a>
@@ -19,6 +26,8 @@
 </nav>
 
 @code {
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public int MessageCount { get; set; }
     [Parameter] public string? UserId { get; set; }
     [Parameter] public int SupportCount { get; set; }
     [Parameter] public int InboxCount { get; set; }

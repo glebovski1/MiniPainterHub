@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MiniPainterHub.WebApp.Tests.Shared;
 
-public class UserPanelContentAdminLinksTests : BunitContext
+public class AccountLinksTests : BunitContext
 {
     [Fact]
     public void WhenUserRole_IsNotAdminOrModerator_DoesNotRenderAdminLinks()
@@ -68,8 +68,7 @@ public class UserPanelContentAdminLinksTests : BunitContext
             builder.OpenComponent<CascadingAuthenticationState>(0);
             builder.AddAttribute(1, "ChildContent", (RenderFragment)(childBuilder =>
             {
-                childBuilder.OpenComponent<UserPanelContent>(0);
-                childBuilder.AddAttribute(1, nameof(UserPanelContent.ShowPanelTitle), true);
+                childBuilder.OpenComponent<AccountLinks>(0);
                 childBuilder.CloseComponent();
             }));
             builder.CloseComponent();

@@ -1,0 +1,19 @@
+<nav class="phone-tabs" aria-label="Main tabs">
+    <NavLink href="/" Match="NavLinkMatch.All" class="@(IsPost || Path == "/feed/following" ? "active" : null)">
+        <i class="bi bi-house" aria-hidden="true"></i>Feed
+    </NavLink>
+    <NavLink href="/search"><i class="bi bi-compass" aria-hidden="true"></i>Explore</NavLink>
+    <NavLink href="/posts/new"><i class="bi bi-plus-lg" aria-hidden="true"></i>Post</NavLink>
+    <NavLink href="/projects"><i class="bi bi-images" aria-hidden="true"></i>Projects</NavLink>
+    <AuthorizeView>
+        <Authorized><PhoneAccount /></Authorized>
+        <NotAuthorized>
+            <NavLink href="/login"><i class="bi bi-person" aria-hidden="true"></i>Sign in</NavLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</nav>
+
+@code {
+    [Parameter] public string Path { get; set; } = "";
+    [Parameter] public bool IsPost { get; set; }
+}
