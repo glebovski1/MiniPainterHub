@@ -52,6 +52,7 @@ async function createRichViewerPost(page, request, suffix, options = {}) {
   await page.goto("/posts/new");
   await page.getByTestId("create-post-title").fill(title);
   await page.getByTestId("create-post-content").fill(content);
+  await page.getByTestId("create-post-tags-toggle").click();
   await page.getByTestId("create-post-tags").fill(tags);
   await page.getByTestId("create-post-images").setInputFiles(options.imagePaths || VIEWER_IMAGE_PATHS);
   await page.getByTestId("create-post-submit").click();
