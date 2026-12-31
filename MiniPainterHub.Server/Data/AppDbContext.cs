@@ -108,6 +108,8 @@ namespace MiniPainterHub.Server.Data
                 b.Property(p => p.Techniques).HasMaxLength(1000);
                 b.Property(p => p.Difficulty).HasMaxLength(40);
                 b.Property(p => p.TimeSpent).HasMaxLength(80);
+                b.Property(p => p.FeedbackQuestion).HasMaxLength(200);
+                b.Property(p => p.InspiredBy).HasMaxLength(120);
                 b.HasIndex(p => new { p.IsDeleted, p.CreatedUtc, p.Id });
                 b.HasIndex(p => new { p.CreatedById, p.IsDeleted, p.CreatedUtc, p.Id });
 
