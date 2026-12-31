@@ -857,12 +857,8 @@ input[type="file"].form-control::file-selector-button {
 
 .boot-shell__card {
     display: grid;
-    gap: 0.75rem;
+    gap: 12px;
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid rgba(217, 208, 194, 0.72);
-    border-radius: var(--radius-md);
-    background: rgba(255, 252, 247, 0.94);
 }
 
 .boot-shell__eyebrow,
@@ -1051,20 +1047,11 @@ button.entity-row {
     line-height: 1.45;
 }
 
-.results-grid,
-.post-feed-grid {
-    display: grid;
-    gap: 1rem;
-}
-
-.post-feed-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-    align-items: stretch;
-}
-
-.post-feed-grid__item {
-    min-width: 0;
-}
+.results-grid { display: grid; gap: 1rem; }
+.post-feed-grid { columns: 2 320px; column-gap: 24px; }
+.sidebar-collapsed .post-feed-grid { column-count: 3; }
+.post-feed-grid__item { break-inside: avoid; padding-bottom: 36px; min-width: 0; }
+.feed-pager { display: flex; gap: 20px; align-items: center; justify-content: center; font-size: 14px; }
 
 .paginator-bar {
     display: flex;

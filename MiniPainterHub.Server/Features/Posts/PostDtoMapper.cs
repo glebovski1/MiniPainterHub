@@ -50,13 +50,13 @@ internal static class PostDtoMapper
         {
             Post = post,
             Lead = post.Images.OrderBy(image => image.Id)
-                .Select(image => new { image.ImageUrl, image.ThumbnailUrl, image.PreviewUrl })
+                .Select(image => new { image.ImageUrl, image.ThumbnailUrl, image.PreviewUrl, image.Width, image.Height })
                 .FirstOrDefault()
         }).Select(row => new PostSummaryDto
         {
             Id = row.Post.Id,
             Title = row.Post.Title,
-            Snippet = row.Post.Content.Length > 100 ? row.Post.Content.Substring(0, 100) + "..." : row.Post.Content,
+            Snippet = Snippet(row.Post.Content),
             MiniatureName = row.Post.MiniatureName,
             Techniques = row.Post.Techniques,
             Difficulty = row.Post.Difficulty,
@@ -66,6 +66,10 @@ internal static class PostDtoMapper
             AuthorName = ResolveDisplayName(row.Post.CreatedBy.UserName,
                 row.Post.CreatedBy.Profile == null ? null : row.Post.CreatedBy.Profile.DisplayName),
             AuthorId = row.Post.CreatedById,
+            AuthorAvatarUrl = row.Post.CreatedBy.Profile != null && row.Post.CreatedBy.Profile.AvatarUrl != null ? row.Post.CreatedBy.Profile.AvatarUrl : row.Post.CreatedBy.AvatarUrl,
+            PreviewUrl = row.Lead == null ? null : row.Lead.PreviewUrl,
+            Width = row.Lead == null ? null : row.Lead.Width,
+            Height = row.Lead == null ? null : row.Lead.Height,
             CreatedAt = row.Post.CreatedUtc,
             CommentCount = row.Post.Comments.Count(comment => !comment.IsDeleted),
             LikeCount = row.Post.Likes.Count,
@@ -92,7 +96,7 @@ internal static class PostDtoMapper
         {
             Id = post.Id,
             Title = post.Title,
-            Snippet = post.Content.Length > 100 ? post.Content.Substring(0, 100) + "..." : post.Content,
+            Snippet = Snippet(post.Content),
             MiniatureName = post.MiniatureName,
             Techniques = post.Techniques,
             Difficulty = post.Difficulty,
@@ -100,6 +104,10 @@ internal static class PostDtoMapper
             ThumbnailUrl = ResolveSummaryThumbnailUrl(primaryImage?.ImageUrl, primaryImage?.ThumbnailUrl, primaryImage?.PreviewUrl),
             AuthorName = ResolveDisplayName(post.CreatedBy?.UserName, post.CreatedBy?.Profile?.DisplayName),
             AuthorId = post.CreatedById,
+            AuthorAvatarUrl = post.CreatedBy?.Profile?.AvatarUrl ?? post.CreatedBy?.AvatarUrl,
+            PreviewUrl = primaryImage?.PreviewUrl,
+            Width = primaryImage?.Width,
+            Height = primaryImage?.Height,
             CreatedAt = post.CreatedUtc,
             CommentCount = commentCount,
             LikeCount = likeCount,
@@ -107,6 +115,28 @@ internal static class PostDtoMapper
             Tags = MapTags(post.PostTags),
             Project = MapProject(post)
         };
+    }
+
+    internal static string Snippet(string text)
+    {
+        const int limit = 100;
+        if (text.Length <= limit)
+        {
+            return text;
+        }
+
+        var end = limit - 1;
+        while (end > 0 && !char.IsWhiteSpace(text[end]))
+        {
+            end--;
+        }
+
+        if (end == 0)
+        {
+            end = char.IsHighSurrogate(text[limit - 2]) ? limit - 2 : limit - 1;
+        }
+
+        return text[..end].TrimEnd() + "…";
     }
 
     private static string? ResolveSummaryThumbnailUrl(string? imageUrl, string? thumbnailUrl, string? previewUrl)

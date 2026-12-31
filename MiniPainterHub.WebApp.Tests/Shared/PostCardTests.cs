@@ -38,7 +38,7 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
-    public void Image_WhenThumbnailUrlIsProvided_UsesThumbnailUrl()
+    public void Image_WhenPreviewIsProvided_UsesPreview()
     {
         this.AddAuthorization();
         this.AddModerationStub();
@@ -52,13 +52,13 @@ public class PostCardTests : BunitContext
             AuthorId = "author-1",
             CreatedAt = DateTime.UtcNow,
             ImageUrl = "/uploads/images/full.png",
-            ThumbnailUrl = "/uploads/images/thumb.webp"
+            PreviewUrl = "/uploads/images/preview.webp"
         };
 
         var cut = RenderWithAuth(post);
 
         var image = cut.Find("img");
-        image.GetAttribute("src").Should().Be("http://localhost/uploads/images/thumb.webp");
+        image.GetAttribute("src").Should().Be("http://localhost/uploads/images/preview.webp");
         image.GetAttribute("alt").Should().Be("Title by author");
     }
 
@@ -101,7 +101,7 @@ public class PostCardTests : BunitContext
             AuthorId = "author-1",
             CreatedAt = DateTime.UtcNow,
             ImageUrl = "/uploads/images/full.png",
-            ThumbnailUrl = "/uploads/images/thumb.webp"
+            PreviewUrl = "/uploads/images/preview.webp"
         };
 
         var cut = RenderWithAuth(post, isPriorityImage: true);
@@ -126,7 +126,7 @@ public class PostCardTests : BunitContext
             AuthorId = "author-1",
             CreatedAt = DateTime.UtcNow,
             ImageUrl = "/uploads/images/full.png",
-            ThumbnailUrl = "/uploads/images/thumb.webp"
+            PreviewUrl = "/uploads/images/preview.webp"
         };
 
         var cut = RenderWithAuth(post);
@@ -137,7 +137,7 @@ public class PostCardTests : BunitContext
     }
 
     [Fact]
-    public void Image_WhenThumbnailFails_FallsBackToFullImageUrl()
+    public void Image_WhenPreviewFails_FallsBackToFullImageUrl()
     {
         this.AddAuthorization();
         this.AddModerationStub();
@@ -150,12 +150,13 @@ public class PostCardTests : BunitContext
             AuthorName = "author",
             AuthorId = "author-1",
             CreatedAt = DateTime.UtcNow,
+            PreviewUrl = "/uploads/images/42_preview.webp",
             ImageUrl = "/uploads/images/0000002a-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111_max.webp"
         };
 
         var cut = RenderWithAuth(post);
         var image = cut.Find("img");
-        image.GetAttribute("src").Should().Contain("_thumb.");
+        image.GetAttribute("src").Should().Contain("_preview.");
 
         image.TriggerEvent("onerror", EventArgs.Empty);
 
@@ -230,6 +231,7 @@ public class PostCardTests : BunitContext
             AuthorName = "author",
             AuthorId = "author-1",
             CreatedAt = DateTime.UtcNow,
+            ImageUrl = "/photo.jpg",
             MiniatureName = "Crimson Captain",
             Difficulty = "Intermediate",
             Techniques = "Glazing"
@@ -238,8 +240,8 @@ public class PostCardTests : BunitContext
         var cut = RenderWithAuth(post);
 
         var recipe = cut.Find("[data-testid='post-card-recipe']").TextContent;
-        recipe.Should().Contain("Crimson Captain");
-        recipe.Should().Contain("Intermediate");
+        recipe.Should().NotContain("Crimson Captain");
+        recipe.Should().NotContain("Intermediate");
         recipe.Should().Contain("Glazing");
     }
 
@@ -315,7 +317,7 @@ public class PostCardTests : BunitContext
 
         var cut = RenderWithAuth(post);
 
-        cut.Find("[data-testid='post-hidden-badge']").TextContent.Should().Contain("Hidden");
+        cut.Find("[data-testid='post-hidden-badge']").TextContent.Should().Contain("hidden from everyone else");
         cut.FindAll("[data-testid='post-card-restore']").Should().HaveCount(1);
     }
 

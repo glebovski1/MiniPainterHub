@@ -944,11 +944,8 @@ const scenarioGroups = {
     await page.goto("/projects/mine");
     await expect(page.getByTestId("my-project-list")).toContainText(project.title);
     const ownerCard = page.getByTestId("hobby-project-card").filter({ hasText: project.title }).first();
-    expectBoxContainedWithin(
-      await ownerCard.locator(".hobby-project-card__kind").boundingBox(),
-      await ownerCard.locator(".hobby-project-card__media").boundingBox(),
-      "project kind badge",
-    );
+    await expect(ownerCard.locator(".hobby-project-card__kind")).toHaveCount(0);
+    await expect(ownerCard.getByTestId("hobby-project-manage-link")).toBeVisible();
     await capture(page, manifest, {
       name: "projects-owner-dashboard-populated-desktop",
       group: "projects",

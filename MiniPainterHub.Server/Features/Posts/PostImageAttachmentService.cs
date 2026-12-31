@@ -243,7 +243,7 @@ public sealed class PostImageAttachmentService : IPostImageAttachmentService
                 }
             }
 
-            foreach (var file in new[] { key, image.ThumbnailStorageKey }.Distinct(StringComparer.Ordinal))
+            foreach (var file in new[] { key, image.ThumbnailStorageKey, PostImageBackfill.PreviewKey(image) }.Distinct(StringComparer.Ordinal))
             {
                 if (string.IsNullOrWhiteSpace(file))
                 {
