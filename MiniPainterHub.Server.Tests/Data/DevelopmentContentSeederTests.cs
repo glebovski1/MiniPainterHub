@@ -350,7 +350,7 @@ public class DevelopmentContentSeederTests
                 .Should()
                 .BeGreaterOrEqualTo(8);
             rustedSentinelComments.Items.Should().ContainSingle(comment =>
-                comment.AuthorName == "inkandiron"
+                comment.AuthorName == "Jonah Mercer"
                 && comment.Content.Contains("copper undercoat", StringComparison.Ordinal));
         }
         finally
