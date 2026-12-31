@@ -1046,7 +1046,10 @@ test("comment and like flow works on post details", async ({ page }) => {
   await expect(comment).toContainText("Updated comment");
   await comment.getByTestId("comment-menu").click();
   await comment.getByTestId("comment-delete").click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete this comment?" });
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   await expect(comment).toContainText("Updated comment");
   await comment.getByTestId("comment-menu").click();
   await comment.getByTestId("comment-delete").click();
