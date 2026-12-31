@@ -175,3 +175,7 @@
     .app-layout--post .app-main { padding-top: 0; }
     .app-main > .page-shell { padding-inline: 16px; }
 }
+
+@media (max-width: 991.98px) {
+    .app-layout:has(.project-page, .manage-project) .app-header { display: none; }
+}

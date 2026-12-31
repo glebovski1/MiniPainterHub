@@ -1914,6 +1914,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   await page.getByTestId("project-create-title").fill(projectTitle);
   await page.getByTestId("project-create-description").fill("A winter army diary moving from first basecoat to a curated finished showcase.");
   await page.getByTestId("project-create-kind").selectOption("Army");
+  await page.getByText("More about it", { exact: false }).first().click();
   await page.getByTestId("project-create-game-system").fill("Smokehammer");
   await page.getByTestId("project-create-faction-theme").fill("Alpine expedition");
   await page.getByTestId("project-create-goal").fill("Finish and document two image-backed checkpoints");

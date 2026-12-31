@@ -194,7 +194,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='project-create-error']").TextContent.Should().Contain("draft is still here");
+            cut.Find("[data-testid='project-create-error']").TextContent.Should().Contain("We kept your draft");
             cut.Find("[data-testid='project-create-title']").GetAttribute("value").Should().Be("Restored winter force");
             js.LocalStorage.Should().ContainKey(DraftStorageKey);
         });
@@ -205,6 +205,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
     {
         this.AddAuthorization().SetNotAuthorized();
         var project = Project(status: HobbyProjectStatuses.Completed);
+        project.ShowcaseCount = 1;
         var diaryEntry = Entry(11, "Assembly", imageUrl: "/images/assembly.jpg");
         var showcaseEntry = Entry(12, "Finished", imageUrl: "/images/finished.jpg", showcaseOrder: 0);
         this.AddHobbyProjectStub(new StubHobbyProjectService
@@ -240,7 +241,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
         var project = Project(status: HobbyProjectStatuses.Completed);
         project.ShowcaseCount = 1;
         var entry = Entry(13, "Finished standard", imageUrl: "/images/finished-full.jpg", showcaseOrder: 0);
-        entry.Post.ThumbnailUrl = "/api/images/thumbnail?url=finished-full.jpg";
+        entry.Post.PreviewUrl = "/images/finished-preview.jpg";
         this.AddHobbyProjectStub(new StubHobbyProjectService
         {
             GetHandler = _ => ProjectResult(project),
@@ -251,7 +252,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
 
         var cut = Render<ProjectDetails>(parameters => parameters.Add(component => component.Id, project.Id));
         var image = cut.WaitForElement("[data-testid='project-showcase'] img");
-        image.GetAttribute("src").Should().Be(entry.Post.ThumbnailUrl);
+        image.GetAttribute("src").Should().Be(entry.Post.PreviewUrl);
 
         image.TriggerEvent("onerror", EventArgs.Empty);
 
@@ -302,10 +303,11 @@ public sealed class HobbyProjectPagesTests : BunitContext
         });
 
         var cut = Render<EditProject>(parameters => parameters.Add(component => component.Id, project.Id));
+        JSInterop.Mode = JSRuntimeMode.Loose;
         cut.WaitForElement("[data-testid='project-link-post']").Click();
 
         captured.Should().BeNull("the source project must not be changed before confirmation");
-        cut.Find("[data-testid='project-move-confirmation']").TextContent.Should().Contain("Old warband");
+        cut.Find("dialog h3").TextContent.Should().Be("Move it from Old warband?");
         cut.Find("[data-testid='project-move-confirm']").Click();
 
         cut.WaitForAssertion(() =>
@@ -371,7 +373,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
         var cut = Render<EditProject>(parameters => parameters.Add(component => component.Id, project.Id));
         cut.WaitForElement("[data-testid='project-status-select']").Change(HobbyProjectStatuses.Completed);
 
-        cut.Find("[data-testid='project-completion-requirement']").TextContent.Should().Contain("Select and save");
+        cut.Find("[data-testid='project-completion-requirement']").TextContent.Should().Contain("Choose a photo for the showcase first.");
         cut.Find("[data-testid='project-status-save']").HasAttribute("disabled").Should().BeTrue();
 
         cut.Find("[data-testid='project-entry-row'] input[type='checkbox']").Change(true);
@@ -379,16 +381,16 @@ public sealed class HobbyProjectPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='project-completion-requirement']").TextContent.Should().Contain("Ready to complete");
+            cut.FindAll("[data-testid='project-completion-requirement']").Should().BeEmpty();
             cut.Find("[data-testid='project-status-save']").HasAttribute("disabled").Should().BeFalse();
-            cut.Find("[data-testid='project-edit-announcement']").TextContent.Should().Contain("Showcase selection and order saved");
+            cut.Find("[data-testid='project-edit-announcement']").TextContent.Should().Contain("Showcase saved");
         });
 
         cut.Find("[data-testid='project-status-save']").Click();
         cut.WaitForAssertion(() =>
         {
             statusRequest!.Status.Should().Be(HobbyProjectStatuses.Completed);
-            cut.Find("[data-testid='project-edit-announcement']").TextContent.Should().Contain("Status changed to Completed");
+            cut.Find("[data-testid='project-edit-announcement']").TextContent.Should().Contain("Status updated");
         });
     }
 
@@ -411,7 +413,7 @@ public sealed class HobbyProjectPagesTests : BunitContext
         cut.WaitForElement("[data-testid='project-additions-hidden']");
         cut.FindAll($"a[href='/posts/new?projectId={project.Id}']").Should().BeEmpty();
         cut.Find("[data-testid='project-link-post']").HasAttribute("disabled").Should().BeTrue();
-        cut.Find("[data-testid='project-image-required']").TextContent.Should().Contain("Add an image");
+        cut.Find("[data-testid='project-image-required']").TextContent.Should().Contain("Without a photo");
         cut.FindAll("[data-testid='project-entry-row'] input[type='checkbox']").Should().BeEmpty();
         cut.FindAll("[data-testid='project-cover-set']").Should().BeEmpty();
     }
