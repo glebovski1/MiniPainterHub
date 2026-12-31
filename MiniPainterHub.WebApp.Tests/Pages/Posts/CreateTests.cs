@@ -662,7 +662,7 @@ public class CreateTests : BunitContext
         AddComposerStubs();
         var cut = Render<Create>();
         cut.Find("[data-testid='create-post-tags-toggle']").Click();
-        cut.Find("#post-tags").Input("copper");
+        await cut.Find("#post-tags").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "copper" });
         cut.Find("#post-tags").KeyDown("Enter");
         cut.Find("[data-testid='create-post-tag-chip']").TextContent.Should().Contain("#copper");
         cut.FindAll(".validation-message").Should().BeEmpty();
