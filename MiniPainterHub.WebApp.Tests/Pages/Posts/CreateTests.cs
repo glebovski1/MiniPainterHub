@@ -250,7 +250,7 @@ public class CreateTests : BunitContext
         {
             cut.Find("[data-testid='create-post-draft-restored']").TextContent.Should().Contain("We kept your draft");
             cut.Find("[data-testid='create-post-title']").GetAttribute("value").Should().Be("Draft title");
-            cut.Find("#post-question").TextContent.Should().Be("Does the light read?");
+            cut.Find("#post-question").GetAttribute("value").Should().Be("Does the light read?");
             cut.Find("#post-inspiration").GetAttribute("value").Should().Be("The sky");
             cut.FindAll("[data-testid='create-post-tag-chip']").Select(chip => chip.TextContent.Trim())
                 .Should().Equal("#glazing", "#nmm");
