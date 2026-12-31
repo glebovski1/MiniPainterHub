@@ -1,0 +1,244 @@
+.composer-photos {
+    grid-area: photos;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 14px;
+    font: 500 14px/1.5 var(--font-ui);
+    color: var(--ink-700);
+}
+
+.photo-dropzone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 6px;
+    padding: 40px 16px;
+    min-height: 282px;
+    text-align: center;
+    background: var(--surface);
+    border: 1.5px dashed var(--field-edge);
+    border-radius: 14px;
+}
+
+.photo-dropzone > i {
+    color: var(--primary-700);
+    font-size: 32px;
+    line-height: 1.2;
+    margin-bottom: 6px;
+}
+
+.photo-dropzone strong {
+    font: 800 17px/1.35 var(--font-ui);
+    color: var(--ink-900);
+}
+
+.photo-dropzone .btn {
+    border-color: var(--primary-700);
+    margin-block: 8px;
+    min-height: 44px;
+}
+
+.photo-dropzone > span:last-child {
+    color: var(--ink-soft);
+}
+
+.photo-stage {
+    display: flex;
+    justify-content: center;
+    height: min(462px, 110vw);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--stage);
+}
+
+.photo-stage img {
+    display: block;
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+}
+
+.photo-actions,
+.photo-move,
+.photo-roll {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.photo-actions .btn {
+    padding: 0 14px;
+    font: 800 14px/1 var(--font-ui);
+    height: 44px;
+    min-height: 44px;
+    white-space: nowrap;
+}
+
+.photo-move {
+    padding-inline: 2px;
+    color: var(--ink-soft);
+    font-weight: 700;
+}
+
+.photo-move .btn {
+    padding: 0;
+    width: 44px;
+    font-size: 18px;
+}
+
+.photo-roll {
+    gap: 14px;
+    padding: 6px 6px 0;
+}
+
+.photo-thumb,
+.photo-add {
+    width: 96px;
+    height: 96px;
+    padding: 0;
+    border-radius: 8px;
+    border: 0;
+    position: relative;
+    background: var(--stage);
+    color: var(--ink-900);
+}
+
+.photo-thumb[aria-pressed="true"] {
+    box-shadow: 0 0 0 3px var(--canvas), 0 0 0 6px var(--primary-700);
+}
+
+.photo-thumb[aria-pressed="true"]:focus-visible {
+    outline-offset: 8px;
+}
+
+.photo-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.photo-thumb span:not(.visually-hidden) {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    font: 800 12px/1.2 var(--font-ui);
+    background: rgb(23 33 39 / 86%);
+    color: #fff8f2;
+    border-radius: 5px;
+    padding: 3px 7px;
+}
+
+.photo-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--surface);
+    border: 1.5px dashed var(--field-edge);
+    color: var(--primary-700);
+    font: 800 14px/1.2 var(--font-ui);
+}
+
+.photo-add:hover {
+    background: var(--sunken);
+}
+
+.photo-add i {
+    font-size: 20px;
+}
+
+.photo-thumb--error {
+    background: var(--danger-tint);
+    border: 2px solid var(--danger);
+    color: var(--danger);
+    font-size: 26px;
+}
+
+.photo-warning {
+    display: flex;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 8px;
+    color: var(--ink-900);
+    background: var(--danger-tint);
+    overflow-wrap: anywhere;
+}
+
+.photo-warning > i {
+    color: var(--danger);
+    font-size: 17px;
+}
+
+.photo-warning strong {
+    font: 800 15px/1.35 var(--font-ui);
+}
+
+.photo-warning p {
+    margin: 4px 0 10px;
+}
+
+.photo-count {
+    margin: 0;
+}
+
+@media (max-width: 991.98px) {
+    .composer-photos {
+        gap: 12px;
+    }
+
+    .photo-stage {
+        margin: -20px -16px 0;
+        border-radius: 0;
+        height: clamp(260px, 77vw, 462px);
+    }
+
+    .photo-roll {
+        order: 1;
+        gap: 12px;
+        padding-inline: 4px;
+    }
+
+    .photo-actions,
+    .photo-warning {
+        order: 2;
+    }
+
+    .photo-count {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .photo-thumb,
+    .photo-add {
+        width: min(76px, (100% - 36px) / 4);
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    .photo-thumb img {
+        position: absolute;
+        inset: 0;
+    }
+}
+
+@media (max-width: 385px) {
+    .photo-actions .btn:not(.photo-move .btn) {
+        padding-inline: 8px;
+    }
+
+    .photo-actions,
+    .photo-move {
+        gap: 6px;
+        padding-inline: 0;
+    }
+}

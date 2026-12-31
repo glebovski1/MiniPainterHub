@@ -97,8 +97,8 @@ public sealed class ApiClient
                 return new ApiResult<T>(true, status, value);
             }
 
-            await HandleErrorAsync(response, options, cancellationToken);
-            return new ApiResult<T>(false, status, default);
+            var reason = await HandleErrorAsync(response, options, cancellationToken);
+            return new ApiResult<T>(false, status, default) { ErrorMessage = reason };
         }
     }
 
@@ -161,7 +161,7 @@ public sealed class ApiClient
         _metrics?.RecordApiRequest(request.Method, request.RequestUri, durationMs, statusCode, success);
     }
 
-    private async Task HandleErrorAsync(HttpResponseMessage response, ApiRequestOptions? options, CancellationToken cancellationToken)
+    private async Task<string?> HandleErrorAsync(HttpResponseMessage response, ApiRequestOptions? options, CancellationToken cancellationToken)
     {
         var body = response.Content is null ? null : await response.Content.ReadAsStringAsync(cancellationToken);
         ProblemDetailsPayload? problem = null;
@@ -187,18 +187,19 @@ public sealed class ApiClient
                 {
                     await _notifications.ShowValidationErrorsAsync(errors);
                 }
-                return;
+                return errors.Values.SelectMany(messages => messages).FirstOrDefault();
             }
         }
 
+        var reason = string.IsNullOrWhiteSpace(problem?.Detail) ? problem?.Title : problem.Detail;
         if (options?.SuppressErrorNotifications == true)
         {
-            return;
+            return reason;
         }
 
         if (options?.SuppressedStatusCodes != null && options.SuppressedStatusCodes.Contains(response.StatusCode))
         {
-            return;
+            return reason;
         }
 
         switch (response.StatusCode)
@@ -216,6 +217,8 @@ public sealed class ApiClient
                 await _notifications.ShowErrorAsync(detail, title);
                 break;
         }
+
+        return reason;
     }
 
     private static IDictionary<string, string[]>? ExtractErrors(ProblemDetailsPayload? problem, string? raw)
@@ -311,4 +314,7 @@ public sealed class ApiRequestOptions
     public ISet<HttpStatusCode>? SuppressedStatusCodes { get; init; }
 }
 
-public sealed record ApiResult<T>(bool Success, HttpStatusCode? StatusCode, T? Value);
+public sealed record ApiResult<T>(bool Success, HttpStatusCode? StatusCode, T? Value)
+{
+    public string? ErrorMessage { get; init; }
+}
