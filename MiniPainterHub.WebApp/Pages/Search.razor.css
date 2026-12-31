@@ -36,17 +36,17 @@
 .result-heading a { white-space: nowrap; font-weight: 800; }
 .explore-grid { display: grid; gap: 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .results section:first-child:has(.post-card) .explore-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.result-tabs { overflow-x: auto; gap: 24px; border-bottom: 1px solid var(--border-soft); }
+.result-tabs { overflow-x: auto; gap: 0; justify-self: start; max-width: 100%; border-radius: 10px; background: var(--sunken); padding: 3px; }
 .result-tabs button {
-    min-height: 44px;
-    padding: 0;
+    min-height: 38px;
+    padding: 0 16px;
     background: none;
     color: var(--ink-soft);
     border: 0;
-    border-bottom: 3px solid transparent;
+    border-radius: 8px;
     font: 700 15px/1.4 var(--font-ui);
 }
-.result-tabs button.active { border-color: currentColor; color: var(--primary-700); font-weight: 800; }
+.result-tabs button.active { background: var(--surface); color: var(--primary-700); font-weight: 800; }
 .result-tabs button:focus-visible { outline-offset: -3px; }
 .result-row {
     padding-block: 14px;
@@ -65,6 +65,7 @@
 }
 @media (max-width: 699.98px) {
     .explore { gap: 16px; }
+    .result-tabs button { min-height: 44px; padding-inline: 14px; }
     .explore h1 { font-size: 38px; }
     .explore h2 { font-size: 19px; }
     .explore label { height: 48px; padding-inline: 10px; gap: 6px; font-size: 18px; }
