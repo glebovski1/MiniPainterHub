@@ -27,7 +27,7 @@ public class LikeButtonTests : BunitContext
             .Add(p => p.TestId, "post-like-toggle"));
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("4"));
+            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("4 likes"));
     }
 
     [Fact]
@@ -57,12 +57,12 @@ public class LikeButtonTests : BunitContext
             .Add(p => p.TestId, "post-like-toggle"));
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("2"));
+            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("2 likes"));
 
         cut.Find("[data-testid='post-like-toggle']").Click();
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("3"));
+            cut.Find("[data-testid='post-like-toggle-count']").TextContent.Should().Be("3 likes"));
     }
 
     [Fact]

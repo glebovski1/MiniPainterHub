@@ -5,10 +5,10 @@
 @inject NavigationManager Nav
 @inject UserPanelState UserPanel
 
-<div class="app-layout">
+<div class="app-layout @(IsPostDetail ? "app-layout--post" : null)">
     <header id="appHeader" class="app-header sticky-top">
         <div class="page-shell page-shell--wide">
-            <NavMenu ShowWorkbench="@(!IsPostComposer)" />
+            <NavMenu ShowWorkbench="@(!IsPostComposer && !IsPostDetail)" />
         </div>
     </header>
 
@@ -17,7 +17,7 @@
     <main class="app-main">
         <div class="page-shell page-shell--wide">
             <div class="dashboard-main d-flex align-items-start @(UserPanel.IsDesktopCollapsed ? "sidebar-collapsed" : string.Empty)">
-                @if (!IsPostComposer)
+                @if (!IsPostComposer && !IsPostDetail)
                 {
                     <AuthorizeView>
                         <Authorized>
@@ -77,6 +77,9 @@
         _seoUpdatePending = true;
         _ = InvokeAsync(StateHasChanged);
     }
+
+    private bool IsPostDetail => new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
+        is ["posts", var id] && int.TryParse(id, out _);
 
     private bool IsPostComposer
     {

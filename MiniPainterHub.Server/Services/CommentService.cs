@@ -1,7 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.Server.Data;
 using MiniPainterHub.Server.Entities;
@@ -11,6 +8,7 @@ using MiniPainterHub.Server.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading.Tasks;
 
 namespace MiniPainterHub.Server.Services
@@ -18,6 +16,24 @@ namespace MiniPainterHub.Server.Services
     public class CommentService : ICommentService
     {
         private const int MaxCommentLength = 4000;
+
+        private static readonly Expression<Func<Comment, CommentDto>> ProjectComment = comment => new CommentDto
+        {
+            Id = comment.Id,
+            PostId = comment.PostId,
+            AuthorId = comment.AuthorId,
+            AuthorName = comment.Author.Profile != null && !string.IsNullOrWhiteSpace(comment.Author.Profile.DisplayName)
+                ? comment.Author.Profile.DisplayName
+                : comment.Author.DisplayName ?? comment.Author.UserName ?? "No name",
+            AuthorAvatarUrl = comment.Author.Profile != null && !string.IsNullOrWhiteSpace(comment.Author.Profile.AvatarUrl)
+                ? comment.Author.Profile.AvatarUrl
+                : comment.Author.AvatarUrl,
+            Content = comment.Text,
+            CreatedAt = comment.CreatedUtc,
+            IsDeleted = comment.IsDeleted,
+            HasViewerMark = comment.ViewerMark != null,
+            MarkedPostImageId = comment.ViewerMark != null ? comment.ViewerMark.PostImageId : null
+        };
 
         private readonly AppDbContext _appDbContext;
         private readonly CommentMarkService _commentMarkService;
@@ -65,18 +81,7 @@ namespace MiniPainterHub.Server.Services
             _appDbContext.Comments.Add(comment);
             await _appDbContext.SaveChangesAsync();
 
-            return new CommentDto
-            {
-                Id = comment.Id,
-                AuthorId = comment.AuthorId,
-                PostId = comment.PostId,
-                Content = comment.Text,
-                CreatedAt = comment.CreatedUtc,
-                IsDeleted = comment.IsDeleted,
-                HasViewerMark = comment.ViewerMark is not null,
-                MarkedPostImageId = comment.ViewerMark?.PostImageId
-            };
-
+            return await GetByIdAsync(comment.Id);
         }
 
         public async Task<bool> DeleteAsync(int commentId, string userId, bool isAdmin)
@@ -108,18 +113,7 @@ namespace MiniPainterHub.Server.Services
             var comment = await _appDbContext.Comments
                 .AsNoTracking()
                 .Where(c => c.Id == id && !c.IsDeleted)
-                .Select(c => new CommentDto
-                {
-                    Id = c.Id,
-                    AuthorId = c.AuthorId,
-                    AuthorName = c.Author.UserName ?? "No name",
-                    PostId = c.PostId,
-                    Content = c.Text,
-                    CreatedAt = c.CreatedUtc,
-                    IsDeleted = c.IsDeleted,
-                    HasViewerMark = c.ViewerMark != null,
-                    MarkedPostImageId = c.ViewerMark != null ? c.ViewerMark.PostImageId : (int?)null
-                })
+                .Select(ProjectComment)
                 .FirstOrDefaultAsync();
 
             if (comment == null)
@@ -155,18 +149,7 @@ namespace MiniPainterHub.Server.Services
             var items = await query
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(c => new CommentDto
-                {
-                    Id = c.Id,
-                    AuthorId = c.AuthorId,
-                    PostId = c.PostId,
-                    Content = c.Text,
-                    CreatedAt = c.CreatedUtc,
-                    AuthorName = c.Author.UserName ?? "No name",
-                    IsDeleted = c.IsDeleted,
-                    HasViewerMark = c.ViewerMark != null,
-                    MarkedPostImageId = c.ViewerMark != null ? c.ViewerMark.PostImageId : (int?)null
-                })
+                .Select(ProjectComment)
                 .ToListAsync();
 
             return new PagedResult<CommentDto>

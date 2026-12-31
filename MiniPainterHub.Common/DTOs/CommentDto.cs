@@ -15,6 +15,8 @@ namespace MiniPainterHub.Common.DTOs
         [StringLength(100)]
         public string AuthorName { get; set; } = default!;
 
+        public string? AuthorAvatarUrl { get; set; }
+
         [Required]
         [StringLength(4000)]
         public string Content { get; set; } = default!;

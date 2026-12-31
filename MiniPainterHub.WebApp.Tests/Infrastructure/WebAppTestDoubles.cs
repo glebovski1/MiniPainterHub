@@ -440,6 +440,15 @@ internal sealed class StubCommentService : ICommentService
     public Task<ApiResult<PagedResult<CommentDto>>> GetByPostAsync(int postId, int page, int pageSize, bool includeDeleted = false, bool deletedOnly = false) =>
         GetByPostWithVisibilityHandler(postId, page, pageSize, includeDeleted, deletedOnly);
     public Task<ApiResult<CommentDto?>> CreateAsync(int postId, CreateCommentDto dto) => CreateHandler(postId, dto);
+
+    public Func<int, UpdateCommentDto, Task<ApiResult<bool>>> UpdateHandler { get; set; } = (_, _) =>
+        Task.FromResult(new ApiResult<bool>(true, HttpStatusCode.NoContent, default));
+
+    public Func<int, Task<ApiResult<bool>>> DeleteHandler { get; set; } = _ =>
+        Task.FromResult(new ApiResult<bool>(true, HttpStatusCode.NoContent, default));
+
+    public Task<ApiResult<bool>> UpdateAsync(int commentId, UpdateCommentDto dto) => UpdateHandler(commentId, dto);
+    public Task<ApiResult<bool>> DeleteAsync(int commentId) => DeleteHandler(commentId);
 }
 
 internal sealed class StubLikeService : ILikeService

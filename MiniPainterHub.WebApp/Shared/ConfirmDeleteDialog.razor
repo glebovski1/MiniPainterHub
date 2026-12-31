@@ -1,0 +1,29 @@
+<ActionDialog Title="@($"Delete this {Subject}?")" Role="alertdialog">
+    <p>@Description</p>
+    @if (!string.IsNullOrWhiteSpace(Error))
+    {
+        <div role="alert" class="dialog-error">
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+            @Error
+        </div>
+    }
+    <div class="dialog-actions">
+        <button type="button" class="btn btn-outline-danger" data-testid="@($"{Subject}-delete-confirm")"
+                disabled="@IsBusy" @onclick="OnConfirm">
+            @(IsBusy ? "Deleting…" : $"Delete {Subject}")
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-dialog-cancel autofocus
+                data-testid="@($"{Subject}-delete-cancel")" disabled="@IsBusy" @onclick="OnCancel">
+            Keep it
+        </button>
+    </div>
+</ActionDialog>
+
+@code {
+    [Parameter, EditorRequired] public string Subject { get; set; } = default!;
+    [Parameter] public string Description { get; set; } = "You can't undo this.";
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+}

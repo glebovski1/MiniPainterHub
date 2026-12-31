@@ -8,6 +8,7 @@ namespace MiniPainterHub.WebApp.Services
     public class CommentService : ICommentService
     {
         private readonly ApiClient _api;
+        private static readonly ApiRequestOptions InlineErrors = new() { SuppressErrorNotifications = true };
 
         public CommentService(ApiClient api)
         {
@@ -18,7 +19,7 @@ namespace MiniPainterHub.WebApp.Services
         {
             var url = $"api/posts/{postId}/comments?page={page}&pageSize={pageSize}&includeDeleted={includeDeleted}&deletedOnly={deletedOnly}";
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            var result = await _api.SendForResultAsync<PagedResult<CommentDto>>(request);
+            var result = await _api.SendForResultAsync<PagedResult<CommentDto>>(request, InlineErrors);
 
             return result with
             {
@@ -33,12 +34,22 @@ namespace MiniPainterHub.WebApp.Services
                 Content = ApiClient.CreateJsonContent(dto)
             };
 
-            var result = await _api.SendForResultAsync<CommentDto>(request);
+            return await _api.SendForResultAsync<CommentDto?>(request, InlineErrors);
+        }
 
-            return new ApiResult<CommentDto?>(
-                result.Success,
-                result.StatusCode,
-                result.Success ? result.Value : default);
+        public async Task<ApiResult<bool>> UpdateAsync(int commentId, UpdateCommentDto dto)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"api/comments/{commentId}")
+            {
+                Content = ApiClient.CreateJsonContent(dto)
+            };
+            return await _api.SendForResultAsync<bool>(request, InlineErrors);
+        }
+
+        public async Task<ApiResult<bool>> DeleteAsync(int commentId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"api/comments/{commentId}");
+            return await _api.SendForResultAsync<bool>(request, InlineErrors);
         }
     }
 }
