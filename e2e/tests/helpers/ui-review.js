@@ -1792,7 +1792,7 @@ const scenarioGroups = {
     const createResponse = page.waitForResponse(
       response => response.request().method() === "POST" && response.url().endsWith("/api/support/tickets"),
       { timeout: 15_000 });
-    await page.getByTestId("support-create-form").locator("form").evaluate(form => form.requestSubmit());
+    await page.getByTestId("support-create-form").evaluate(form => form.requestSubmit());
     await expect((await createResponse).ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/support\/\d+$/);
     await expect(page.getByTestId("support-ticket-detail")).toBeVisible();
