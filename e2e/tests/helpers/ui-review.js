@@ -793,6 +793,25 @@ const scenarioGroups = {
     });
   },
 
+  async reading({ page, request, manifest }) {
+    await startFreshState(page, request);
+    await loginAsSeedUser(page, request);
+    for (const [route, name] of [["/guides", "guides"], ["/guides/new", "write-guide"], ["/news", "news"]]) {
+      await page.goto(route);
+      await expect(page.locator("main h1")).toBeVisible();
+      for (const size of ["desktop", "mobile"]) {
+        await setViewport(page, VIEWPORTS[size]);
+        await capture(page, manifest, {
+          name: "reading-" + name + "-" + size,
+          group: "reading",
+          viewport: VIEWPORTS[size],
+          authState: "seed-user",
+          stateTags: ["reading", size]
+        });
+      }
+    }
+  },
+
   async community({ page, request, manifest }) {
     await startFreshState(page, request);
     await loginAsSeedUser(page, request);
