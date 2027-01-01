@@ -1083,9 +1083,8 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
     await page.goto(`/users/${encodeURIComponent(profile.userId)}`);
     await expect(page.getByTestId("profile-projects")).toContainText(project.title);
-    await expect(page.locator(".public-profile-card__summary"))
-      .toHaveText("Hobby painter with tea on deck and fantasy streak in the bio.");
-    await expect(page.locator(".public-profile-card__bio"))
+    await expect(page.locator("main")).not.toContainText("Hobby painter with tea on deck and fantasy streak in the bio.");
+    await expect(page.locator(".painter-page aside > p"))
       .toHaveText("A hobby painter fueled by tea, building fantasy armies through image-backed diaries and finished showcases.");
     await capture(page, manifest, {
       name: "projects-public-profile-integration-desktop",
@@ -1687,9 +1686,8 @@ const scenarioGroups = {
     await clearClientState(page);
     await loginAsSeedUser(page, request);
     await page.goto(`/users/${encodeURIComponent(adminProfile.userId)}`);
-    await expect(page.locator(".public-profile-card__summary"))
-      .toHaveText("Hobby painter with coffee on deck and fantasy streak in the bio.");
-    await expect(page.locator(".public-profile-card__bio"))
+    await expect(page.locator("main")).not.toContainText("Hobby painter with coffee on deck and fantasy streak in the bio.");
+    await expect(page.locator(".painter-page aside > p"))
       .toHaveText("Hobby painter handling moderation, seeded showcases, fantasy armies, and coffee.");
     await settle(page, 700);
     await capture(page, manifest, {
@@ -1709,7 +1707,7 @@ const scenarioGroups = {
     await page.goto("/messages");
     await expect(page.getByRole("heading", { name: "No messages yet", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Find painters", exact: true })).toHaveAttribute("href", "/search");
-    await expect(page.locator(".message-inbox-panel .spinner-border")).toHaveCount(0);
+    await expect(page.locator(".message-inbox-panel .loading-shapes")).toHaveCount(0);
     await capture(page, manifest, {
       name: "messages-empty-desktop",
       group: "messages",
