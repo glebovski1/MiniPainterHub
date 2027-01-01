@@ -229,7 +229,7 @@ See [Pages](../../MiniPainterHub.WebApp/Pages/) for route templates and access a
 
 ### Administration
 
-Admin navigation is defined by [UserPanelContent](../../MiniPainterHub.WebApp/Shared/UserPanelContent.razor). Check the [Admin pages](../../MiniPainterHub.WebApp/Pages/Admin/) and server authorization together.
+Admin navigation is defined by [AccountLinks](../../MiniPainterHub.WebApp/Shared/AccountLinks.razor). Check the [Admin pages](../../MiniPainterHub.WebApp/Pages/Admin/) and server authorization together.
 
 - Moderator and Admin can use the inbox (`/admin` or `/admin/inbox`), dashboard and audit log. Separate moderation and reports pages remain routable.
 - Admin alone can use support, controls, news creation and the suspensions page.
