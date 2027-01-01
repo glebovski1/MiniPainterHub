@@ -521,7 +521,7 @@ test("new and returning Discord user completes the full fake-provider flow", asy
   await page.getByTestId("discord-signin-link").click();
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await expect(page.getByText("discord-user@example.test")).toBeVisible();
-  await expect(page.getByText(/Discord verified/)).toBeVisible();
+  await expect(page.getByText(/Discord confirmed/)).toBeVisible();
 
   await page.getByTestId("external-registration-username").fill("discordpainter");
   await page.getByTestId("external-registration-submit").click();

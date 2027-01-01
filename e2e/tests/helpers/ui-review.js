@@ -703,7 +703,7 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
     await page.goto("/api/auth/discord/start");
     await page.waitForURL((url) => url.pathname === "/auth/external/complete-registration");
-    await expect(page.getByText(/Discord verified/)).toBeVisible();
+    await expect(page.getByText(/Discord confirmed/)).toBeVisible();
     await capture(page, manifest, {
       name: "auth-discord-registration-desktop",
       group: "auth",
