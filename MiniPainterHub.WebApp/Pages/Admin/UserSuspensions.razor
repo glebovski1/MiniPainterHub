@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>User Suspensions</PageTitle>
+<PageTitle>Suspensions | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     <section class="page-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Admin controls</p>
-                <h1 class="page-hero__title">User suspensions</h1>
-                <p class="page-hero__description">Search for an account, review the target user, then suspend or unsuspend without leaving the moderation workspace.</p>
+                <h1>Suspensions</h1>
             </div>
 
             <div class="metric-grid">
@@ -47,7 +45,7 @@
             </div>
             <div class="col-12 col-md-4">
                 <button class="btn btn-outline-secondary w-100" type="button" data-testid="lookup-user-submit" @onclick="SearchUsersAsync" disabled="@_lookupBusy">
-                    @(_lookupBusy ? "Searching..." : "Search users / suspended")
+                    @(_lookupBusy ? "Searching..." : "Apply")
                 </button>
             </div>
         </div>
@@ -177,7 +175,7 @@
                 }
 
                 <div class="page-toolbar">
-                    <button class="btn btn-primary" type="button" data-testid="unsuspend-submit" @onclick="SubmitUnsuspendAsync" disabled="@_unsuspendBusy">
+                    <button class="btn btn-outline-primary" type="button" data-testid="unsuspend-submit" @onclick="SubmitUnsuspendAsync" disabled="@_unsuspendBusy">
                         @(_unsuspendBusy ? "Working..." : "Unsuspend user")
                     </button>
                 </div>

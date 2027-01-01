@@ -1941,3 +1941,62 @@ button.entity-row {
 @media(max-width:991.98px) {
     .app-layout:has(.account-page) .atelier-nav > :not(.atelier-nav__bar) { display:none; }
 }
+
+/* Staff pages share the moderation inbox typography and rules. */
+.staff {
+    --admin-border: var(--border-soft);
+    --admin-muted: var(--text-muted);
+    --admin-surface: var(--surface);
+    --admin-soft: var(--sunken);
+    --admin-ink: var(--ink-900);
+    width: 100%;
+    min-width: 0;
+}
+.staff h1, .staff .page-hero h1 {
+    margin: 0;
+    color: var(--ink-900);
+    font: 400 clamp(36px, 4vw, 48px)/1.04 var(--font-display);
+    letter-spacing: -.01em;
+}
+.staff :is(.page-hero, .surface-card, .admin-filter-strip, .admin-table-panel, .admin-inspector,
+        .admin-dashboard-panel, .admin-dashboard-metric, .admin-preview, .admin-note, .mini-stat, .metric-chip,
+        .entity-row, .admin-support-list-panel, .admin-support-inspector, .admin-support-filters,
+        .admin-support-inspector__thread, .support-message, .support-message__content, .admin-health-row) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+    min-width: 0;
+}
+.staff .page-hero::before, .staff .surface-card::before { display:none; }
+.staff :is(.metric-grid,.mini-stat-bar) { display:flex; gap:24px; flex-wrap:wrap; }
+.staff :is(.metric-chip,.mini-stat) { display:flex; gap:8px; align-items:baseline; }
+.staff .metric-chip__value { font:800 18px/1.25 var(--font-ui); }
+.staff :is(.metric-chip__label,.section-label,.admin-dashboard-metric__label,.table th) {
+    text-transform:none;
+    letter-spacing:normal;
+    font:700 14px/1.35 var(--font-ui);
+    color:var(--ink-soft);
+}
+.staff :is(.admin-dashboard-panel,.admin-dashboard-metric,.entity-row,.admin-health-row,.report-queue-item,.support-message) {
+    border-top:1px solid var(--border-soft);
+    padding-block:16px;
+}
+.staff :is(.admin-filter-strip,.report-filters) { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+.staff :is(.admin-filter-strip,.report-filters) > div:not(.admin-filter-strip__actions,.apply) { flex:1 1 136px; min-width:0; }
+.staff :is(.form-select,.form-control,.btn) { min-height:44px; font-size:15px; }
+.staff .table { --bs-table-bg:transparent; --bs-table-color:var(--ink-900); --bs-table-border-color:var(--border-soft); }
+.staff .table :is(td,th) { background:transparent; padding:14px 10px; font-size:14px; }
+.staff .table .is-selected td { background:var(--sunken); }
+.staff .table input:not([type=checkbox]) { min-width:120px; }
+.staff .table-responsive { max-width:100%; overflow:auto; }
+.staff .pause-warning { background:#f2e5c4; border-radius:10px; padding:16px; }
+.staff.announcement { max-width:680px; margin:auto; }
+.staff .admin-support-layout, .staff .admin-inbox-layout { gap:32px; }
+.staff .report-queue-item__body { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; }
+.staff .admin-grid { align-items:start; gap:40px; }
+@media(max-width:991.98px) {
+    .staff .report-queue-item__body,.staff .admin-support-layout,.staff .admin-inbox-layout { grid-template-columns:minmax(0,1fr); }
+    .staff .admin-inspector { position:static; }
+}

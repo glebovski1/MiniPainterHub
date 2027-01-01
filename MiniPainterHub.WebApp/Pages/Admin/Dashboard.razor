@@ -3,16 +3,14 @@
 @implements IAsyncDisposable
 @inject IAdminService AdminService
 
-<PageTitle>Admin Dashboard</PageTitle>
+<PageTitle>Site statistics | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div class="page-hero__header page-hero__header--with-actions">
                 <div>
-                    <p class="page-hero__eyebrow">Admin tools</p>
-                    <h1 class="page-hero__title">Site statistics</h1>
-                    <p class="page-hero__description">Live operational snapshot with request, content, account, API, and realtime health.</p>
+                    <h1>Site statistics</h1>
                 </div>
                 <div class="admin-dashboard-live">
                     <span class="@(_loading ? "admin-live-dot admin-live-dot--loading" : "admin-live-dot")"></span>

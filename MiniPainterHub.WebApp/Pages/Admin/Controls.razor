@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject IAdminService AdminService
 
-<PageTitle>Admin Controls</PageTitle>
+<PageTitle>Site controls | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Admin tools</p>
-                <h1 class="page-hero__title">Control center</h1>
-                <p class="page-hero__description">Critical switches for pausing public access, posting, comments, or registrations during incidents.</p>
+                <h1>Site controls</h1>
             </div>
 
             <div class="metric-grid">
@@ -93,7 +91,7 @@
                                                class="form-check-input"
                                                type="checkbox"
                                                data-testid="admin-control-enabled"
-                                               @bind="draft.Enabled" />
+                                               @bind="draft.Enabled" @bind:after="() => { _confirmKey = null; }" />
                                         <label class="form-check-label" for="@($"control-enabled-{control.Key}")">
                                             @(draft.Enabled ? "Enabled" : "Paused")
                                         </label>
@@ -122,7 +120,7 @@
                                            placeholder="Reason" />
                                 </td>
                                 <td class="text-end">
-                                    <button class="btn btn-primary btn-sm"
+                                    <button class="btn btn-outline-secondary"
                                             type="button"
                                             data-testid="admin-control-save"
                                             @onclick="() => SaveAsync(control.Key)"
@@ -131,6 +129,19 @@
                                     </button>
                                 </td>
                             </tr>
+                            @if (_confirmKey == control.Key && !draft.Enabled)
+                            {
+                                <tr>
+                                    <td colspan="6">
+                                        <div role="alert" class="pause-warning">
+                                            <strong>Pause @control.Label?</strong>
+                                            <p>@Consequence(control.Key)</p>
+                                            <button type="button" class="btn btn-primary" data-testid="admin-control-confirm" @onclick="() => SaveAsync(control.Key, true)">Pause</button>
+                                            <button type="button" class="btn btn-outline-secondary" data-testid="admin-control-cancel" @onclick="() => _confirmKey = null">Cancel</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
                         }
                     </tbody>
                 </table>
@@ -181,7 +192,18 @@
         }
     }
 
-    private async Task SaveAsync(string key)
+    private string? _confirmKey;
+
+    private static string Consequence(string key) => key switch
+    {
+        AdminSiteControlKeys.PublicSite => "Visitors and painters will no longer be able to open the site.",
+        AdminSiteControlKeys.NewPosts => "Painters will no longer be able to publish new posts.",
+        AdminSiteControlKeys.NewComments => "Painters will no longer be able to add comments.",
+        AdminSiteControlKeys.NewRegistrations => "New painters will no longer be able to join.",
+        _ => "This feature will stop working."
+    };
+
+    private async Task SaveAsync(string key, bool confirmed = false)
     {
         var draft = _drafts[key];
         if (!draft.Enabled && string.IsNullOrWhiteSpace(draft.Reason))
@@ -190,6 +212,13 @@
             return;
         }
 
+        if (!draft.Enabled && !confirmed)
+        {
+            _confirmKey = key;
+            return;
+        }
+
+        _confirmKey = null;
         _saving = true;
         _savingKey = key;
         _error = null;

@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Moderator,Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Audit Log</PageTitle>
+<PageTitle>Audit log | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Activity history</p>
-                <h1 class="page-hero__title">Audit log</h1>
-                <p class="page-hero__description">Trace moderator and admin actions across posts, comments, and users with clearer filters and a more readable history table.</p>
+                <h1>Audit log</h1>
             </div>
 
             <div class="metric-grid">
@@ -64,7 +62,7 @@
             </div>
             <div class="admin-filter-strip__actions">
             <button class="btn btn-primary btn-sm" type="button" data-testid="audit-apply-filters" @onclick="ApplyFiltersAsync" disabled="@_loading">
-                @(_loading ? "Loading..." : "Apply filters")
+                @(_loading ? "Loading..." : "Apply")
             </button>
             </div>
     </section>

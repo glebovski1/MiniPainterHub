@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Moderator,Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Moderation Dashboard</PageTitle>
+<PageTitle>Look up a post or comment | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     <section class="page-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Moderator workspace</p>
-                <h1 class="page-hero__title">Moderation dashboard</h1>
-                <p class="page-hero__description">Review a post or comment by id, load a live preview, and apply hide or restore actions without leaving the moderation queue.</p>
+                <h1>Look up a post or comment</h1>
             </div>
 
             <div class="metric-grid">
@@ -217,7 +215,7 @@
                 }
 
                 <div class="page-toolbar">
-                    <button class="btn btn-primary" type="button" data-testid="mod-comment-submit" @onclick="SubmitCommentAsync" disabled="@_commentBusy">
+                    <button class="btn btn-outline-primary" type="button" data-testid="mod-comment-submit" @onclick="SubmitCommentAsync" disabled="@_commentBusy">
                         @(_commentBusy ? "Working..." : "Apply to comment")
                     </button>
                 </div>

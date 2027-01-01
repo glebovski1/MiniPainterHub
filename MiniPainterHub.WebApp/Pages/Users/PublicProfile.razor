@@ -9,7 +9,7 @@
 
 <PageTitle>Painter profile | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     @if (_loading)
     {
         <div class="status-panel status-panel--info">
@@ -39,7 +39,6 @@
                             Size="112" />
 
                 <div class="flex-grow-1">
-                    <p class="page-hero__eyebrow">Admin profile review</p>
                     <h1 class="page-hero__title mb-0" data-testid="public-profile-name">@(_profile.DisplayName ?? _profile.UserId)</h1>
                     <p class="page-hero__description mb-0" data-testid="public-profile-userid">@_profile.UserId</p>
                     <p class="page-hero__description mt-3" data-testid="public-profile-bio">@(!string.IsNullOrWhiteSpace(_profile.Bio) ? _profile.Bio : "No bio yet.")</p>
