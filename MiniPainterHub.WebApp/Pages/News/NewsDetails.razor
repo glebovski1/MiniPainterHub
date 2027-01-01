@@ -5,16 +5,10 @@
 
 <PageTitle>@($"{_announcement?.Title ?? "Announcement"} | Roll & Paint")</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="news-reader">
     @if (_isLoading)
     {
-        <div class="status-panel status-panel--info" data-testid="news-details-loading">
-            <div class="status-panel__icon"><i class="bi bi-megaphone" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading announcement</div>
-                <p class="status-panel__text mb-0">Preparing the update.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="News" TestId="news-details-loading" />
     }
     else if (_loadFailed)
     {
@@ -29,20 +23,12 @@
     }
     else
     {
-        <PageHero Eyebrow="Announcement"
-                  Title="@_announcement.Title"
-                  Description="@($"Published {_announcement.PublishedAt.ToLocalTime():MMM dd, yyyy} by {_announcement.AuthorName}")"
-                  FrameName="Announcement Header">
-            <Actions>
-                <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/news")'>
-                    Back to news
-                </button>
-            </Actions>
-        </PageHero>
-
-        <article class="surface-card news-article" data-testid="news-details">
-            <p class="news-article__summary">@_announcement.Summary</p>
-            <div class="news-article__body">@_announcement.Body</div>
+        <a class="reading-back" href="/news"><i class="bi bi-arrow-left"></i> Back to news</a>
+        <article data-testid="news-details">
+            <h1>@_announcement.Title</h1>
+            <small>@PainterDate.Full(_announcement.PublishedAt), @_announcement.AuthorName</small>
+            <p>@_announcement.Summary</p>
+            <div>@_announcement.Body</div>
         </article>
     }
 </div>

@@ -1,18 +1,14 @@
 .legal-document {
     display: grid;
     gap: 1rem;
-    width: min(100%, 58rem);
+    width: min(100%, 680px);
     margin-inline: auto;
 }
 
-.legal-document__hero,
-.legal-document__body {
-    padding: clamp(1.3rem, 3vw, 2.2rem);
-}
 
 .legal-document__hero h1 {
     margin-bottom: 0.65rem;
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font:400 clamp(36px,5vw,48px)/1.04 var(--font-display);
 }
 
 .legal-document__summary {
@@ -27,7 +23,7 @@
     color: var(--ink-500);
     font-size: 0.8rem;
     font-weight: 800;
-    text-transform: uppercase;
+
     letter-spacing: 0.06em;
 }
 

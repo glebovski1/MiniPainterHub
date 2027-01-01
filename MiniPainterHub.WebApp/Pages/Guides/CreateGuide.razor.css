@@ -1,54 +1,17 @@
-.guide-step-stack {
-    display: grid;
-    gap: 1rem;
-}
-
-.guide-step-editor {
-    display: grid;
-    gap: 0.85rem;
-    padding: 1rem;
-    border: 1px solid rgba(80, 103, 92, 0.14);
-    border-radius: 8px;
-    background: rgba(250, 247, 240, 0.58);
-}
-
-.guide-step-editor__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-}
-
-.guide-step-editor__header h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.24rem;
-    line-height: 1.12;
-}
-
-.guide-step-editor__grid {
-    display: grid;
-    gap: 0.85rem;
-}
-
-.guide-step-editor__preview {
-    margin-top: 0.75rem;
-    max-width: 18rem;
-    overflow: hidden;
-    border: 1px solid rgba(32, 39, 34, 0.12);
-    border-radius: 8px;
-}
-
-.guide-step-editor__preview img {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-}
-
-@media (min-width: 900px) {
-    .guide-step-editor__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
+.write-guide { width:min(100%,960px); margin:auto; }
+h1 { margin:20px 0; font:400 clamp(36px,5vw,48px)/1.04 var(--font-display); }
+h2 { margin:0; font:800 22px/1.25 var(--font-ui); }
+section { padding-block:32px; border-top:1px solid var(--border-soft); }
+.pair, .guide-step-editor__grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:40px; }
+.guide-step-editor__grid { gap:16px; }
+.guide-step-editor__header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+.fields { display:grid; gap:16px; align-content:start; }
+.photo { aspect-ratio:4/3; border-radius:14px; position:relative; align-self:start; display:flex; justify-content:flex-end; align-items:flex-end; padding:16px; }
+.photo.blank { flex-direction:column; justify-content:center; align-items:center; gap:12px; background:var(--surface); border:1px dashed var(--border-strong); }
+.photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.controls { position:relative; display:flex; gap:8px; }
+.controls label:focus-within { outline:3px solid var(--primary-700); outline-offset:2px; }
+small { font-weight:500; color:var(--text-muted); }
+.write-guide ::deep #guide-materials { min-height:168px; }
+.write-guide ::deep form > button { justify-self:start; }
+@media(max-width:767px) { .pair { grid-template-columns:minmax(0,1fr); gap:16px; } }
