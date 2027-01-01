@@ -291,7 +291,7 @@
     padding: 0;
     min-width: 0;
 }
-.staff .page-hero::before, .staff .surface-card::before, .staff .section-label::before, .staff .section-label:has(+ h2):not(.report-queue-item .section-label) { display:none; }
+.staff .page-hero::before, .staff .surface-card::before, .staff .section-label::before { display:none; }
 .staff :is(.metric-grid,.mini-stat-bar) { display:flex; gap:24px; flex-wrap:wrap; }
 .staff :is(.metric-chip,.mini-stat) { display:flex; gap:8px; align-items:baseline; }
 .staff .metric-chip__value { font:800 18px/1.25 var(--font-ui); }
