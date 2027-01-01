@@ -521,7 +521,7 @@ test("new and returning Discord user completes the full fake-provider flow", asy
   await page.getByTestId("discord-signin-link").click();
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await expect(page.getByText("discord-user@example.test")).toBeVisible();
-  await expect(page.getByText(/Discord verified/)).toBeVisible();
+  await expect(page.getByText(/Discord confirmed/)).toBeVisible();
 
   await page.getByTestId("external-registration-username").fill("discordpainter");
   await page.getByTestId("external-registration-submit").click();
@@ -1513,8 +1513,13 @@ test("rich viewer mobile layout plus loading and error states work", async ({ pa
   expectWithinTolerance(stageBox.width, panelBox.width, 6);
 });
 
-test("search by title and tag works, and public profiles open from search", async ({ page }) => {
+test("search by title and tag works, and public profiles open from search", async ({ page, request }) => {
   await loginAsSeedUser(page);
+  const token = await page.evaluate(() => localStorage.getItem("authToken"));
+  const profile = await ensureProfileForToken(request, token, {
+    displayName: "User Painter",
+    bio: "Paints with glazes.",
+  });
   const { title } = await createPost(page, "search", { tags: "glazing" });
 
   await page.getByTestId("nav-search-link").click();
@@ -1559,7 +1564,8 @@ test("search by title and tag works, and public profiles open from search", asyn
   await page.getByTestId("search-tab-users").click();
   await expect(page.getByTestId("search-user-result").first()).toBeVisible();
   await page.getByTestId("search-user-result").first().click();
-  await expect(page).toHaveURL(/\/users\//);
+  await expect(page).toHaveURL(new RegExp("/users/" + profile.userId + "$"));
+  await expect(page.getByTestId("profile-edit")).toBeVisible();
 });
 
 test("profile create and update flow persists values", async ({ page }) => {
