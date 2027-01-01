@@ -120,7 +120,7 @@
         <section class="content-stack">
             @foreach (var item in _items)
             {
-                <article class="surface-card report-queue-item" data-testid="reports-row">
+                <article class="report-queue-item" data-testid="reports-row">
                     <div class="section-heading">
                         <div>
                             <p class="section-label">Report #@item.Id</p>
@@ -181,7 +181,7 @@
 
                         @if (string.Equals(item.Status, ReportStatuses.Open, StringComparison.Ordinal))
                         {
-                            <div class="surface-card report-queue-item__resolution">
+                            <div class="report-queue-item__resolution">
                                 <div class="surface-card__header">
                                     <div>
                                         <p class="section-label">Resolve</p>
