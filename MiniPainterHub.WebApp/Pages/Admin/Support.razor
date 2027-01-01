@@ -114,19 +114,19 @@
                             @foreach (var ticket in _tickets)
                             {
                                 <tr class="@(ticket.Id == _selectedTicket?.Id ? "is-selected" : string.Empty)" data-testid="admin-support-row">
-                                    <td class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
-                                    <td>
+                                    <td data-label="Updated" class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                    <td data-label="Requester">
                                         <div class="admin-support-cell-main">@ticket.RequesterDisplayName</div>
                                         <div class="admin-support-cell-muted">@@@ticket.RequesterUserName</div>
                                     </td>
-                                    <td>
+                                    <td data-label="Request">
                                         <button class="admin-support-select-link" type="button" @onclick="() => SelectTicketAsync(ticket.Id)">
                                             @ticket.Subject
                                         </button>
                                         <div class="admin-support-cell-muted">@FormatCategory(ticket.Category) - @ticket.LatestMessagePreview</div>
                                     </td>
-                                    <td><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
-                                    <td class="text-end">
+                                    <td data-label="Status"><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
+                                    <td data-label="" class="text-end">
                                         <button class="btn btn-outline-secondary btn-sm" type="button" data-testid="admin-support-select" @onclick="() => SelectTicketAsync(ticket.Id)">Inspect</button>
                                     </td>
                                 </tr>

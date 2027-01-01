@@ -204,11 +204,10 @@
         grid-column: auto;
     }
 
-    .admin-support-table th:first-child,
-    .admin-support-table td:first-child,
-    .admin-support-table th:nth-child(2),
-    .admin-support-table td:nth-child(2) {
-        display: none;
+    .admin-support-cell-muted {
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
     }
 
     .admin-support-status-control {

@@ -120,12 +120,12 @@
                             @foreach (var item in _items)
                             {
                                 <tr data-testid="audit-row">
-                                    <td>@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                    <td>@item.ActorUserId</td>
-                                    <td>@item.ActorRole</td>
-                                    <td>@item.ActionType</td>
-                                    <td>@item.TargetType/@item.TargetId</td>
-                                    <td>@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
+                                    <td data-label="Created (UTC)">@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td data-label="Actor">@item.ActorUserId</td>
+                                    <td data-label="Role">@item.ActorRole</td>
+                                    <td data-label="Action">@item.ActionType</td>
+                                    <td data-label="Target">@item.TargetType/@item.TargetId</td>
+                                    <td data-label="Reason">@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
                                 </tr>
                             }
                         }

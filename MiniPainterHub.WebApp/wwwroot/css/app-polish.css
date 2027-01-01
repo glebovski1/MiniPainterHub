@@ -331,3 +331,16 @@
 @media(max-width:991.98px) {
     .staff .report-queue-item__resolution { grid-column:auto; }
 }
+
+.staff .support-thread .support-message__content { background:transparent; padding:0; border:0; }
+@media(max-width:991.98px) {
+    .staff .table-responsive, .staff .table, .staff .table tbody { display:block; width:100%; min-width:0; }
+    .staff .table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .staff .table tbody tr { display:grid; grid-template-columns:minmax(0,1fr); padding-block:12px; border-top:1px solid var(--border-soft); }
+    .staff .table tbody td { display:block; border:none; padding:6px 8px; overflow-wrap:anywhere; }
+    .staff .table tbody td[data-label]:not([data-label=""]) { display:grid; grid-template-columns:100px minmax(0,1fr); gap:8px; align-items:start; }
+    .staff td[data-label]::before { content:attr(data-label); color:var(--text-muted); font-weight:700; grid-row:1 / span 3; }
+    .staff .table input:not([type=checkbox]) { min-width:0; max-width:100%; }
+    .staff .admin-support-layout, .staff .admin-support-inspector { grid-template-columns:minmax(0,1fr); }
+    .staff .admin-support-inspector__header { flex-wrap:wrap; overflow-wrap:anywhere; }
+}
