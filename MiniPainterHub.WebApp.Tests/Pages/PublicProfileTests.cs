@@ -170,7 +170,7 @@ public class PublicProfileTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             followCalls.Should().ContainSingle().Which.Should().Be("target-user");
-            cut.Find("[data-testid='profile-follow-toggle']").TextContent.Should().Contain("Unfollow");
+            cut.Find("[data-testid='profile-follow-toggle']").TextContent.Should().Contain("Following");
         });
     }
 
@@ -200,5 +200,31 @@ public class PublicProfileTests : BunitContext
             cut.FindAll("[data-testid='profile-follow-toggle']").Should().BeEmpty();
             cut.FindAll("[data-testid='profile-message']").Should().BeEmpty();
         });
+    }
+
+    [Theory]
+    [InlineData("viewer-user", true)]
+    [InlineData("missing-user", false)]
+    public void MissingProfile_OnlyRedirectsTheOwner(string id, bool own)
+    {
+        this.SetAuthenticatedUser("viewer-user", "viewer");
+        this.AddProfileStub(new StubProfileService
+        {
+            GetPublicByIdHandler = _ => Task.FromException<PublicUserProfileDto>(
+                new System.Net.Http.HttpRequestException("Missing", null, System.Net.HttpStatusCode.NotFound))
+        });
+        this.AddFollowStub();
+        this.AddConversationStub();
+        this.AddPostStub();
+
+        var cut = Render<PublicProfile>(p => p.Add(x => x.UserId, id));
+        if (own)
+        {
+            this.CurrentPath().Should().Be("/profile");
+        }
+        else
+        {
+            cut.Find("h1").TextContent.Should().Be("This painter isn't here");
+        }
     }
 }

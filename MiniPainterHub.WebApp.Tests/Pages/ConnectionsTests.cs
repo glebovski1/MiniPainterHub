@@ -64,8 +64,8 @@ public class ConnectionsTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find(".empty-state__text").TextContent.Should().Be("No one yet.");
-            cut.Find(".entity-list").TextContent.Should().Contain("Other Painter");
+            cut.Find(".lists p").TextContent.Should().Be("No one yet.");
+            cut.Find(".lists a").TextContent.Should().Contain("Other Painter");
             cut.FindAll(".empty-state").Should().BeEmpty();
         });
     }

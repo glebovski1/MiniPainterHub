@@ -11,6 +11,12 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 
 public class MessagesTests : BunitContext
 {
+    public MessagesTests()
+    {
+        JSInterop.Setup<bool>("domHelpers.wideInbox").SetResult(true);
+        JSInterop.SetupVoid("domHelpers.latestMessage", _ => true).SetVoidResult();
+    }
+
     [Fact]
     public void RendersConversationAndSendsMessage()
     {
@@ -201,7 +207,7 @@ public class MessagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Markup.Should().Contain("Existing message");
-            cut.Markup.Should().NotContain("Messages didn't load");
+            cut.Markup.Should().NotContain("This conversation didn't load");
         });
     }
 
@@ -299,7 +305,7 @@ public class MessagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("Messages didn't load");
+            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("This conversation didn't load");
         });
     }
 }

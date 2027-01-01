@@ -177,5 +177,12 @@
 }
 
 @media (max-width: 991.98px) {
-    .app-layout:has(.project-page, .manage-project) .app-header { display: none; }
+    .app-layout:has(.project-page, .manage-project, .painter-page, .edit-painter) .app-header { display: none; }
+}
+
+@media (max-width:991.98px) {
+    .app-layout:has(.open-thread) .app-header,
+    .app-layout:has(.open-thread) .app-footer,
+    .app-layout:has(.open-thread) ::deep .phone-tabs { display:none; }
+    .app-layout:has(.open-thread), .app-layout:has(.open-thread) .app-main { padding:0; }
 }

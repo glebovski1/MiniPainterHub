@@ -11,6 +11,8 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 
 public class UserProfileTests : BunitContext
 {
+    public UserProfileTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+
     [Fact]
     public void WhenNoProfileExists_RendersCreateForm()
     {
@@ -30,7 +32,7 @@ public class UserProfileTests : BunitContext
     }
 
     [Fact]
-    public void Create_WhenSubmitSucceeds_ShowsProfilePanel()
+    public void Create_WhenSubmitSucceeds_ReturnsToPublicProfile()
     {
         this.AddProfileStub(new StubProfileService
         {
@@ -52,7 +54,7 @@ public class UserProfileTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='profile-edit']").Should().NotBeNull();
+            this.CurrentPath().Should().Be("/users/user-1");
         });
     }
 
@@ -73,7 +75,7 @@ public class UserProfileTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='profile-edit']").Should().NotBeNull();
+            cut.Find("#painter-name").HasAttribute("disabled").Should().BeFalse();
             cut.Find("[data-testid='profile-display-name']").GetAttribute("value").Should().Be("Existing");
         });
     }
@@ -103,9 +105,8 @@ public class UserProfileTests : BunitContext
         });
 
         var cut = Render<UserProfile>();
-        cut.WaitForElement("[data-testid='profile-edit']");
+        cut.WaitForElement("[data-testid='profile-save']");
 
-        cut.Find("[data-testid='profile-edit']").Click();
         cut.Find("[data-testid='profile-display-name']").Change("Updated Name");
         cut.Find("[data-testid='profile-bio']").Change("Updated Bio");
         cut.Find("[data-testid='profile-save']").Click();
@@ -115,12 +116,12 @@ public class UserProfileTests : BunitContext
             captured.Should().NotBeNull();
             captured!.DisplayName.Should().Be("Updated Name");
             captured.Bio.Should().Be("Updated Bio");
-            cut.Find("[data-testid='profile-edit']").Should().NotBeNull();
+            this.CurrentPath().Should().Be("/users/user-1");
         });
     }
 
     [Fact]
-    public void WhenInitializationFails_FallsBackToCreateForm()
+    public void WhenInitializationFails_OffersRetry()
     {
         this.AddProfileStub(new StubProfileService
         {
@@ -130,6 +131,6 @@ public class UserProfileTests : BunitContext
         var cut = Render<UserProfile>();
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='profile-create-submit']").Should().NotBeNull());
+            cut.Find("[role=alert]").TextContent.Should().Contain("Try again"));
     }
 }

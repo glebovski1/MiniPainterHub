@@ -59,7 +59,7 @@ else
                 var post = posts[index];
                 <div class="post-feed-grid__item">
                     <PostCard @key="post.Id"
-                              Post="post"
+                              Post="post" HideAuthor="@HideAuthor"
                               IsPriorityImage="@(posts.Take(index).Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) < PriorityImageCount)"
                               OnModerated="ReloadCurrentPageAsync" />
                 </div>
@@ -78,6 +78,8 @@ else
 }
 
 @code {
+    [Parameter] public bool HideAuthor { get; set; }
+
     private List<PostSummaryDto> posts = new();
     private bool isLoading = true;
     private const int PageSize = 9;

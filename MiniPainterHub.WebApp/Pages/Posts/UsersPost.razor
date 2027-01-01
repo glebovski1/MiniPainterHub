@@ -10,7 +10,7 @@
 {
     <h1 class="mb-4">@UserName</h1>
 }
-<CardList LoadPostsHandler="LoadPosts" EmptyContent="EmptyContent" />
+<CardList HideAuthor="@(!ShowTitle)" LoadPostsHandler="LoadPosts" EmptyContent="EmptyContent" />
 
 
 @code {

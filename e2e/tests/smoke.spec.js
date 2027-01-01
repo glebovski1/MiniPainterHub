@@ -1568,7 +1568,7 @@ test("profile create and update flow persists values", async ({ page }) => {
 
   await expect
     .poll(async () => {
-      if (await page.getByTestId("profile-edit").isVisible()) {
+      if (await page.getByTestId("profile-save").isVisible()) {
         return "edit";
       }
 
@@ -1585,10 +1585,8 @@ test("profile create and update flow persists values", async ({ page }) => {
     await page.getByTestId("profile-create-display-name").fill("Smoke User");
     await page.getByTestId("profile-create-bio").fill("Created by smoke suite.");
     await createButton.click();
+    await page.getByTestId("profile-edit").click();
   }
-
-  await expect(page.getByTestId("profile-edit")).toBeVisible();
-  await page.getByTestId("profile-edit").click();
 
   const updatedName = "Smoke Updated";
   const updatedBio = "Updated profile by Playwright smoke.";
@@ -1597,7 +1595,9 @@ test("profile create and update flow persists values", async ({ page }) => {
   await page.getByTestId("profile-bio").fill(updatedBio);
   await page.getByTestId("profile-save").click();
 
+  await expect(page.getByRole("heading", { name: updatedName })).toBeVisible();
   await page.reload();
+  await page.getByTestId("profile-edit").click();
   await expect(page.getByTestId("profile-display-name")).toHaveValue(updatedName);
   await expect(page.getByTestId("profile-bio")).toHaveValue(updatedBio);
 });
@@ -1695,7 +1695,7 @@ test("messages thread loads and sending works", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "Admin Painter" })).toBeVisible();
 
   const messageBody = `Smoke DM from Playwright ${"unbroken-message-content-".repeat(18)}`;
-  await page.getByPlaceholder("Write a message...").fill(messageBody);
+  await page.getByLabel("Write to Admin Painter").fill(messageBody);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.locator(".message-thread .message-bubble").filter({ hasText: messageBody }).last()).toBeVisible();
 
@@ -1725,6 +1725,15 @@ test("messages thread loads and sending works", async ({ page, request }) => {
       && item.getBoundingClientRect().right <= panel.getBoundingClientRect().right + 1;
   });
   expect(mobileContainment, "Expected long previews to remain inside the mobile inbox.").toBeTruthy();
+  await page.locator(".message-conversation-list a").first().click();
+  await expect(page.locator(".phone-tabs")).toBeHidden();
+  await expect(page.locator(".message-inbox-panel")).toBeHidden();
+  await expect(page.getByLabel("Write to Admin Painter")).toBeInViewport();
+  await page.getByLabel("Write to Admin Painter").fill("Phone response");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".message-bubble").filter({ hasText: "Phone response" })).toBeInViewport();
+  await page.getByLabel("Back to messages").click();
+  await expect(page.locator(".phone-tabs")).toBeVisible();
 });
 
 test("support request flows from user to admin and can be reopened", async ({ page }) => {

@@ -98,3 +98,8 @@ window.postNavigation = (() => {
         }
     };
 })();
+
+window.domHelpers.wideInbox = () => window.matchMedia("(min-width: 992px)").matches;
+window.domHelpers.latestMessage = thread => {
+  if (thread) thread.scrollTop = thread.scrollHeight;
+};
