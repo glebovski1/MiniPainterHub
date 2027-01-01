@@ -82,7 +82,7 @@ public class MaintenanceModeMiddlewareTests
 
         response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
         response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
-        (await response.Content.ReadAsStringAsync()).Should().Contain("Maintenance mode");
+        (await response.Content.ReadAsStringAsync()).Should().Contain("Back soon");
         health.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

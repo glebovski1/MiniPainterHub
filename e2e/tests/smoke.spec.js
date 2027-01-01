@@ -538,15 +538,15 @@ test("new and returning Discord user completes the full fake-provider flow", asy
 test("Discord rejects identities without a verified usable email", async ({ page }) => {
   for (const scenario of ["unverified", "missing-email", "bot", "system"]) {
     await page.goto(`/api/auth/discord/start?fake=${scenario}`);
-    await expect(page.getByTestId("external-auth-result-title")).toContainText("Discord could not verify");
+    await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
     await expect(page.getByTestId("nav-login")).toBeVisible();
   }
 });
 
 test("Google email conflict never merges and can be linked after password sign-in", async ({ page }) => {
   await page.goto("/api/auth/google/start?fake=conflict");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Sign in before connecting Google");
-  await expect(page.getByTestId("external-auth-result-message")).toContainText("never merged automatically");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You already have an account");
+  await expect(page.getByTestId("external-auth-result-message")).toContainText("Then connect Google under Sign-in methods.");
 
   await loginAsSeedUser(page);
   await page.goto("/account/sign-in-methods");
@@ -598,16 +598,16 @@ test("Google-only user can set a password, disconnect Google, and retain local a
   await page.getByTestId("set-password-new").fill("GoogleLocal123!");
   await page.getByTestId("set-password-confirm").fill("GoogleLocal123!");
   await page.getByTestId("set-password-submit").click();
-  await expect(page.getByTestId("sign-in-methods-status")).toContainText("local password is ready");
+  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Your password is set");
 
   await page.getByTestId("disconnect-google").click();
   await page.getByTestId("disconnect-google-confirm").click();
-  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Google was disconnected");
+  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Google is disconnected");
 
   await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/google/start");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Sign in before connecting Google");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You already have an account");
 
   await page.goto("/login");
   await page.getByTestId("login-username").fill("googleonly");
@@ -619,11 +619,11 @@ test("Google-only user can set a password, disconnect Google, and retain local a
 
 test("Google callback exposes cancellation and expiry without changing authentication", async ({ page }) => {
   await page.goto("/api/auth/google/start?fake=cancel");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("No changes were made");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 
   await page.goto("/api/auth/google/start?fake=expired");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Start Google sign-in again");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -658,7 +658,7 @@ test("Google registration respects the registration control", async ({ page, req
   await page.getByTestId("external-registration-username").fill("blockedgoogle");
   await page.getByTestId("external-registration-submit").click();
 
-  await expect(page.getByTestId("external-registration-error")).toContainText("registrations are not available");
+  await expect(page.getByTestId("external-registration-error")).toContainText("Joining is paused");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -687,7 +687,7 @@ test("a suspended Google account cannot create a new application session", async
   await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto(`/api/auth/google/start?${fakeIdentity}`);
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("cannot sign in right now");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("can't sign in right now");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -697,7 +697,7 @@ test("invalid login shows user-facing error", async ({ page }) => {
   await page.getByTestId("login-password").fill("wrong-password");
   await page.getByTestId("login-submit").click();
 
-  await expect(page.getByTestId("login-error")).toContainText("Invalid username or password.");
+  await expect(page.getByTestId("login-error")).toContainText("That username and password don't match");
   await expect(page.locator("#toast-container .toast")).toHaveCount(0);
   await expect(page.getByTestId("login-error")).toBeFocused();
 });
@@ -720,8 +720,8 @@ test("empty login is validated locally with one announcement", async ({ page }) 
 
 test("login reports rate limiting and service outages inline", async ({ page }) => {
   for (const scenario of [
-    { status: 429, message: "Too many sign-in attempts" },
-    { status: 503, message: "Sign-in is unavailable" },
+    { status: 429, message: "Too many tries" },
+    { status: 503, message: "That didn't work" },
   ]) {
     await page.route("**/api/auth/login", async (route) => {
       await route.fulfill({
@@ -1775,7 +1775,7 @@ test("support request flows from user to admin and can be reopened", async ({ pa
   await expect(page.getByTestId("support-thread")).toContainText(adminReply);
   await page.getByTestId("support-reply-input").fill(reopenReply);
   await page.getByTestId("support-reply-submit").click();
-  await expect(page.getByTestId("support-ticket-detail")).toContainText("Waiting for admin");
+  await expect(page.getByTestId("support-ticket-detail")).toContainText("Waiting for us");
   await expect(page.getByTestId("support-resolved-state")).toHaveCount(0);
 });
 

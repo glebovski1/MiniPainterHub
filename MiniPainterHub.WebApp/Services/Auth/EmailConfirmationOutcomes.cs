@@ -6,6 +6,7 @@ public enum RegistrationOutcome
     ConfirmationSent,
     ConfirmationPendingDelivery,
     ValidationFailure,
+    Paused,
     RateLimited,
     Unavailable
 }

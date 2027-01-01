@@ -5,21 +5,12 @@
 
 <PageTitle>Sign-in methods</PageTitle>
 
-<div class="page-shell account-security-page">
-    <section class="surface-card account-security-hero">
-        <div>
-            <h1 class="h2 mb-2">Sign-in methods</h1>
-            <p class="text-muted mb-0">Control how you return to Roll &amp; Paint without changing your public profile or community roles.</p>
-        </div>
-        <i class="bi bi-shield-lock account-security-hero__icon" aria-hidden="true"></i>
-    </section>
-
+<div class="help-page methods">
+    <h1>Sign-in methods</h1>
+    <p>Keep at least one. Connecting Google or Discord changes nothing on your profile.</p>
     @if (_loading)
     {
-        <div class="status-panel status-panel--info" data-testid="sign-in-methods-loading">
-            <div class="status-panel__icon"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span></div>
-            <div><div class="status-panel__title">Loading account security</div></div>
-        </div>
+        <LoadingShapes Rows="true" Part="sign-in methods" TestId="sign-in-methods-loading" />
     }
     else if (_methods is null)
     {
@@ -27,165 +18,100 @@
     }
     else
     {
-        @if (IsLinked)
+        @if (_statusMessage is not null)
         {
-            <div class="status-panel status-panel--success" role="status" data-testid="@($"{LinkedProviderName.ToLowerInvariant()}-link-success")">
-                <div class="status-panel__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">@LinkedProviderName is connected</div>
-                    <p class="status-panel__text mb-0">You can use @LinkedProviderName the next time you sign in.</p>
-                </div>
-            </div>
+            <p role="status" data-testid="sign-in-methods-status">@_statusMessage</p>
         }
-
-        @if (!string.IsNullOrWhiteSpace(_statusMessage))
+        else if (IsLinked)
         {
-            <div class="status-panel status-panel--success" role="status" data-testid="sign-in-methods-status">
-                <div class="status-panel__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
-                <div><p class="status-panel__text mb-0">@_statusMessage</p></div>
-            </div>
+            <p role="status" data-testid="@($"{LinkedProviderName.ToLowerInvariant()}-link-success")">@LinkedProviderName is connected</p>
         }
-
-        @if (!string.IsNullOrWhiteSpace(_error))
+        @if (_error is not null)
         {
-            <div class="status-panel status-panel--error" role="alert" data-testid="sign-in-methods-action-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div><p class="status-panel__text mb-0">@_error</p></div>
-            </div>
+            <p role="alert" class="text-danger" data-testid="sign-in-methods-action-error">@_error</p>
         }
-
-        <div class="account-method-grid" data-testid="sign-in-methods-content">
-            <article class="surface-card account-method-card">
-                <div class="account-method-card__header">
-                    <div class="account-method-card__icon"><i class="bi bi-key" aria-hidden="true"></i></div>
+        <div data-testid="sign-in-methods-content">
+            @if (_methods.HasPassword)
+            {
+                <section>
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                    <div><h2>Username and password</h2>You sign in as @_name.</div>
+                    <strong>On</strong>
+                </section>
+            }
+            @ProviderRow("Google", _methods.GoogleConnected, _methods.CanDisconnectGoogle, _providers.Google.Enabled)
+            @ProviderRow("Discord", _methods.DiscordConnected, _methods.CanDisconnectDiscord, _providers.Discord.Enabled)
+            @if (!_methods.HasPassword)
+            {
+                <EditForm Model="_password" OnValidSubmit="SetPasswordAsync" data-testid="set-password-form" class="form-grid mt-4">
+                    <DataAnnotationsValidator />
                     <div>
-                        <h2 class="h4 mb-1">Username and password</h2>
-                        <p class="text-muted mb-0">@(_methods.HasPassword ? "Available as a reliable local sign-in method." : "No local password has been set yet.")</p>
-                    </div>
-                    <span class="account-method-badge @(_methods.HasPassword ? "is-connected" : string.Empty)">
-                        @(_methods.HasPassword ? "Available" : "Not set")
-                    </span>
-                </div>
-
-                @if (!_methods.HasPassword)
-                {
-                    <EditForm Model="@_password" OnValidSubmit="SetPasswordAsync" data-testid="set-password-form" class="account-method-form">
-                        <DataAnnotationsValidator />
-                        <div>
-                            <label for="new-password" class="form-label">New password</label>
-                            <InputText id="new-password" type="password" autocomplete="new-password" class="form-control" data-testid="set-password-new" @bind-Value="_password.NewPassword" />
-                            <ValidationMessage For="@(() => _password.NewPassword)" class="text-danger small" />
-                        </div>
-                        <div>
-                            <label for="confirm-password" class="form-label">Confirm password</label>
-                            <InputText id="confirm-password" type="password" autocomplete="new-password" class="form-control" data-testid="set-password-confirm" @bind-Value="_password.ConfirmPassword" />
-                            <ValidationMessage For="@(() => _password.ConfirmPassword)" class="text-danger small" />
-                        </div>
-                        <button class="btn btn-primary" type="submit" disabled="@_busy" data-testid="set-password-submit">
-                            @(_busy ? "Saving..." : "Set local password")
-                        </button>
-                    </EditForm>
-                }
-            </article>
-
-            <article class="surface-card account-method-card">
-                <div class="account-method-card__header">
-                    <div class="account-method-card__icon account-method-card__icon--google" aria-hidden="true">
-                        <img src="brand/google-g-logo.png" width="22" height="23" alt="" />
+                        <label for="new-password" class="form-label">New password</label>
+                        <p>At least 6 characters, with a capital, a small letter, a number and a symbol.</p>
+                        <InputText id="new-password" type="password" autocomplete="new-password" class="form-control" data-testid="set-password-new" @bind-Value="_password.NewPassword" />
+                        <ValidationMessage For="@(() => _password.NewPassword)" />
                     </div>
                     <div>
-                        <h2 class="h4 mb-1">Google</h2>
-                        <p class="text-muted mb-0">@(_methods.GoogleConnected ? "Connected to this Roll &amp; Paint account." : "Use a verified Google account for faster sign-in.")</p>
+                        <label for="confirm-password" class="form-label">Type it again</label>
+                        <InputText id="confirm-password" type="password" autocomplete="new-password" class="form-control" data-testid="set-password-confirm" @bind-Value="_password.ConfirmPassword" />
+                        <ValidationMessage For="@(() => _password.ConfirmPassword)" />
                     </div>
-                    <span class="account-method-badge @(_methods.GoogleConnected ? "is-connected" : string.Empty)">
-                        @(_methods.GoogleConnected ? "Connected" : "Not connected")
-                    </span>
-                </div>
-
-                @if (!_methods.GoogleConnected)
-                {
-                    @if (_providers.Google.Enabled)
-                    {
-                        <button class="btn btn-outline-primary align-self-start" @onclick="() => ConnectExternalAsync(ExternalAuthProviderNames.Google)" disabled="@_busy" data-testid="connect-google">
-                            @(IsBusy(ExternalAuthProviderNames.Google) ? "Preparing Google..." : "Connect Google")
-                        </button>
-                    }
-                    else
-                    {
-                        <p class="account-method-card__note mb-0" data-testid="google-provider-disabled">Google connection is not enabled on this deployment.</p>
-                    }
-                }
-                else if (!_methods.CanDisconnectGoogle)
-                {
-                    <p class="account-method-card__note mb-0" data-testid="google-disconnect-blocked">Google is your only sign-in method. Set a local password or connect Discord before disconnecting it.</p>
-                }
-                else if (!IsConfirming(ExternalAuthProviderNames.Google))
-                {
-                    <button class="btn btn-outline-danger align-self-start" @onclick="() => ConfirmDisconnect(ExternalAuthProviderNames.Google)" data-testid="disconnect-google">Disconnect Google</button>
-                }
-                else
-                {
-                    <div class="account-method-confirm" data-testid="disconnect-google-confirmation">
-                        <p class="mb-0">Future Google sign-in will stop immediately. Your current session stays active.</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-danger" @onclick="() => DisconnectExternalAsync(ExternalAuthProviderNames.Google)" disabled="@_busy" data-testid="disconnect-google-confirm">Confirm disconnect</button>
-                            <button class="btn btn-outline-secondary" @onclick="CancelDisconnect" disabled="@_busy">Cancel</button>
-                        </div>
-                    </div>
-                }
-            </article>
-
-            <article class="surface-card account-method-card">
-                <div class="account-method-card__header">
-                    <div class="account-method-card__icon account-method-card__icon--discord" aria-hidden="true">
-                        <i class="bi bi-discord"></i>
-                    </div>
-                    <div>
-                        <h2 class="h4 mb-1">Discord</h2>
-                        <p class="text-muted mb-0">@(_methods.DiscordConnected ? "Connected to this Roll &amp; Paint account." : "Use a verified Discord account for faster sign-in.")</p>
-                    </div>
-                    <span class="account-method-badge @(_methods.DiscordConnected ? "is-connected" : string.Empty)">
-                        @(_methods.DiscordConnected ? "Connected" : "Not connected")
-                    </span>
-                </div>
-
-                @if (!_methods.DiscordConnected)
-                {
-                    @if (_providers.Discord.Enabled)
-                    {
-                        <button class="btn btn-outline-primary align-self-start" @onclick="() => ConnectExternalAsync(ExternalAuthProviderNames.Discord)" disabled="@_busy" data-testid="connect-discord">
-                            @(IsBusy(ExternalAuthProviderNames.Discord) ? "Preparing Discord..." : "Connect Discord")
-                        </button>
-                    }
-                    else
-                    {
-                        <p class="account-method-card__note mb-0" data-testid="discord-provider-disabled">Discord connection is not enabled on this deployment.</p>
-                    }
-                }
-                else if (!_methods.CanDisconnectDiscord)
-                {
-                    <p class="account-method-card__note mb-0" data-testid="discord-disconnect-blocked">Discord is your only sign-in method. Set a local password or connect Google before disconnecting it.</p>
-                }
-                else if (!IsConfirming(ExternalAuthProviderNames.Discord))
-                {
-                    <button class="btn btn-outline-danger align-self-start" @onclick="() => ConfirmDisconnect(ExternalAuthProviderNames.Discord)" data-testid="disconnect-discord">Disconnect Discord</button>
-                }
-                else
-                {
-                    <div class="account-method-confirm" data-testid="disconnect-discord-confirmation">
-                        <p class="mb-0">Future Discord sign-in will stop immediately. Your current session stays active.</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-danger" @onclick="() => DisconnectExternalAsync(ExternalAuthProviderNames.Discord)" disabled="@_busy" data-testid="disconnect-discord-confirm">Confirm disconnect</button>
-                            <button class="btn btn-outline-secondary" @onclick="CancelDisconnect" disabled="@_busy">Cancel</button>
-                        </div>
-                    </div>
-                }
-            </article>
+                    <button class="btn btn-outline-primary" type="submit" disabled="@_busy" data-testid="set-password-submit">Set password</button>
+                </EditForm>
+            }
         </div>
     }
 </div>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+    private string? _name;
+
+    private RenderFragment ProviderRow(string provider, bool connected, bool canDisconnect, bool enabled) => @<section>
+        @{
+            var id = provider.ToLowerInvariant();
+        }
+        @if (id == "google")
+        {
+            <img src="brand/google-g-logo.png" alt="" width="22" />
+        }
+        else
+        {
+            <i class="bi bi-discord" aria-hidden="true"></i>
+        }
+        <div>
+            <h2>@provider</h2>
+            @if (connected && !canDisconnect)
+            {
+                <span data-testid="@($"{id}-disconnect-blocked")">Connected. It's your only way to sign in, so add a password before you disconnect it.</span>
+            }
+            else
+            {
+                @(connected ? "Connected." : "Not connected.")
+            }
+        </div>
+        @if (!connected && enabled)
+        {
+            <button class="btn btn-outline-primary" disabled="@_busy" data-testid="@($"connect-{id}")" @onclick="() => ConnectExternalAsync(provider)">Connect</button>
+        }
+        else if (connected && canDisconnect)
+        {
+            @if (IsConfirming(provider))
+            {
+                <div class="confirm" data-testid="@($"disconnect-{id}-confirmation")">
+                    <h2>Disconnect @provider?</h2>
+                    <p>You can't sign in with @provider any more. You stay signed in here.</p>
+                    <button class="btn btn-outline-danger" disabled="@_busy" data-testid="@($"disconnect-{id}-confirm")" @onclick="() => DisconnectExternalAsync(provider)">Disconnect</button>
+                    <button class="btn btn-outline-secondary" disabled="@_busy" @onclick="CancelDisconnect">Keep it</button>
+                </div>
+            }
+            else
+            {
+                <button class="btn btn-outline-secondary" disabled="@_busy" data-testid="@($"disconnect-{id}")" @onclick="() => ConfirmDisconnect(provider)">Disconnect</button>
+            }
+        }
+    </section>;
+
     [Parameter]
     [SupplyParameterFromQuery(Name = "linked")]
     public bool Linked { get; set; }
@@ -210,7 +136,11 @@
     private string LinkedProviderName => NormalizeProvider(
         LocalReturnUrl.GetQueryParameter(Navigation.Uri, "provider") ?? LinkedProvider);
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        _name = Authentication is null ? null : (await Authentication).User.Identity?.Name;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -263,7 +193,7 @@
             _methods = updated;
             _password.NewPassword = string.Empty;
             _password.ConfirmPassword = string.Empty;
-            _statusMessage = "Your local password is ready to use.";
+            _statusMessage = "Your password is set";
         }
         finally
         {
@@ -289,7 +219,7 @@
 
             _methods = updated;
             _confirmDisconnectProvider = null;
-            _statusMessage = $"{provider} was disconnected. Your current session remains active.";
+            _statusMessage = $"{provider} is disconnected";
         }
         finally
         {
