@@ -116,7 +116,7 @@
 
 .post-project .bi-chevron-right { margin-left: auto; }
 .post-author__link:hover strong, .post-project:hover strong { text-decoration: underline; }
-.post-column h1 { font: 400 48px/50px var(--font-display); margin: 0; }
+.post-column h1 { font: 400 44px/46px var(--font-display); margin: 0; }
 .post-story { color: var(--ink-soft); font-size: 18px; line-height: 1.55; }
 .post-recipe, .post-comments { border-top: 1px solid var(--border-soft); padding-top: 20px; }
 .post-recipe h2 { font: 800 16px/20px var(--font-ui); margin-bottom: 10px; }
@@ -138,7 +138,7 @@
     .post-photo { border-radius: 0; margin-inline: calc((100% - 100vw) / 2); }
     .post-photo, .post-photo__hero { height: auto; }
     .post-photo__hero img { height: auto; max-height: 75vh; }
-    .post-column h1 { font-size: 36px; line-height: 38px; }
+    .post-column h1 { font-size: 34px; line-height: 36px; }
     .post-story { font-size: 16px; }
     .post-column ::deep .tag-badge { min-height: 44px; }
     .post-photo__launch { bottom: 12px; right: 12px; }

@@ -741,6 +741,25 @@ test("login reports rate limiting and service outages inline", async ({ page }) 
   }
 });
 
+test("visitor welcome and feed stay centered across phone and desktop breakpoints", async ({ page }) => {
+  await page.goto("/");
+  const welcome = page.locator(".visitor-welcome");
+  const feed = page.locator(".feed-surface");
+  await expect(welcome).toBeVisible();
+  await expect(feed).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 390, 695, 696, 991, 992, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+    const intro = await welcome.boundingBox();
+    const posts = await feed.boundingBox();
+    expect(Math.abs(posts.x * 2 + posts.width - viewport)).toBeLessThanOrEqual(1);
+    expect(Math.abs(intro.x - posts.x)).toBeLessThanOrEqual(1);
+    expect(intro.y + intro.height).toBeLessThanOrEqual(posts.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport);
+  }
+});
+
 test("phone tabs lead to Explore, reading, personal tools and the post form", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.setViewportSize({ width: 390, height: 844 });
