@@ -107,8 +107,8 @@ else
                     }
                     <label for="message" class="form-label">Write to @painter?.DisplayName</label>
                     <div class="d-flex gap-2">
-                        <InputText id="message" class="form-control" @bind-Value="_draft.Body" maxlength="2000" disabled="@_sending" />
-                        <button type="submit" class="btn btn-primary" disabled="@(_sending || _threadLoadFailed || _loadingMessages)">Send</button>
+                        <InputText id="message" class="form-control" @bind-Value="_draft.Body" maxlength="2000" disabled="@ComposerDisabled" />
+                        <button type="submit" class="btn btn-primary" disabled="@ComposerDisabled">Send</button>
                     </div>
                 </EditForm>
             </section>
@@ -249,7 +249,7 @@ else
     private async Task SendAsync()
     {
         var activeThreadId = ActiveThreadId;
-        if (!activeThreadId.HasValue || string.IsNullOrWhiteSpace(_draft.Body))
+        if (ComposerDisabled || !activeThreadId.HasValue || string.IsNullOrWhiteSpace(_draft.Body))
         {
             return;
         }
@@ -336,6 +336,8 @@ else
     {
         _ = InvokeAsync(StateHasChanged);
     }
+
+    private bool ComposerDisabled => _sending || _threadLoadFailed || _loadingMessages || _joinedConversationId != ActiveThreadId;
 
     private int? ActiveThreadId => ConversationId ?? (_wide ? _activeConversation?.Id : null);
 
