@@ -14,6 +14,34 @@ test("hosted SQL, migrations, media and Production configuration are ready", asy
   expect(result.checks.configuration.detail).toBe("Hosted configuration ok.");
 });
 
+test("the startup script stays fresh and every boot resource is available", async ({ request }) => {
+  const options = { maxRedirects: 0 };
+  // Establish the site's cookies before testing a repeat visit through Cloudflare.
+  expect((await request.get("/", options)).status()).toBe(200);
+  const loader = "/_framework/dotnet.js";
+  const first = await request.get(loader, options);
+  const second = await request.get(loader, options);
+  for (const response of [first, second]) {
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toMatch(/(?:^|,)\s*no-cache\s*(?:,|$)/i);
+  }
+  expect(second.headers()["cf-cache-status"]?.toUpperCase()).not.toBe("HIT");
+
+  const manifest = (await second.text()).match(/\/\*json-start\*\/(.*?)\/\*json-end\*\//s);
+  expect(manifest, "Missing embedded .NET boot manifest").toBeTruthy();
+  const { resources } = JSON.parse(manifest[1]);
+  const files = Object.values(resources).filter(Array.isArray).flat();
+  expect(files.some(file => file.name.endsWith(".wasm"))).toBe(true);
+  for (let i = 0; i < files.length; i += 6) {
+    await Promise.all(files.slice(i, i + 6).map(async ({ name }) => {
+      expect(name).toMatch(/^[\w.-]+$/);
+      const response = await request.get('/_framework/' + name, options);
+      expect(response.status(), name).toBe(200);
+      await response.dispose();
+    }));
+  }
+});
+
 test("public APIs return JSON at the exact destination", async ({ request }) => {
   for (const path of ["/api/posts?page=1&pageSize=1", "/api/auth/providers"]) {
     const response = await request.get(path, { maxRedirects: 0 });
