@@ -1,0 +1,4 @@
+.content-stack:has(> .visitor-welcome) {
+    max-width: 70rem;
+    margin-inline: auto;
+}

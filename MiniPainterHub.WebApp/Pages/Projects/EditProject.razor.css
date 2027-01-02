@@ -20,6 +20,9 @@ small { display: block; font-weight: 500; }
 .heading { justify-content: space-between; }
 .actions, .project-entry-row__options { flex-wrap: wrap; }
 .status .actions select { flex: 1; min-width: 0; }
+.project-entry-row__milestone input, .available-post-search ::deep input { flex: 1; min-width: 0; }
+.project-entry-row__milestone button, .available-post-search button { flex: none; white-space: nowrap; }
+.project-entry-row__options input { accent-color: var(--primary-700); }
 .project-entry-row, .available-post-row {
     display: grid;
     grid-template-columns: minmax(112px, 21%) minmax(0,1fr);

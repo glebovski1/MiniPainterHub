@@ -31,6 +31,9 @@
     font: 500 17px/1.4 var(--font-ui);
 }
 .explore input::placeholder { color: var(--ink-700); opacity: 1; }
+@media (max-width: 359px) {
+    .explore input::placeholder { font-size: 14px; }
+}
 .explore form button { min-height: 56px; padding-inline: 24px; }
 .result-heading { justify-content: space-between; align-items: baseline; }
 .result-heading a { white-space: nowrap; font-weight: 800; }
@@ -66,7 +69,8 @@
 @media (max-width: 699.98px) {
     .explore { gap: 16px; }
     .result-tabs button { min-height: 44px; padding-inline: 14px; }
-    .explore h1 { font-size: 38px; }
+    .explore h1 { font-size: 36px; }
+    .clear-tag { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
     .explore h2 { font-size: 19px; }
     .explore label { height: 48px; padding-inline: 10px; gap: 6px; font-size: 18px; }
     .explore input { font-size: 16px; }

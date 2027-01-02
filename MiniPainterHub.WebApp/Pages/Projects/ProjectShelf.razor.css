@@ -24,6 +24,7 @@ nav ::deep a.active { background: var(--surface); color: var(--primary-700); }
 }
 .project-shelf ::deep form > div { flex: 1 0 130px; min-width: 0; }
 .project-shelf ::deep form > div:first-child { flex: 2 0 180px; }
+.project-shelf ::deep form > div:has(#project-sort) { flex-basis: 12rem; }
 .project-shelf ::deep form > div:last-child { display: flex; flex: 0 0 auto; gap: 8px; }
 .project-shelf ::deep form > label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
 .project-shelf ::deep form .form-label { font-size: 14px; margin-bottom: 6px; }
