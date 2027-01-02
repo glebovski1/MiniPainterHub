@@ -275,6 +275,8 @@ internal sealed class StubPostService : IPostService
     public Func<MultipartFormDataContent, Task<PostDto>> CreateWithImageHandler { get; set; } = _ =>
         Task.FromResult(new PostDto { Id = 43, Title = "Uploaded", Content = "Uploaded content", CreatedById = "stub-user" });
 
+    public Func<int, UpdatePostDto, Task> UpdateHandler { get; set; } = (_, _) => Task.CompletedTask;
+
     public StubPostService()
     {
         GetAllWithVisibilityHandler = (page, pageSize, _, _) => GetAllHandler(page, pageSize);
@@ -285,6 +287,7 @@ internal sealed class StubPostService : IPostService
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetByAuthorAsync(string userId, int page, int pageSize) => GetByAuthorHandler(userId, page, pageSize);
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize) => GetFollowingFeedHandler(page, pageSize);
     public Task<PostDto> GetByIdAsync(int id) => GetByIdHandler(id);
+    public Task UpdateAsync(int id, UpdatePostDto dto, string ownerId) => UpdateHandler(id, dto);
     public Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner) => CreateHandler(dto);
     public Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner) => CreateWithImageHandler(content);
 }

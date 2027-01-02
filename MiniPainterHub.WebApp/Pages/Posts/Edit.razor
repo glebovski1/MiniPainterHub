@@ -1,0 +1,55 @@
+@page "/posts/{Id:int}/edit"
+@using System.Security.Claims
+@inject AuthenticationStateProvider Authentication
+@inject IPostService Posts
+@inject NavigationManager Navigation
+
+@if (_post is not null)
+{
+    <Create @key="_post.Id" EditingPost="_post" OpenRecipe="Recipe" />
+}
+else
+{
+    <p role="status">Opening post…</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery(Name = "recipe")] public bool Recipe { get; set; }
+
+    private PostDto? _post;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _post = null;
+        var id = Id;
+        var user = (await Authentication.GetAuthenticationStateAsync()).User;
+        var ownerId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (user.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(ownerId))
+        {
+            try
+            {
+                var post = await Posts.GetByIdAsync(id);
+                if (id != Id)
+                {
+                    return;
+                }
+
+                if (post.CreatedById == ownerId)
+                {
+                    _post = post;
+                    return;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // The post page handles missing or inaccessible posts.
+            }
+        }
+
+        if (id == Id)
+        {
+            Navigation.NavigateTo($"/posts/{id}", replace: true);
+        }
+    }
+}

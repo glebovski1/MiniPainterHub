@@ -129,6 +129,24 @@
     }
 }
 
+.app-layout:has(.post-composer) .app-main {
+    padding-block: 36px 72px;
+}
+
+@media (max-width: 991.98px) {
+    .app-layout:has(.post-composer) .app-header {
+        display: none;
+    }
+
+    .app-layout:has(.post-composer) .app-main {
+        padding-block: 0 24px;
+    }
+
+    .app-layout:has(.post-composer) .app-main > .page-shell {
+        padding-inline: 16px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .dashboard-sidebar-column,
     .dashboard-sidebar-shell {

@@ -78,7 +78,12 @@ public class CreateTests : BunitContext
         cut.Find("[data-testid='create-post-paints-used']").Should().NotBeNull();
         cut.Find("[data-testid='create-post-techniques']").Should().NotBeNull();
         cut.Find("[data-testid='create-post-upload-zone']").Should().NotBeNull();
-        cut.Find("[data-testid='create-post-readiness']").Should().NotBeNull();
+        foreach (var fold in cut.FindAll(".composer-toggle"))
+        {
+            fold.GetAttribute("aria-expanded").Should().Be("false");
+        }
+        cut.FindAll(".composer-fold[hidden]").Should().HaveCount(3);
+        cut.Markup.Should().Contain("Start with a photo of the piece");
         cut.Find("[data-testid='create-post-submit']").Should().NotBeNull();
     }
 
@@ -138,7 +143,7 @@ public class CreateTests : BunitContext
     }
 
     [Fact]
-    public async Task Submit_WithTags_PreviewsDistinctTagsAndSendsThemToTheApi()
+    public async Task Submit_WithTags_ShowsDistinctChipsAndSendsThemToTheApi()
     {
         CreatePostDto? captured = null;
         AddComposerStubs(new StubPostService
@@ -175,7 +180,7 @@ public class CreateTests : BunitContext
     }
 
     [Fact]
-    public async Task Submit_WithRecipeFields_SendsThemToTheApiAndShowsPreview()
+    public async Task Submit_WithRecipeFields_SendsThemToTheApiAndSummarizesPaints()
     {
         CreatePostDto? captured = null;
         AddComposerStubs(new StubPostService
@@ -200,6 +205,7 @@ public class CreateTests : BunitContext
 
         var cut = Render<Create>();
 
+        cut.Find("[data-testid='create-post-recipe-toggle']").Click();
         cut.Find("[data-testid='create-post-title']").Change("Recipe title");
         cut.Find("[data-testid='create-post-content']").Change("Recipe content");
         cut.Find("[data-testid='create-post-miniature']").Change("Stormcast Liberator");
@@ -208,8 +214,8 @@ public class CreateTests : BunitContext
         cut.Find("[data-testid='create-post-difficulty']").Change("Intermediate");
         cut.Find("[data-testid='create-post-time-spent']").Change("4 hours");
 
-        cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='create-post-recipe-preview']").TextContent.Should().Contain("Stormcast Liberator"));
+        cut.Find("[data-testid='create-post-recipe-toggle']").Click();
+        cut.Find("[data-testid='create-post-recipe-toggle']").TextContent.Should().Contain("Retributor Armour");
 
         await cut.Find("[data-testid='create-post-form']").SubmitAsync();
 
@@ -240,9 +246,10 @@ public class CreateTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='create-post-draft-restored']").TextContent.Should().Contain("Draft restored");
+            cut.Find("[data-testid='create-post-draft-restored']").TextContent.Should().Contain("We kept your draft");
             cut.Find("[data-testid='create-post-title']").GetAttribute("value").Should().Be("Draft title");
-            cut.Find("[data-testid='create-post-tags']").GetAttribute("value").Should().Be("glazing, nmm");
+            cut.FindAll("[data-testid='create-post-tag-chip']").Select(chip => chip.TextContent.Trim())
+                .Should().Equal("#glazing", "#nmm");
         });
 
         cut.Find("[data-testid='create-post-discard-draft']").Click();
@@ -305,8 +312,8 @@ public class CreateTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='create-post-tags']").GetAttribute("value").Should().Be("glazing");
-            cut.Find("[data-testid='create-post-tags-preview']").TextContent.Should().Contain("#glazing");
+            cut.Find("[data-testid='create-post-tags']").GetAttribute("value").Should().BeNullOrEmpty();
+            cut.Find("[data-testid='create-post-tag-chip']").TextContent.Should().Contain("#glazing");
         });
     }
 
@@ -364,11 +371,11 @@ public class CreateTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.FindAll("[data-testid='create-post-image-card']").Should().HaveCount(PostImageUploadRules.MaxImagesPerPost + 1);
-            cut.Find("[data-testid='create-post-upload-warning']").TextContent.Should().Contain("Check the image queue");
+            cut.FindAll("[data-testid='create-post-upload-warning']").Should().HaveCount(3);
             cut.Find("[data-testid='create-post-submit']").HasAttribute("disabled").Should().BeTrue();
-            cut.Markup.Should().Contain("Remove this extra image");
-            cut.Markup.Should().Contain("Use JPEG, PNG, or WEBP images");
-            cut.Markup.Should().Contain("at or below 20 MB");
+            cut.Markup.Should().Contain("Remove extra.png");
+            cut.Markup.Should().Contain("Use JPEG, PNG or WEBP");
+            cut.Markup.Should().Contain("The limit is 20 MB.");
         });
     }
 
@@ -405,16 +412,18 @@ public class CreateTests : BunitContext
         var cut = Render<Create>();
         cut.FindComponent<InputFile>().UploadFiles(CreateImage("one.png", "image/png"), CreateImage("two.png", "image/png"));
         cut.Find("[data-testid='create-post-image-move-down']").Click();
-        cut.Find("[data-testid='create-post-live-preview'] img").GetAttribute("src").Should().Be("blob:second");
+        cut.Find("[data-testid='create-post-image-preview']").GetAttribute("src").Should().Be("blob:second");
+        cut.Find("[data-testid='create-post-photo-stage'] img").GetAttribute("src").Should().Be("blob:first");
         JSInterop.Invocations.Should().NotContain(call => call.Identifier == "URL.revokeObjectURL");
 
         cut.Find("[data-testid='create-post-image-remove']").Click();
-        cut.Find("[data-testid='create-post-live-preview'] img").GetAttribute("src").Should().Be("blob:first");
+        cut.Find("[data-testid='create-post-photo-stage'] img").GetAttribute("src").Should().Be("blob:second");
         previews.SetResult(["blob:replacement"]);
         cut.FindComponent<InputFile>().UploadFiles(CreateImage("new.webp", "image/webp"));
-        await cut.InvokeAsync(async () => await cut.Instance.DisposeAsync());
+        cut.FindAll("[data-testid='create-post-image-card']").Should().HaveCount(2);
+        await cut.InvokeAsync(async () => await cut.FindComponent<ComposerPhotos>().Instance.DisposeAsync());
         JSInterop.Invocations.Where(call => call.Identifier == "URL.revokeObjectURL")
-            .Select(call => call.Arguments[0]).Should().Equal("blob:second", "blob:first", "blob:replacement");
+            .Select(call => call.Arguments[0]).Should().Equal("blob:first", "blob:second", "blob:replacement");
     }
 
     [Fact]
@@ -522,7 +531,7 @@ public class CreateTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Find("[data-testid='create-post-submit']").HasAttribute("disabled").Should().BeTrue();
-            cut.Find("[data-testid='create-post-submit']").TextContent.Should().Contain("Publishing...");
+            cut.Find("[data-testid='create-post-submit']").TextContent.Should().Contain("Publishing…");
             cut.Find("[data-testid='create-post-cancel']").HasAttribute("disabled").Should().BeTrue();
         });
 
@@ -566,7 +575,7 @@ public class CreateTests : BunitContext
 
         var cut = Render<Create>();
         cut.WaitForElement("[data-testid='create-post-without-project']");
-        cut.Find("[data-testid='create-post-project-message']").TextContent.Should().Contain("requested project is unavailable");
+        cut.Find("[data-testid='create-post-project-message']").TextContent.Should().Contain("That project can't take updates");
         cut.Find("[data-testid='create-post-project']").GetAttribute("value").Should().BeNullOrEmpty();
         cut.Find("[data-testid='create-post-submit']").HasAttribute("disabled").Should().BeTrue();
 
@@ -633,6 +642,82 @@ public class CreateTests : BunitContext
             nav.Uri.Should().Be("http://localhost/projects/7?view=diary#post-202");
             js.LocalStorage.Should().NotContainKey(DraftStorageKey);
         });
+    }
+
+    [Fact]
+    public async Task EmptySubmit_ShowsFieldMessagesOnlyAfterPublishingAndFocusesTitle()
+    {
+        var js = AddComposerStubs();
+        var cut = Render<Create>();
+        cut.FindAll(".validation-message").Should().BeEmpty();
+        await cut.Find("[data-testid='create-post-form']").SubmitAsync();
+        cut.Find("#title-error").TextContent.Should().Contain("Give the post a title.");
+        cut.Find("#story-error").TextContent.Should().Contain("Add a sentence about what you did.");
+        js.Invocations.Should().Contain(call => call.Identifier == "Blazor._internal.domWrapper.focus");
+    }
+
+    [Fact]
+    public async Task Tags_EnterCommitsNewTagWithoutPublishingAndChipsCanBeRemoved()
+    {
+        AddComposerStubs();
+        var cut = Render<Create>();
+        cut.Find("[data-testid='create-post-tags-toggle']").Click();
+        await cut.Find("#post-tags").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "copper" });
+        cut.Find("#post-tags").KeyDown("Enter");
+        cut.Find("[data-testid='create-post-tag-chip']").TextContent.Should().Contain("#copper");
+        cut.FindAll(".validation-message").Should().BeEmpty();
+        await cut.InvokeAsync(() => cut.Find("[data-testid='create-post-tag-chip']").Click());
+        cut.FindAll("[data-testid='create-post-tag-chip']").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Edit_OpensRecipeForOwnerAndSavesTextWithoutChangingDraftOrPhotos()
+    {
+        UpdatePostDto? saved = null;
+        var js = AddComposerStubs(new StubPostService
+        {
+            GetByIdHandler = id => Task.FromResult(new PostDto
+            {
+                Id = id,
+                Title = "First layers",
+                Content = "Base coat applied",
+                CreatedById = "user-1",
+                ImageUrl = "/images/cover.jpg",
+                Tags = [new TagDto { Name = "copper", Slug = "copper" }]
+            }),
+            UpdateHandler = (id, dto) =>
+            {
+                id.Should().Be(12);
+                saved = dto;
+                return Task.CompletedTask;
+            }
+        });
+        js.LocalStorage[DraftStorageKey] = """{"title":"Another post"}""";
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("/posts/12/edit?recipe=true");
+        var cut = Render<Edit>(parameters => parameters.Add(page => page.Id, 12));
+        cut.Find("#post-title").GetAttribute("value").Should().Be("First layers");
+        cut.FindAll("input[type='file'], #post-project").Should().BeEmpty();
+        cut.Find("#post-recipe").HasAttribute("hidden").Should().BeFalse();
+        cut.Find("#post-paints-used").Change("Brown wash");
+        await cut.Find("form").SubmitAsync();
+        saved.Should().NotBeNull();
+        saved!.PaintsUsed.Should().Be("Brown wash");
+        saved.Content.Should().Be("Base coat applied");
+        saved.Tags.Should().Equal("copper");
+        js.LocalStorage[DraftStorageKey].Should().Contain("Another post");
+        nav.Uri.Should().EndWith("/posts/12");
+    }
+
+    [Fact]
+    public void Edit_WhenAnotherPainterOwnsPost_GoesToPublicPost()
+    {
+        AddComposerStubs();
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("/posts/10/edit");
+        var cut = Render<Edit>(parameters => parameters.Add(page => page.Id, 10));
+        cut.FindAll("form").Should().BeEmpty();
+        nav.Uri.Should().EndWith("/posts/10");
     }
 
     private static ApiResult<PagedResult<HobbyProjectSummaryDto>?> ProjectPage(

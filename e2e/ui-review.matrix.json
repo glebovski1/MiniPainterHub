@@ -102,6 +102,13 @@
       "description": "Composer, post details, authored posts, comments, likes, and report controls.",
       "patterns": [
         "MiniPainterHub.WebApp/Pages/Posts/Create.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.razor.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.razor.css",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.Tags.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor.css",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/Edit.razor",
         "MiniPainterHub.WebApp/Pages/Posts/PostDetails.razor",
         "MiniPainterHub.WebApp/Pages/Posts/PostDetails.razor.css",
         "MiniPainterHub.WebApp/Pages/Posts/MyPosts.razor",

@@ -12,19 +12,17 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <Authorizing>
-                    <LayoutView Layout="@typeof(MainLayout)">
-                        <div class="page-shell">
-                            <div class="status-panel status-panel--info mt-4" data-testid="route-authorizing">
-                                <div class="status-panel__icon">
-                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
-                                </div>
-                                <div>
-                                    <div class="status-panel__title">Checking access</div>
-                                    <p class="status-panel__text mb-0">Preparing your studio view...</p>
-                                </div>
+                    <div class="page-shell">
+                        <div class="status-panel status-panel--info mt-4" data-testid="route-authorizing">
+                            <div class="status-panel__icon">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <div class="status-panel__title">Checking access</div>
+                                <p class="status-panel__text mb-0">Preparing your studio view...</p>
                             </div>
                         </div>
-                    </LayoutView>
+                    </div>
                 </Authorizing>
                 <NotAuthorized>
                     <RedirectToLogin />

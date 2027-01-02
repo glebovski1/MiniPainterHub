@@ -1,6 +1,7 @@
 @page "/posts/{PostId:int}"
 @using System.Net
 @using System.Net.Http
+@using System.Security.Claims
 @using MiniPainterHub.Common.DTOs
 @using MiniPainterHub.WebApp.Services.Http
 @using MiniPainterHub.WebApp.Shared
@@ -64,6 +65,12 @@
                             Part of @project.Title
                         </NavLink>
                     }
+                    <AuthorizeView>
+                        @if (context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value == post.CreatedById)
+                        {
+                            <a href="@($"/posts/{PostId}/edit")" data-testid="post-details-edit">Edit post</a>
+                        }
+                    </AuthorizeView>
                     <AuthorizeView Roles="Moderator,Admin">
                         <Authorized>
                             <span class="mini-stat post-details-moderator-id" data-testid="post-id-badge">#@PostId</span>
@@ -197,6 +204,16 @@
                             }
                         </dl>
                     </section>
+                }
+
+                else
+                {
+                    <AuthorizeView>
+                        @if (context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value == post.CreatedById)
+                        {
+                            <a href="@($"/posts/{PostId}/edit?recipe=true")" data-testid="post-details-add-recipe">Add a recipe</a>
+                        }
+                    </AuthorizeView>
                 }
 
                 @if (_activeCommentId.HasValue || _draftCommentMark is not null)

@@ -380,6 +380,7 @@ async function createPost(page, suffix, options = {}) {
   await page.getByTestId("create-post-title").fill(title);
   await page.getByTestId("create-post-content").fill(content);
   if (tags) {
+    await page.getByTestId("create-post-tags-toggle").click();
     await page.getByTestId("create-post-tags").fill(tags);
   }
   if (options.imagePath) {
@@ -957,7 +958,7 @@ test("photo previews follow the cover, survive a failed upload and publish once"
   await page.getByTestId("create-post-content").fill("Glazing the cloak and highlighting the edges.");
   const input = page.getByTestId("create-post-images");
   const cards = page.getByTestId("create-post-image-card");
-  const cover = page.getByAltText("Post preview image", { exact: true });
+  const cover = page.getByTestId("create-post-photo-stage").locator("img");
   const loaded = async (locator) => {
     await expect(locator).toBeVisible();
     await expect.poll(() => locator.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -973,7 +974,9 @@ test("photo previews follow the cover, survive a failed upload and publish once"
   expect(firstUrl).toMatch(/^blob:/);
   expect(secondUrl).not.toBe(firstUrl);
   await expect(cover).toHaveAttribute("src", firstUrl);
-  await cards.first().getByTestId("create-post-image-move-down").click();
+  await page.getByTestId("create-post-image-move-down").click();
+  await expect(first).toHaveAttribute("src", secondUrl);
+  await cards.first().click();
   await expect(cover).toHaveAttribute("src", secondUrl);
   await loaded(cover);
   for (const width of [1440, 390]) {
@@ -984,12 +987,13 @@ test("photo previews follow the cover, survive a failed upload and publish once"
       await page.screenshot({ path: `../output/playwright/photo-${width}.png`, fullPage: true });
     }
   }
-  await cards.last().getByTestId("create-post-image-remove").click();
+  await cards.last().click();
+  await page.getByTestId("create-post-image-remove").click();
   await expect(cards).toHaveCount(1);
   await expect(first).toHaveAttribute("src", secondUrl);
   await page.route("**/api/posts/with-image", route => route.abort(), { times: 1 });
   await page.getByTestId("create-post-submit").click();
-  await expect(page.getByTestId("create-post-error")).toContainText("still selected");
+  await expect(page.getByTestId("create-post-error")).toContainText("Your words and photos are still here.");
   await loaded(first);
   await expect(cover).toHaveAttribute("src", secondUrl);
   await page.getByTestId("create-post-submit").click();
@@ -1592,13 +1596,26 @@ test("unauthenticated user cannot access create-post form", async ({ page }) => 
   await expect(page.getByTestId("create-post-form")).toHaveCount(0);
 });
 
+test("owner can add a recipe without replacing photos", async ({ page }) => {
+  await loginAsSeedUser(page);
+  await createPost(page, "recipe", { imagePath: SAMPLE_IMAGE_PATH });
+  const photo = page.getByTestId("post-details-image");
+  const original = await photo.getAttribute("src");
+  await page.getByTestId("post-details-add-recipe").click();
+  await expect(page.getByTestId("create-post-paints-used")).toBeFocused();
+  await page.getByTestId("create-post-paints-used").fill("Burnt umber");
+  await page.getByTestId("create-post-submit").click();
+  await expect(page.getByTestId("post-details-recipe")).toContainText("Burnt umber");
+  await expect(photo).toHaveAttribute("src", original);
+});
+
 test("create post form shows validation messages when required fields are empty", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.goto("/posts/new");
   await page.getByTestId("create-post-submit").click();
 
-  await expect(page.getByText(/title field is required/i)).toBeVisible();
-  await expect(page.getByText(/content field is required/i)).toBeVisible();
+  await expect(page.getByText(/Give the post a title/i)).toBeVisible();
+  await expect(page.getByText(/Add a sentence about what you did/i)).toBeVisible();
 });
 
 test("post details prompt sign-in for comments when session is cleared", async ({ page }) => {
@@ -1884,6 +1901,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   await expect(page.getByTestId("create-post-project")).toHaveValue(String(projectId));
   await page.getByTestId("create-post-title").fill("Alpine command checkpoint");
   await page.getByTestId("create-post-content").fill("The command group now has its final winter palette and snow texture.");
+  await page.getByTestId("create-post-project-toggle").click();
   await page.getByTestId("create-post-milestone").fill("Command group complete");
   await page.getByTestId("create-post-images").setInputFiles(SAMPLE_IMAGE_PATH);
   const publishResponsePromise = page.waitForResponse((response) =>

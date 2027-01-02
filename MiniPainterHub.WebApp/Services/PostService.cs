@@ -63,13 +63,7 @@ namespace MiniPainterHub.WebApp.Services
                 Content = ApiClient.CreateJsonContent(dto)
             };
 
-            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
-            if (result is null)
-            {
-                throw new InvalidOperationException("API returned no data when creating post.");
-            }
-
-            return result;
+            return await SendCreateAsync(request, draftOwner);
         }
 
         public async Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner)
@@ -79,13 +73,32 @@ namespace MiniPainterHub.WebApp.Services
                 Content = content
             };
 
-            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
-            if (result is null)
-            {
-                throw new InvalidOperationException("API returned no data when creating post with image.");
-            }
-
-            return result;
+            return await SendCreateAsync(request, draftOwner);
         }
+
+        private async Task<PostDto> SendCreateAsync(HttpRequestMessage request, string draftOwner)
+        {
+            var result = await _api.SendForResultAsync<PostDto>(request, ComposerOptions(draftOwner));
+            return result.Value ?? throw new InvalidOperationException(result.ErrorMessage ?? "The connection dropped.");
+        }
+
+        public async Task UpdateAsync(int id, UpdatePostDto dto, string ownerId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"api/posts/{id}")
+            {
+                Content = ApiClient.CreateJsonContent(dto)
+            };
+            var result = await _api.SendForResultAsync<object>(request, ComposerOptions(ownerId));
+            if (!result.Success)
+            {
+                throw new InvalidOperationException(result.ErrorMessage ?? "The connection dropped.");
+            }
+        }
+
+        private static ApiRequestOptions ComposerOptions(string owner) => new()
+        {
+            DraftOwner = owner,
+            SuppressErrorNotifications = true
+        };
     }
 }

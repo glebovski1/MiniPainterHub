@@ -8,7 +8,7 @@
 <div class="app-layout">
     <header id="appHeader" class="app-header sticky-top">
         <div class="page-shell page-shell--wide">
-            <NavMenu />
+            <NavMenu ShowWorkbench="@(!IsPostComposer)" />
         </div>
     </header>
 
@@ -17,17 +17,20 @@
     <main class="app-main">
         <div class="page-shell page-shell--wide">
             <div class="dashboard-main d-flex align-items-start @(UserPanel.IsDesktopCollapsed ? "sidebar-collapsed" : string.Empty)">
-            <AuthorizeView>
-                <Authorized>
-                    <aside class="dashboard-sidebar-column d-none d-lg-block @(UserPanel.IsDesktopCollapsed ? "is-collapsed" : string.Empty)"
-                           aria-hidden="@DesktopPanelAriaHidden"
-                           inert="@DesktopPanelInert">
-                        <div class="dashboard-sidebar-shell">
-                            <UserPanelContent ShowPanelTitle="true" />
-                        </div>
-                    </aside>
-                </Authorized>
-            </AuthorizeView>
+                @if (!IsPostComposer)
+                {
+                    <AuthorizeView>
+                        <Authorized>
+                            <aside class="dashboard-sidebar-column d-none d-lg-block @(UserPanel.IsDesktopCollapsed ? "is-collapsed" : string.Empty)"
+                                   aria-hidden="@DesktopPanelAriaHidden"
+                                   inert="@DesktopPanelInert">
+                                <div class="dashboard-sidebar-shell">
+                                    <UserPanelContent ShowPanelTitle="true" />
+                                </div>
+                            </aside>
+                        </Authorized>
+                    </AuthorizeView>
+                }
 
                 <section class="dashboard-content flex-grow-1">
                     <div class="dashboard-content-shell">
@@ -73,6 +76,17 @@
     {
         _seoUpdatePending = true;
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private bool IsPostComposer
+    {
+        get
+        {
+            var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+            return path.Equals("/posts/new", StringComparison.OrdinalIgnoreCase)
+                || (path.StartsWith("/posts/", StringComparison.OrdinalIgnoreCase)
+                    && path.EndsWith("/edit", StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     private static bool IsPrivateOrUtilityRoute(string path) =>

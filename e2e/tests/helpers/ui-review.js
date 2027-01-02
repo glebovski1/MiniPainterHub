@@ -917,6 +917,7 @@ const scenarioGroups = {
 
     await page.goto(`/posts/new?projectId=${project.id}`);
     await expect(page.getByTestId("create-post-project")).toHaveValue(String(project.id));
+    await page.getByTestId("create-post-project-toggle").click();
     await page.getByTestId("create-post-milestone").fill("First checkpoint");
     await capture(page, manifest, {
       name: "projects-aware-composer-desktop",
@@ -1240,10 +1241,6 @@ const scenarioGroups = {
     await expect(page.getByTestId("create-post-tags")).toHaveValue("");
     await expect(page.getByTestId("create-post-project")).toHaveValue("");
     await expect(page.getByTestId("create-post-project-message")).toHaveCount(0);
-    const activeCreateBackground = await page.locator(".dashboard-create-btn:visible").first()
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(activeCreateBackground, "The active New post action must not fall back to Bootstrap blue.")
-      .not.toMatch(/^rgb\((?:10, 88, 202|11, 94, 215|13, 110, 253)\)$/);
     await capture(page, manifest, {
       name: "posts-new-composer",
       group: "posts",
@@ -1253,8 +1250,8 @@ const scenarioGroups = {
     });
 
     await clickReliably(page.getByTestId("create-post-submit"));
-    await expect(page.getByText("The Title field is required.", { exact: true })).toBeVisible();
-    await expect(page.getByText("The Content field is required.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Give the post a title.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Add a sentence about what you did.", { exact: true })).toBeVisible();
     const focusedPublishBackground = await page.getByTestId("create-post-submit")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(focusedPublishBackground, "The focused Publish post action must not fall back to Bootstrap blue.")
@@ -1268,6 +1265,10 @@ const scenarioGroups = {
     });
 
     await page.goto("/");
+    const activeCreateBackground = await page.locator(".dashboard-create-btn:visible").first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(activeCreateBackground, "The active New post action must not fall back to Bootstrap blue.")
+      .not.toMatch(/^rgb\((?:10, 88, 202|11, 94, 215|13, 110, 253)\)$/);
     const seededCard = page.locator(".post-card", { hasText: "Seeded: glazing check" }).first();
     await clickReliably(seededCard.getByRole("link", { name: /Seeded: glazing check/i }).first());
     await capture(page, manifest, {
