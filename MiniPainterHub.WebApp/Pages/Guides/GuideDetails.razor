@@ -5,16 +5,10 @@
 
 <PageTitle>@($"{_guide?.Title ?? "Painting guide"} | Roll & Paint")</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="guide-reader">
     @if (_isLoading)
     {
-        <div class="status-panel status-panel--info" data-testid="guide-details-loading">
-            <div class="status-panel__icon"><i class="bi bi-journal-text" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading guide</div>
-                <p class="status-panel__text mb-0">Preparing the walkthrough.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="Guide" TestId="guide-details-loading" />
     }
     else if (_loadFailed)
     {
@@ -29,64 +23,46 @@
     }
     else
     {
-        <PageHero Eyebrow="Painting guide"
-                  Title="@_guide.Title"
-                  Description="@(_guide.Steps.Count == 0 ? $"By {_guide.AuthorName}" : $"By {_guide.AuthorName} • {_guide.Steps.Count} {(_guide.Steps.Count == 1 ? "step" : "steps")}")"
-                  FrameName="Guide Details Header">
-            <Actions>
-                <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/guides")'>
-                    Back to guides
-                </button>
-            </Actions>
-        </PageHero>
-
-        <section class="surface-card guide-details-intro">
-            <p>@_guide.Summary</p>
+        <a class="reading-back" href="/guides"><i class="bi bi-arrow-left"></i> Back to guides</a>
+        <header>
+            <div>
+                <h1>@_guide.Title</h1>
+                <p>@_guide.Summary</p>
+                <small><strong>@_guide.AuthorName</strong>, @PainterDate.Full(_guide.CreatedAt), @_guide.Steps.Count @(_guide.Steps.Count == 1 ? "step" : "steps")</small>
+            </div>
             @if (!string.IsNullOrWhiteSpace(_guide.Materials))
             {
-                <div class="guide-materials" data-testid="guide-materials">
-                    <h2>Paints and materials</h2>
-                    <div>@_guide.Materials</div>
+                <div data-testid="guide-materials">
+                    <div class="d-none d-lg-block"><strong>Paints and materials</strong><p>@_guide.Materials</p></div>
+                    <details class="d-lg-none">
+                        <summary>Paints and materials<span>@_guide.Materials</span></summary>
+                        <p>@_guide.Materials</p>
+                    </details>
                 </div>
             }
-        </section>
-
-        <section class="guide-step-list" data-testid="guide-step-list">
-            @foreach (var step in _guide.Steps.OrderBy(step => step.SortOrder))
+        </header>
+        <section data-testid="guide-step-list" class="@(_guide.Steps.Any(s => !string.IsNullOrWhiteSpace(s.ImageUrl)) ? null : "text-steps")">
+            @foreach (var step in _guide.Steps.OrderBy(s => s.SortOrder))
             {
-                <article class="surface-card guide-step" data-testid="guide-step">
-                    <div class="guide-step__number">@step.SortOrder.ToString("00")</div>
-                    <div class="guide-step__content">
-                        <h2>@step.Title</h2>
-                        <p>@step.Description</p>
-
-                        @if (!string.IsNullOrWhiteSpace(step.PaintsUsed) || !string.IsNullOrWhiteSpace(step.Techniques))
-                        {
-                            <dl class="guide-step__notes">
-                                @if (!string.IsNullOrWhiteSpace(step.PaintsUsed))
-                                {
-                                    <div>
-                                        <dt>Colors</dt>
-                                        <dd>@step.PaintsUsed</dd>
-                                    </div>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(step.Techniques))
-                                {
-                                    <div>
-                                        <dt>Technique</dt>
-                                        <dd>@step.Techniques</dd>
-                                    </div>
-                                }
-                            </dl>
-                        }
-                    </div>
-
+                <article data-testid="guide-step">
                     @if (!string.IsNullOrWhiteSpace(step.ImageUrl))
                     {
-                        <div class="guide-step__photo">
-                            <img src="@step.ImageUrl" alt="@step.Title" loading="lazy" />
-                        </div>
+                        <img src="@step.ImageUrl" alt="@step.Title" loading="lazy" />
                     }
+                    <div>
+                        <h2><span>@step.SortOrder</span> @step.Title</h2>
+                        <p>@step.Description</p>
+                        <dl>
+                            @if (!string.IsNullOrWhiteSpace(step.PaintsUsed))
+                            {
+                                <dt>Paints</dt><dd>@step.PaintsUsed</dd>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(step.Techniques))
+                            {
+                                <dt>Technique</dt><dd>@step.Techniques</dd>
+                            }
+                        </dl>
+                    </div>
                 </article>
             }
         </section>

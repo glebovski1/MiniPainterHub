@@ -23,13 +23,13 @@ public class ShellPagesTests : BunitContext
 
         cut.FindAll(".page-hero__eyebrow").Should().BeEmpty();
         cut.Markup.Should().Contain("Miniature painting is better when the process is shared.");
-        cut.Markup.Should().Contain("Built around the craft");
+        cut.Find("header img").GetAttribute("src").Should().Be("images/painting-desk.jpg");
         cut.Markup.Should().Contain("What belongs here");
         cut.Markup.Should().Contain("Our community promise");
         cut.Markup.Should().Contain("Curiosity over gatekeeping");
         cut.Markup.Should().NotContain("Portfolio Update");
         cut.Markup.Should().NotContain("Build:");
-        cut.Find(".page-hero a[href='/']").TextContent.Should().Be("See the latest posts");
+        cut.Find("header a[href='/']").TextContent.Should().Be("See the latest posts");
         cut.FindAll("a").Select(link => link.GetAttribute("href")).Should().Contain("/posts/new");
     }
 

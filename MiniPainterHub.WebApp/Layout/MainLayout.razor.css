@@ -177,7 +177,7 @@
 }
 
 @media (max-width: 991.98px) {
-    .app-layout:has(.project-page, .manage-project, .painter-page, .edit-painter) .app-header { display: none; }
+    .app-layout:has(.project-page, .manage-project, .painter-page, .edit-painter, .guide-reader, .write-guide) .app-header { display: none; }
 }
 
 @media (max-width:991.98px) {

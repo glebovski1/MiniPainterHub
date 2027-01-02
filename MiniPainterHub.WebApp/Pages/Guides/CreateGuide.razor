@@ -6,149 +6,153 @@
 @inject IPaintingGuideService GuideService
 @inject NavigationManager Nav
 
-<PageTitle>Write guide</PageTitle>
+<PageTitle>Write a guide | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Guide composer"
-              Title="Write a painting guide"
-              Description="Break a miniature down into steps, colors, techniques, and optional photos for each stage."
-              FrameName="Guide Composer Header" />
+<div class="write-guide">
+    <a class="reading-back" href="/guides"><i class="bi bi-arrow-left"></i> Back to guides</a>
+    <h1>Write a guide</h1>
+    <EditForm Model="@_guide" OnSubmit="HandleSubmitAsync" data-testid="guide-create-form" class="form-grid">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger small mb-0" />
 
-    <section class="surface-card">
-        <EditForm Model="@_guide" OnSubmit="HandleSubmitAsync" data-testid="guide-create-form" class="form-grid">
-            <DataAnnotationsValidator />
-            <ValidationSummary class="text-danger small mb-0" />
-
-            <div>
-                <label for="guide-title" class="form-label">Title</label>
-                <InputText id="guide-title"
-                           class="form-control"
-                           data-testid="guide-title"
-                           @bind-Value="_guide.Title"
-                           disabled="@_isSubmitting" />
-            </div>
-
-            <div>
-                <label for="guide-summary" class="form-label">Summary</label>
-                <InputTextArea id="guide-summary"
+        <div class="pair">
+            <div class="fields">
+                <div>
+                    <label for="guide-title" class="form-label">Title</label>
+                    <InputText id="guide-title"
                                class="form-control"
-                               rows="4"
-                               data-testid="guide-summary"
-                               @bind-Value="_guide.Summary"
+                               data-testid="guide-title"
+                               @bind-Value="_guide.Title"
                                disabled="@_isSubmitting" />
-            </div>
+                </div>
 
+                <div>
+                    <label for="guide-summary" class="form-label">What will someone be able to do afterwards?</label>
+                    <InputTextArea id="guide-summary"
+                                   class="form-control"
+                                   rows="4"
+                                   data-testid="guide-summary"
+                                   @bind-Value="_guide.Summary"
+                                   disabled="@_isSubmitting" />
+                </div>
+            </div>
             <div>
-                <label for="guide-materials" class="form-label">Paints and materials</label>
+                <label for="guide-materials" class="form-label">Paints and materials <small>optional</small></label>
                 <InputTextArea id="guide-materials"
                                class="form-control"
                                rows="4"
                                data-testid="guide-materials"
                                @bind-Value="_guide.Materials"
-                               disabled="@_isSubmitting"
-                               placeholder="Paints, brushes, basing materials, varnish..." />
+                               disabled="@_isSubmitting" />
             </div>
-
-            <div class="guide-step-stack" data-testid="guide-step-editor">
-                @for (var i = 0; i < _steps.Count; i++)
-                {
-                    var step = _steps[i];
-                    <section class="guide-step-editor">
-                        <div class="guide-step-editor__header">
-                            <h2>Step @(i + 1)</h2>
-                            @if (_steps.Count > 1)
+        </div>
+        <div class="guide-step-stack" data-testid="guide-step-editor">
+            @for (var i = 0; i < _steps.Count; i++)
+            {
+                var step = _steps[i];
+                <section class="guide-step-editor" @key="step">
+                    <div class="guide-step-editor__header">
+                        <h2>Step @(i + 1)</h2>
+                        @if (_steps.Count > 1)
+                        {
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    @onclick="@(() => RemoveStep(step))"
+                                    disabled="@_isSubmitting">
+                                Remove step
+                            </button>
+                        }
+                    </div>
+                    <div class="pair">
+                        <div class="photo @(step.Photo is null ? "blank" : null)">
+                            @if (step.PreviewUrl is not null)
                             {
-                                <button class="btn btn-outline-danger btn-sm"
-                                        type="button"
-                                        @onclick="@(() => RemoveStep(step))"
-                                        disabled="@_isSubmitting">
-                                    Remove
-                                </button>
+                                <img src="@step.PreviewUrl" alt="Selected guide step preview" />
+                            }
+                            <div class="controls">
+                                <label class="btn btn-outline-secondary">
+                                    @(step.Photo is null ? "Choose a photo" : "Change")
+                                    <InputFile class="visually-hidden" data-testid="guide-step-photo" accept="image/jpeg,image/png,image/webp"
+                                               OnChange="args => OnStepPhotoSelected(step, args)" disabled="@_isSubmitting" />
+                                </label>
+                                @if (step.Photo is not null)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary" disabled="@_isSubmitting" @onclick="() => ClearPhoto(step)">Remove</button>
+                                }
+                            </div>
+                            @if (step.Photo is null)
+                            {
+                                <small>Optional. JPEG, PNG or WEBP, up to 20 MB.</small>
                             }
                         </div>
-
-                        <div>
-                            <label class="form-label" for="@($"guide-step-title-{i}")">Step title</label>
-                            <InputText id="@($"guide-step-title-{i}")"
-                                       class="form-control"
-                                       data-testid="guide-step-title"
-                                       @bind-Value="step.Title"
-                                       disabled="@_isSubmitting" />
-                        </div>
-
-                        <div>
-                            <label class="form-label" for="@($"guide-step-description-{i}")">Description</label>
-                            <InputTextArea id="@($"guide-step-description-{i}")"
+                        <div class="fields">
+                            <div>
+                                <label class="form-label" for="@($"guide-step-title-{i}")">Title</label>
+                                <InputText id="@($"guide-step-title-{i}")"
                                            class="form-control"
-                                           rows="4"
-                                           data-testid="guide-step-description"
-                                           @bind-Value="step.Description"
+                                           data-testid="guide-step-title"
+                                           @bind-Value="step.Title"
                                            disabled="@_isSubmitting" />
-                        </div>
-
-                        <div class="guide-step-editor__grid">
-                            <div>
-                                <label class="form-label" for="@($"guide-step-paints-{i}")">Colors used</label>
-                                <InputTextArea id="@($"guide-step-paints-{i}")"
-                                               class="form-control"
-                                               rows="3"
-                                               data-testid="guide-step-paints"
-                                               @bind-Value="step.PaintsUsed"
-                                               disabled="@_isSubmitting" />
                             </div>
 
                             <div>
-                                <label class="form-label" for="@($"guide-step-techniques-{i}")">Technique notes</label>
-                                <InputTextArea id="@($"guide-step-techniques-{i}")"
+                                <label class="form-label" for="@($"guide-step-description-{i}")">What do you do?</label>
+                                <InputTextArea id="@($"guide-step-description-{i}")"
                                                class="form-control"
-                                               rows="3"
-                                               data-testid="guide-step-techniques"
-                                               @bind-Value="step.Techniques"
+                                               rows="4"
+                                               data-testid="guide-step-description"
+                                               @bind-Value="step.Description"
                                                disabled="@_isSubmitting" />
                             </div>
-                        </div>
 
-                        <div>
-                            <label class="form-label" for="@($"guide-step-photo-{i}")">Step photo</label>
-                            <InputFile id="@($"guide-step-photo-{i}")"
-                                       class="form-control"
-                                       data-testid="guide-step-photo"
-                                       OnChange="@((args) => OnStepPhotoSelected(step, args))"
-                                       disabled="@_isSubmitting" />
-                            @if (!string.IsNullOrWhiteSpace(step.PreviewUrl))
-                            {
-                                <div class="guide-step-editor__preview">
-                                    <img src="@step.PreviewUrl" alt="Selected guide step preview" />
+                            <div class="guide-step-editor__grid">
+                                <div>
+                                    <label class="form-label" for="@($"guide-step-paints-{i}")">Paints <small>optional</small></label>
+                                    <InputTextArea id="@($"guide-step-paints-{i}")"
+                                                   class="form-control"
+                                                   rows="1"
+                                                   data-testid="guide-step-paints"
+                                                   @bind-Value="step.PaintsUsed"
+                                                   disabled="@_isSubmitting" />
                                 </div>
-                            }
+
+                                <div>
+                                    <label class="form-label" for="@($"guide-step-techniques-{i}")">Technique <small>optional</small></label>
+                                    <InputTextArea id="@($"guide-step-techniques-{i}")"
+                                                   class="form-control"
+                                                   rows="1"
+                                                   data-testid="guide-step-techniques"
+                                                   @bind-Value="step.Techniques"
+                                                   disabled="@_isSubmitting" />
+                                </div>
+                            </div>
                         </div>
-                    </section>
-                }
-            </div>
+                    </div>
+                </section>
+            }
+        </div>
+        <button class="btn btn-outline-secondary" type="button" @onclick="AddStep" disabled="@(_isSubmitting || _steps.Count >= MaxSteps)">
+            <i class="bi bi-plus-circle" aria-hidden="true"></i>
+            <span>Add a step</span>
+        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary" type="submit" data-testid="guide-submit" disabled="@_isSubmitting">
+                @(_isSubmitting ? "Publishing..." : "Publish guide")
+            </button>
+            <button class="btn btn-outline-secondary" type="button" @onclick='() => Nav.NavigateTo("/guides")' disabled="@_isSubmitting">Cancel</button>
+        </div>
+    </EditForm>
 
-            <div class="d-flex flex-wrap gap-2">
-                <button class="btn btn-outline-secondary" type="button" @onclick="AddStep" disabled="@(_isSubmitting || _steps.Count >= MaxSteps)">
-                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                    <span>Add step</span>
-                </button>
-                <button class="btn btn-primary" type="submit" data-testid="guide-submit" disabled="@_isSubmitting">
-                    @(_isSubmitting ? "Publishing..." : "Publish guide")
-                </button>
-                <button class="btn btn-outline-secondary" type="button" @onclick='() => Nav.NavigateTo("/guides")' disabled="@_isSubmitting">Cancel</button>
+    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+    {
+        <div class="status-panel status-panel--error mt-3" role="alert" data-testid="guide-error">
+            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
+            <div>
+                <div class="status-panel__title">Guide creation failed</div>
+                <p class="status-panel__text mb-0">@_errorMessage</p>
             </div>
-        </EditForm>
-
-        @if (!string.IsNullOrWhiteSpace(_errorMessage))
-        {
-            <div class="status-panel status-panel--error mt-3" role="alert" data-testid="guide-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Guide creation failed</div>
-                    <p class="status-panel__text mb-0">@_errorMessage</p>
-                </div>
-            </div>
-        }
-    </section>
+        </div>
+    }
 </div>
 
 @code {
@@ -175,15 +179,36 @@
         }
     }
 
-    private void OnStepPhotoSelected(GuideStepEditor step, InputFileChangeEventArgs args)
+    private static void ClearPhoto(GuideStepEditor step)
     {
-        var file = args.File;
-        step.Photo = file;
+        step.Photo = null;
+        step.PreviewUrl = null;
+    }
 
-        using var stream = file.OpenReadStream(MaxPhotoBytes);
-        var buffer = new byte[file.Size];
-        stream.Read(buffer, 0, (int)file.Size);
-        step.PreviewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(buffer)}";
+    private async Task OnStepPhotoSelected(GuideStepEditor step, InputFileChangeEventArgs args)
+    {
+        ClearPhoto(step);
+        _errorMessage = null;
+        var file = args.File;
+        if (!PostImageUploadRules.IsAllowedContentType(file.ContentType) || file.Size > MaxPhotoBytes)
+        {
+            _errorMessage = "Choose a JPEG, PNG or WEBP up to 20 MB.";
+            return;
+        }
+
+        try
+        {
+            var preview = await file.RequestImageFileAsync("image/jpeg", 960, 960);
+            await using var stream = preview.OpenReadStream(MaxPhotoBytes);
+            using var buffer = new System.IO.MemoryStream();
+            await stream.CopyToAsync(buffer);
+            step.PreviewUrl = $"data:{preview.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}";
+            step.Photo = file;
+        }
+        catch
+        {
+            _errorMessage = "This photo didn't load. Try another photo.";
+        }
     }
 
     private async Task HandleSubmitAsync(EditContext editContext)
