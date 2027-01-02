@@ -741,30 +741,22 @@ test("login reports rate limiting and service outages inline", async ({ page }) 
   }
 });
 
-test("mobile navigation, footer, and personal panel work", async ({ page }) => {
+test("phone tabs lead to Explore, reading, personal tools and the post form", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.setViewportSize({ width: 390, height: 844 });
-
-  const toggle = page.getByTestId("nav-toggle");
-  const collapse = page.locator("#navbarNav");
-  await toggle.focus();
-  await toggle.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(collapse).toHaveClass(/show/);
-
-  await expect(page.getByTestId("site-footer").locator('a[href="/about"]')).toBeVisible();
-
-  await page.getByTestId("nav-search-link").click();
+  const tabs = page.getByRole("navigation", { name: "Main tabs" });
+  await expect(tabs.locator("a")).toHaveCount(5);
+  await tabs.getByText("Explore").click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(collapse).not.toHaveClass(/show/);
-  await expect(toggle).toBeFocused();
-
-  await page.goto("/");
-  const panelToggle = page.getByRole("button", { name: "Toggle personal panel" });
-  await panelToggle.click();
-  await expect(page.locator("#userPanelOffcanvas")).toHaveClass(/show/);
-  await expect(page.locator("#userPanelOffcanvas")).toBeVisible();
+  await expect(page.locator("main a[href='/guides']")).toBeVisible();
+  await expect(page.locator("main a[href='/news']")).toBeVisible();
+  await tabs.locator("a[href='/me']").click();
+  await expect(page.locator("main a[href='/messages']")).toBeVisible();
+  await expect(page.locator("main a[href='/projects/mine']")).toBeVisible();
+  await expect(page.getByTestId("site-footer").locator("a[href='/about']")).toBeVisible();
+  await tabs.locator("a[href='/posts/new']").click();
+  await expect(page.getByTestId("create-post-title")).toBeVisible();
+  await expect(tabs).toHaveCount(0);
 });
 
 test("anonymous header stays collision-free at desktop widths", async ({ page }) => {

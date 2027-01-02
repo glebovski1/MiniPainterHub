@@ -48,6 +48,7 @@
         _id = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         Support.UnreadCountChanged += Refresh;
         Messages.OnChange += Refresh;
+        await Task.WhenAll(Messages.GetConversationsAsync(forceRefresh: true), Support.RefreshUnreadCountAsync());
         _profile = await Profiles.GetMineAsync();
         if (!string.IsNullOrWhiteSpace(_profile?.DisplayName))
         {

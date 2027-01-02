@@ -81,24 +81,26 @@ public class MiscComponentTests : BunitContext
     }
 
     [Fact]
-    public void UserPanelOverlay_WhenAuthorized_RendersOffcanvasPanel()
+    public void PhoneTabs_UseSignInForVisitors()
     {
-        this.SetAuthenticatedUser("viewer-user", "viewer");
-        this.AddConversationStub();
+        this.AddAuthorization();
+        var cut = Render<MiniPainterHub.WebApp.Layout.PhoneTabs>();
 
-        var cut = Render<UserPanelOverlay>();
-
-        cut.Markup.Should().Contain("userPanelOffcanvas");
-        cut.Markup.Should().Contain("Your workbench");
+        cut.FindAll("a").Should().HaveCount(5);
+        cut.Find("a[href='/login']").TextContent.Should().Contain("Sign in");
+        cut.FindAll("a[href='/me']").Should().BeEmpty();
     }
 
     [Fact]
-    public void UserPanelOverlay_WhenAnonymous_DoesNotRenderOffcanvasPanel()
+    public void PhoneTabs_IncludeMeWhenSignedIn()
     {
-        this.AddAuthorization();
+        this.SetAuthenticatedUser("viewer-user", "viewer");
+        this.AddConversationStub();
+        this.AddProfileStub();
+        var cut = Render<MiniPainterHub.WebApp.Layout.PhoneTabs>();
 
-        var cut = Render<UserPanelOverlay>();
-
-        cut.Markup.Should().NotContain("userPanelOffcanvas");
+        cut.FindAll("a").Should().HaveCount(5);
+        cut.Find("a[href='/me']").TextContent.Should().Contain("Me");
+        cut.FindAll("a[href='/login']").Should().BeEmpty();
     }
 }

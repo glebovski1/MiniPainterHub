@@ -16,3 +16,11 @@ a:hover, button:hover { background: var(--sunken); }
 strong, button { border-top: 1px solid var(--border-soft); }
 strong { padding: 12px 20px 0; color: var(--ink-700); font-size: 13px; }
 span { padding: 0 6px; color: white; background: var(--clay-text); border-radius: 20px; }
+
+.compact { font-size: 16px; }
+.compact a, .compact button { min-height: 50px; padding-inline: 0; }
+.compact a { border-bottom: 1px solid var(--border-soft); }
+.compact a::after { content: "›"; font-size: 22px; }
+.compact a span { margin-left: auto; margin-right: 16px; font-size: 14px; }
+.compact button { margin-top: 16px; border-top: 0; }
+.compact strong { padding-inline: 0; border-top: 0; }

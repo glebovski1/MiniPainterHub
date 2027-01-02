@@ -2,12 +2,10 @@
 @using Microsoft.AspNetCore.Components.Routing
 @inject IAuthService AuthService
 @inject NavigationManager Nav
-@inject UserPanelState UserPanel
-@inject IJSRuntime JS
 
 <nav class="navbar navbar-expand-lg atelier-nav">
     <div class="atelier-nav__bar">
-        <NavLink class="navbar-brand atelier-brand" href="/" @onclick="CloseNavigationAsync">
+        <NavLink class="navbar-brand atelier-brand" href="/">
             <img class="atelier-brand__mark"
                  src="brand/roll-and-paint-mark.svg"
                  width="40"
@@ -16,45 +14,15 @@
                  data-testid="brand-mark" />
             <span class="atelier-brand__title">Roll &amp; Paint</span>
         </NavLink>
-
-        <div class="atelier-nav__actions">
-            @if (ShowWorkbench)
-            {
-                <AuthorizeView>
-                    <Authorized>
-                        <button type="button"
-                                class="btn btn-sm btn-outline-secondary atelier-nav__utility d-inline-flex d-lg-none"
-                                data-bs-toggle="offcanvas"
-                                data-bs-target="#userPanelOffcanvas"
-                                aria-controls="userPanelOffcanvas"
-                                aria-label="Toggle personal panel">
-                            <i class="bi bi-person-badge" aria-hidden="true"></i>
-                            <span>Your workbench</span>
-                        </button>
-                    </Authorized>
-                </AuthorizeView>
-            }
-
-            <button class="navbar-toggler"
-                    type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#navbarNav"
-                    data-testid="nav-toggle"
-                    aria-controls="navbarNav"
-                    aria-expanded="false"
-                    aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon atelier-nav__toggle-icon" aria-hidden="true"></span>
-            </button>
-        </div>
     </div>
 
-    <div class="collapse navbar-collapse atelier-nav__collapse align-items-center" id="navbarNav">
+    <div class="navbar-collapse atelier-nav__collapse">
         <div class="atelier-nav__links">
-            <NavLink class="@(IsPost ? "active" : null)" href="/" Match="NavLinkMatch.All" @onclick="CloseNavigationAsync">Feed</NavLink>
-            <NavLink href="/search" data-testid="nav-search-link" @onclick="CloseNavigationAsync">Explore</NavLink>
-            <NavLink href="/projects" data-testid="nav-projects" @onclick="CloseNavigationAsync">Projects</NavLink>
-            <NavLink href="/guides" @onclick="CloseNavigationAsync">Guides</NavLink>
-            <NavLink href="/news" @onclick="CloseNavigationAsync">News</NavLink>
+            <NavLink class="@(IsPost ? "active" : null)" href="/" Match="NavLinkMatch.All">Feed</NavLink>
+            <NavLink href="/search" data-testid="nav-search-link">Explore</NavLink>
+            <NavLink href="/projects" data-testid="nav-projects">Projects</NavLink>
+            <NavLink href="/guides">Guides</NavLink>
+            <NavLink href="/news">News</NavLink>
         </div>
 
         @if (Path != "/search")
@@ -72,22 +40,16 @@
         <ul class="navbar-nav atelier-nav__session ms-auto">
             <AuthorizeView>
                 <Authorized>
-                    <li class="nav-item d-none d-lg-block"><AccountMenu OnLogout="Logout" ShowNewPost="@ShowWorkbench" /></li>
-                    <li class="nav-item d-lg-none">
-                        <button type="button" class="btn btn-link nav-link atelier-nav__logout" @onclick="Logout">
-                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-                            <span>Sign out</span>
-                        </button>
-                    </li>
+                    <li class="nav-item d-none d-lg-block"><AccountMenu OnLogout="Logout" ShowNewPost="@ShowNewPost" /></li>
                 </Authorized>
                 <NotAuthorized>
                     <li class="nav-item">
-                        <NavLink class="sign-in" href="/login" data-testid="nav-login" @onclick="CloseNavigationAsync">
+                        <NavLink class="sign-in" href="/login" data-testid="nav-login">
                             <span>Sign in</span>
                         </NavLink>
                     </li>
                     <li class="nav-item">
-                        <NavLink class="btn btn-primary" href="/register" @onclick="CloseNavigationAsync">
+                        <NavLink class="btn btn-primary" href="/register">
                             <span>Join</span>
                         </NavLink>
                     </li>
@@ -98,7 +60,7 @@
 </nav>
 
 @code {
-    [Parameter] public bool ShowWorkbench { get; set; } = true;
+    [Parameter] public bool ShowNewPost { get; set; } = true;
 
     private string _query = string.Empty;
     private string Path => new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant();
@@ -110,15 +72,9 @@
         _query = string.Empty;
     }
 
-    private async Task CloseNavigationAsync()
-    {
-        await JS.InvokeVoidAsync("miniPainterHubNavigation.closeMobileNavigation", "navbarNav");
-    }
-
     private async Task Logout()
     {
         await AuthService.LogoutAsync();
-        await CloseNavigationAsync();
         Nav.NavigateTo("/login");
     }
 }
