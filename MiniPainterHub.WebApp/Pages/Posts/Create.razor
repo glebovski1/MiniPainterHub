@@ -1,1098 +1,296 @@
 @page "/posts/new"
 @attribute [Authorize]
-@using System.Globalization
-@using System.Net.Http.Headers
 @inherits DraftComposerBase
-@using Microsoft.JSInterop
-@using MiniPainterHub.Common.DTOs
 @inject IPostService PostService
 @inject IHobbyProjectService HobbyProjectService
 @inject ISearchService SearchService
 
-<PageTitle>Create new post</PageTitle>
+<PageTitle>@Heading | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Publish"
-              Title="Create new post"
-              Description="Share a finished miniature, a work-in-progress note, or a technique breakdown from a focused studio composer."
-              FrameName="Composer Header" />
+<form class="post-composer @(IsEditing ? "post-composer--editing" : null)"
+      data-testid="create-post-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault novalidate>
+    <header class="composer-heading">
+        <h1>@Heading</h1>
+        @if (_draftSaved)
+        {
+            <span role="status" data-testid="create-post-draft-saved">Draft saved on this device</span>
+        }
+    </header>
 
-    <div class="composer-grid">
-        <section class="surface-card composer-panel">
-            <SectionHeader Eyebrow="Composer"
-                           Title="Post details"
-                           Description="Build the story, attach the best shots, and publish when the preview feels ready."
-                           TitleTag="h2"
-                           TitleClass="section-heading__title h3 mb-0"
-                           SectionName="Post Details" />
+    @if (EditingPost is null)
+    {
+        <ComposerPhotos @ref="_photos" Busy="_isSubmitting" Changed="OnPhotosChanged" />
+    }
 
-            @if (_draftWasRestored)
-            {
-                <div class="status-panel status-panel--info composer-draft-panel" data-testid="create-post-draft-restored">
-                    <div class="status-panel__icon"><i class="bi bi-journal-check" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Draft restored</div>
-                        <p class="status-panel__text mb-2">Text and tags came back from this browser. Reattach images before publishing.</p>
-                        <button type="button"
-                                class="btn btn-outline-secondary btn-sm"
-                                data-testid="create-post-discard-draft"
-                                @onclick="DiscardDraftAsync"
-                                disabled="@_isSubmitting">
-                            Discard draft
-                        </button>
+    <div class="composer-words">
+        @if (EditingPost is { } original)
+        {
+            <div class="edit-context">
+                @if ((original.Images.FirstOrDefault()?.ThumbnailUrl ?? original.ImageUrl) is { Length: > 0 } photo)
+                {
+                    <img src="@photo" alt="" width="64" height="64" />
+                }
+                <span>Photos stay as they are.@if (original.Project is { } project)
+                    {
+                        <text> To change the project, open <a href="@($"/projects/{project.Id}/edit")">@project.Title</a>.</text>
+                    }</span>
+            </div>
+        }
+
+        @if (_draftWasRestored)
+        {
+            <div class="composer-notice composer-notice--warning" role="status" data-testid="create-post-draft-restored">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                    <strong>We kept your draft</strong>
+                    <p>Your words and tags are back. Add the photos again before you publish.</p>
+                    <button type="button" class="btn btn-outline-secondary" data-testid="create-post-discard-draft"
+                            @onclick="DiscardDraftAsync" disabled="@_isSubmitting">
+                        <span data-testid="create-post-discard-draft-inline">Start fresh</span>
+                    </button>
+                </div>
+            </div>
+        }
+
+        @if (_requestedProjectUnavailable)
+        {
+            <div class="composer-notice composer-notice--error" role="alert" data-testid="create-post-project-message">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                    <strong>That project can't take updates</strong>
+                    <p>It may be archived. Choose another project, or post without one.</p>
+                    <div class="notice-actions">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="OpenProjects">Choose another</button>
+                        <button type="button" class="btn btn-outline-secondary" data-testid="create-post-without-project"
+                                @onclick="ContinueWithoutRequestedProjectAsync">Post without one</button>
                     </div>
+                </div>
+            </div>
+        }
+        else if (RequestedProjectId.HasValue && SelectedProject is { } requested && requested.Id == RequestedProjectId)
+        {
+            <div class="composer-notice" role="status" data-testid="create-post-project-message">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>
+                    <strong>Adding to @requested.Title</strong>
+                    <p>This post will join the project's diary.</p>
+                    <button type="button" class="btn btn-link" @onclick="OpenProjects" disabled="@_isSubmitting">Change</button>
+                </div>
+            </div>
+        }
+
+        <div class="composer-field">
+            <label for="post-title">Title</label>
+            <input id="post-title" @ref="_title" class="form-control" data-testid="create-post-title"
+                   @bind="newPost.Title" @bind:after="TitleChangedAsync" maxlength="100" disabled="@_isSubmitting"
+                   required aria-invalid="@(_titleMissing ? "true" : null)" aria-describedby="@(_titleMissing ? "title-error" : null)" />
+            @if (_titleMissing)
+            {
+                <div id="title-error" class="validation-message">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Give the post a title.
                 </div>
             }
-
-            <EditForm Model="@newPost" OnValidSubmit="HandleSubmit" data-testid="create-post-form" class="form-grid">
-                <DataAnnotationsValidator />
-                <ValidationSummary class="text-danger small mb-0" />
-
-                <div>
-                    <label for="post-title" class="form-label">Title</label>
-                    <InputText id="post-title"
-                               class="form-control"
-                               data-testid="create-post-title"
-                               @bind-Value="newPost.Title"
-                               @bind-Value:after="PersistDraftAsync"
-                               disabled="@_isSubmitting"
-                               placeholder="e.g. Red cloak glazing study" />
+        </div>
+        <div class="composer-field">
+            <label for="post-content">What did you do?</label>
+            <span id="story-hint">The paint mix, the order you worked in, or what went wrong.</span>
+            <textarea id="post-content" @ref="_story" class="form-control" data-testid="create-post-content" rows="5"
+                      @bind="newPost.Content" @bind:after="StoryChangedAsync" maxlength="4000" disabled="@_isSubmitting"
+                      required aria-invalid="@(_storyMissing ? "true" : null)" aria-describedby="@(_storyMissing ? "story-hint story-error" : "story-hint")"></textarea>
+            @if (_storyMissing)
+            {
+                <div id="story-error" class="validation-message">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Add a sentence about what you did.
                 </div>
+            }
+        </div>
 
-                <div>
-                    <label for="post-content" class="form-label">Content</label>
-                    <InputTextArea id="post-content"
-                                   class="form-control"
-                                   rows="8"
-                                   data-testid="create-post-content"
-                                   @bind-Value="newPost.Content"
-                                   @bind-Value:after="PersistDraftAsync"
-                                   disabled="@_isSubmitting"
-                                   placeholder="What did you paint, what changed, and what would you do differently next time?" />
+        <div class="composer-field">
+            <label for="post-question">What would you like feedback on? <small>optional</small></label>
+            <textarea id="post-question" class="form-control" rows="2" maxlength="200" data-testid="create-post-question"
+                      @bind="newPost.FeedbackQuestion" @bind:after="PersistDraftAsync" disabled="@_isSubmitting"></textarea>
+        </div>
+        <div class="composer-field">
+            <label for="post-inspiration">Inspired by <small>optional</small></label>
+            <span id="inspiration-hint">A painter, a teacher or a tutorial.</span>
+            <input id="post-inspiration" class="form-control" maxlength="120" data-testid="create-post-inspiration"
+                   aria-describedby="inspiration-hint" @bind="newPost.InspiredBy" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" />
+        </div>
+
+        <div class="composer-folds">
+            <button type="button" class="composer-toggle" data-testid="create-post-recipe-toggle"
+                    aria-controls="post-recipe" aria-expanded="@Expanded(_recipeOpen)" @onclick="() => _recipeOpen = !_recipeOpen">
+                <i class="bi bi-brush" aria-hidden="true"></i>
+                <span><strong>Paint recipe</strong>@(_recipeOpen ? "Fill in what you remember. Every line is optional." : RecipeSummary)</span>
+                <i class="bi @Chevron(_recipeOpen)" aria-hidden="true"></i>
+            </button>
+            <div id="post-recipe" class="composer-fold" hidden="@(!_recipeOpen)" data-testid="create-post-recipe-fields">
+                <div class="composer-field">
+                    <label for="post-paints-used">Paints and materials</label>
+                    <textarea id="post-paints-used" @ref="_paints" class="form-control" data-testid="create-post-paints-used"
+                              @bind="newPost.PaintsUsed" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" rows="2" maxlength="2000"></textarea>
                 </div>
-
-                <div class="recipe-fieldset" data-testid="create-post-recipe-fields">
-                    <div>
-                        <label for="post-miniature" class="form-label">Miniature</label>
-                        <InputText id="post-miniature"
-                                   class="form-control"
-                                   data-testid="create-post-miniature"
-                                   @bind-Value="newPost.MiniatureName"
-                                   @bind-Value:after="PersistDraftAsync"
-                                   disabled="@_isSubmitting"
-                                   placeholder="e.g. Stormcast Liberator" />
+                <div class="composer-field">
+                    <label for="post-techniques">Techniques</label>
+                    <input id="post-techniques" class="form-control" data-testid="create-post-techniques"
+                           @bind="newPost.Techniques" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" maxlength="1000" />
+                </div>
+                <div class="recipe-pair">
+                    <div class="composer-field">
+                        <label for="post-miniature">Miniature</label>
+                        <input id="post-miniature" class="form-control" data-testid="create-post-miniature"
+                               @bind="newPost.MiniatureName" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" maxlength="120" />
                     </div>
-
-                    <div>
-                        <label for="post-difficulty" class="form-label">Difficulty</label>
-                        <InputText id="post-difficulty"
-                                   class="form-control"
-                                   data-testid="create-post-difficulty"
-                                   @bind-Value="newPost.Difficulty"
-                                   @bind-Value:after="PersistDraftAsync"
-                                   disabled="@_isSubmitting"
-                                   placeholder="Beginner, intermediate, display" />
-                    </div>
-
-                    <div>
-                        <label for="post-time-spent" class="form-label">Time spent</label>
-                        <InputText id="post-time-spent"
-                                   class="form-control"
-                                   data-testid="create-post-time-spent"
-                                   @bind-Value="newPost.TimeSpent"
-                                   @bind-Value:after="PersistDraftAsync"
-                                   disabled="@_isSubmitting"
-                                   placeholder="e.g. 6 hours" />
-                    </div>
-
-                    <div>
-                        <label for="post-techniques" class="form-label">Techniques</label>
-                        <InputTextArea id="post-techniques"
-                                       class="form-control"
-                                       rows="3"
-                                       data-testid="create-post-techniques"
-                                       @bind-Value="newPost.Techniques"
-                                       @bind-Value:after="PersistDraftAsync"
-                                       disabled="@_isSubmitting"
-                                       placeholder="Layering, glazing, edge highlights..." />
-                    </div>
-
-                    <div>
-                        <label for="post-paints-used" class="form-label">Paints used</label>
-                        <InputTextArea id="post-paints-used"
-                                       class="form-control"
-                                       rows="4"
-                                       data-testid="create-post-paints-used"
-                                       @bind-Value="newPost.PaintsUsed"
-                                       @bind-Value:after="PersistDraftAsync"
-                                       disabled="@_isSubmitting"
-                                       placeholder="Citadel Mephiston Red, Vallejo Ice Yellow..." />
+                    <div class="composer-field">
+                        <label for="post-time-spent">Time spent</label>
+                        <input id="post-time-spent" class="form-control" data-testid="create-post-time-spent"
+                               @bind="newPost.TimeSpent" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" maxlength="80" />
                     </div>
                 </div>
+                <div class="composer-field">
+                    <label for="post-difficulty">Difficulty</label>
+                    <span id="difficulty-hint">Your own words, such as beginner or display.</span>
+                    <input id="post-difficulty" class="form-control" data-testid="create-post-difficulty" aria-describedby="difficulty-hint"
+                           @bind="newPost.Difficulty" @bind:after="PersistDraftAsync" disabled="@_isSubmitting" maxlength="40" />
+                </div>
+            </div>
 
-                <div class="project-fieldset" data-testid="create-post-project-fields">
-                    <div>
-                        <label for="post-project" class="form-label">Hobby project</label>
-                        <InputSelect TValue="int?"
-                                     id="post-project"
-                                     class="form-select"
-                                     data-testid="create-post-project"
-                                     @bind-Value="newPost.ProjectId"
-                                     @bind-Value:after="ProjectSelectionChangedAsync"
-                                     disabled="@(_isSubmitting || _projectsLoading)">
+            @if (!IsEditing)
+            {
+                <button type="button" class="composer-toggle" data-testid="create-post-project-toggle"
+                        aria-controls="post-project-fold" aria-expanded="@Expanded(_projectOpen)" @onclick="() => _projectOpen = !_projectOpen">
+                    <i class="bi bi-images" aria-hidden="true"></i>
+                    <span><strong>Hobby project</strong>@(_projectOpen ? "The post joins the project's diary and still shows in the feed." : SelectedProject?.Title ?? "No project")</span>
+                    <i class="bi @Chevron(_projectOpen)" aria-hidden="true"></i>
+                </button>
+                <div id="post-project-fold" class="composer-fold" hidden="@(!_projectOpen)" data-testid="create-post-project-fields">
+                    @if (_projectsLoading)
+                    {
+                        <span role="status" data-testid="create-post-projects-loading">Loading your projects…</span>
+                    }
+                    else if (_projectsFailed)
+                    {
+                        <div class="composer-notice composer-notice--warning" role="alert" data-testid="create-post-project-message">
+                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                            Projects didn't load. You can still publish without a project.
+                        </div>
+                    }
+                    <div class="composer-field">
+                        <label for="post-project">Project</label>
+                        <select id="post-project" @ref="_projectSelect" class="form-select" data-testid="create-post-project"
+                                @bind="newPost.ProjectId" @bind:after="ProjectSelectionChangedAsync" disabled="@(_isSubmitting || _projectsLoading)">
                             <option value="">No project</option>
                             @foreach (var project in _availableProjects)
                             {
-                                <option value="@project.Id">@project.Title (@FormatProjectStatus(project.Status))</option>
+                                <option value="@project.Id">@project.Title</option>
                             }
-                        </InputSelect>
-                        <div class="form-text">Posts are ordinary updates; selecting a project also adds this one to its diary.</div>
+                        </select>
                     </div>
-
                     @if (newPost.ProjectId.HasValue)
                     {
-                        <div>
-                            <label for="post-milestone" class="form-label">Milestone label <span class="text-muted">(optional)</span></label>
-                            <InputText id="post-milestone"
-                                       class="form-control"
-                                       data-testid="create-post-milestone"
-                                       @bind-Value="newPost.MilestoneLabel"
-                                       @bind-Value:after="PersistDraftAsync"
-                                       maxlength="@HobbyProjectRules.MaxMilestoneLabelLength"
-                                       disabled="@_isSubmitting"
-                                       placeholder="e.g. First squad complete" />
-                            <div class="form-text">Use this only when the update marks a meaningful checkpoint.</div>
+                        <div class="composer-field">
+                            <label for="post-milestone">Milestone <span>optional</span></label>
+                            <span id="milestone-hint">Only when this update marks a step worth naming.</span>
+                            <input id="post-milestone" class="form-control" data-testid="create-post-milestone" aria-describedby="milestone-hint"
+                                   @bind="newPost.MilestoneLabel" @bind:after="PersistDraftAsync" disabled="@_isSubmitting"
+                                   maxlength="@HobbyProjectRules.MaxMilestoneLabelLength" />
                         </div>
                     }
-                </div>
-
-                @if (_projectsLoading)
-                {
-                    <p class="inline-note mb-0" role="status" data-testid="create-post-projects-loading">Loading your projects...</p>
-                }
-                else if (!string.IsNullOrWhiteSpace(_projectSelectionMessage))
-                {
-                    <div class="status-panel @(_requestedProjectUnavailable ? "status-panel--warning" : "status-panel--info")"
-                         role="@(_requestedProjectUnavailable ? "alert" : "status")"
-                         data-testid="create-post-project-message">
-                        <div class="status-panel__icon"><i class="bi bi-images" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Project selection</div>
-                            <p class="status-panel__text mb-2">@_projectSelectionMessage</p>
-                            @if (_requestedProjectUnavailable)
-                            {
-                                <button type="button"
-                                        class="btn btn-outline-secondary btn-sm"
-                                        data-testid="create-post-without-project"
-                                        @onclick="ContinueWithoutRequestedProjectAsync">
-                                    Continue without a project
-                                </button>
-                            }
-                        </div>
-                    </div>
-                }
-
-                <div class="tag-composer">
-                    <label for="post-tags" class="form-label">Tags</label>
-                    <input id="post-tags"
-                           class="form-control"
-                           data-testid="create-post-tags"
-                           value="@tagInput"
-                           @oninput="OnTagsInputAsync"
-                           disabled="@_isSubmitting"
-                           autocomplete="off"
-                           placeholder="glazing, nmm, osl" />
-                    <div class="form-text">Comma-separated technique tags. Up to @TagRules.MaxTagsPerPost tags.</div>
-
-                    @if (_tagSuggestionsLoading)
-                    {
-                        <div class="tag-suggestions tag-suggestions--loading" data-testid="create-post-tag-suggestions-loading">
-                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-                            <span>Finding matching tags...</span>
-                        </div>
-                    }
-                    else if (_tagSuggestions.Count > 0)
-                    {
-                        <div class="tag-suggestions" data-testid="create-post-tag-suggestions">
-                            @foreach (var suggestion in _tagSuggestions)
-                            {
-                                <button type="button"
-                                        class="tag-suggestion"
-                                        data-testid="create-post-tag-suggestion"
-                                        @onclick="@(() => ChooseTagSuggestionAsync(suggestion))"
-                                        disabled="@_isSubmitting">
-                                    <span>#@suggestion.Name</span>
-                                    <small>@suggestion.PostCount.ToString("N0", CultureInfo.InvariantCulture) posts</small>
-                                </button>
-                            }
-                        </div>
-                    }
-                    else if (!string.IsNullOrWhiteSpace(_tagSuggestionMessage))
-                    {
-                        <p class="inline-note mb-0 mt-2" data-testid="create-post-tag-suggestion-message">@_tagSuggestionMessage</p>
-                    }
-                </div>
-
-                <div>
-                    <label for="post-images" class="form-label">Images</label>
-                    <div class="composer-upload" data-testid="create-post-upload-zone">
-                        <InputFile id="post-images"
-                                   @ref="_imageInput"
-                                   class="composer-upload__input"
-                                   data-testid="create-post-images"
-                                   OnChange="OnFilesSelected"
-                                   disabled="@_isSubmitting"
-                                   multiple />
-                        <div class="composer-upload__body">
-                            <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-                            <div>
-                                <strong>Add miniature photos</strong>
-                                <span>Choose up to @PostImageUploadRules.MaxImagesPerPost @PostImageUploadRules.AllowedContentTypesLabel images, @MaxUploadMegabytes MB each.</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                @if (selectedImages.Count > 0)
-                {
-                    <div class="image-queue" data-testid="create-post-image-queue">
-                        <div class="image-queue__header">
-                            <div>
-                                <div class="inline-note fw-semibold">Image queue</div>
-                                <p class="inline-note mb-0">The first valid image becomes the feed card cover.</p>
-                            </div>
-                            <span class="@ImageQueueCountClass" data-testid="create-post-image-count">@selectedImages.Count / @PostImageUploadRules.MaxImagesPerPost</span>
-                        </div>
-
-                        @foreach (var image in selectedImages.Select((value, index) => new { value, index }))
-                        {
-                            <article @key="image.value" class="@GetImageCardClass(image.value)" data-testid="create-post-image-card">
-                                <div class="image-card__preview">
-                                    @if (!string.IsNullOrWhiteSpace(image.value.PreviewUrl))
-                                    {
-                                        <img src="@image.value.PreviewUrl" @onerror="() => PreviewFailedAsync(image.value)" alt="Selected image preview" data-testid="create-post-image-preview" />
-                                    }
-                                    else
-                                    {
-                                        <i class="bi bi-file-image" aria-hidden="true"></i>
-                                    }
-                                </div>
-                                <div class="image-card__body">
-                                    <div class="image-card__title-row">
-                                        <strong>@image.value.File.Name</strong>
-                                        @if (image.index == 0 && image.value.IsValid)
-                                        {
-                                            <span class="badge text-bg-success">Cover</span>
-                                        }
-                                    </div>
-                                    <div class="image-card__meta">@FormatFileSize(image.value.File.Size) · @FormatContentType(image.value.File.ContentType)</div>
-                                    <div class="@GetImageStatusClass(image.value)" data-testid="create-post-image-status">
-                                        @if (image.value.IsValid)
-                                        {
-                                            <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                                            <span>Ready to upload</span>
-                                        }
-                                        else
-                                        {
-                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-                                            <span>@image.value.ValidationMessage</span>
-                                        }
-                                    </div>
-                                </div>
-                                <div class="image-card__actions" aria-label="Image ordering">
-                                    <button type="button"
-                                            class="btn btn-outline-secondary btn-sm"
-                                            data-testid="create-post-image-move-up"
-                                            aria-label="Move image earlier"
-                                            @onclick="@(() => MoveImage(image.value, -1))"
-                                            disabled="@(_isSubmitting || image.index == 0)">
-                                        <i class="bi bi-arrow-up" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-outline-secondary btn-sm"
-                                            data-testid="create-post-image-move-down"
-                                            aria-label="Move image later"
-                                            @onclick="@(() => MoveImage(image.value, 1))"
-                                            disabled="@(_isSubmitting || image.index == selectedImages.Count - 1)">
-                                        <i class="bi bi-arrow-down" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button"
-                                            class="btn btn-outline-danger btn-sm"
-                                            data-testid="create-post-image-remove"
-                                            aria-label="Remove image"
-                                            @onclick="@(() => RemoveImage(image.value))"
-                                            disabled="@_isSubmitting">
-                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                            </article>
-                        }
-                    </div>
-                }
-
-                @if (HasUploadIssues)
-                {
-                    <div class="status-panel status-panel--warning" role="alert" data-testid="create-post-upload-warning">
-                        <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Check the image queue</div>
-                            <p class="status-panel__text mb-0">Resolve image warnings before publishing this post.</p>
-                        </div>
-                    </div>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(_publishState))
-                {
-                    <div class="status-panel status-panel--info" aria-live="polite" data-testid="create-post-publishing-state">
-                        <div class="status-panel__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Publishing post</div>
-                            <p class="status-panel__text mb-0">@_publishState</p>
-                        </div>
-                    </div>
-                }
-
-                <div class="composer-actions">
-                    <button type="submit" class="btn btn-primary" data-testid="create-post-submit" disabled="@PublishDisabled">
-                        @(_isSubmitting ? "Publishing..." : "Publish post")
-                    </button>
-                    @if (HasDraftContent)
-                    {
-                        <button type="button" class="btn btn-outline-secondary" data-testid="create-post-discard-draft-inline" @onclick="DiscardDraftAsync" disabled="@_isSubmitting">Discard draft</button>
-                    }
-                    <button type="button" class="btn btn-outline-secondary" data-testid="create-post-cancel" @onclick="Cancel" disabled="@_isSubmitting">Cancel</button>
-                </div>
-            </EditForm>
-
-            @if (!string.IsNullOrEmpty(errorMessage))
-            {
-                <div class="status-panel status-panel--error mt-3" data-testid="create-post-error">
-                    <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Post creation failed</div>
-                        <p class="status-panel__text mb-0">@errorMessage</p>
-                    </div>
                 </div>
             }
-        </section>
 
-        <section class="surface-card composer-preview-panel">
-            <SectionHeader Eyebrow="Preview"
-                           Title="How it will read"
-                           Description="A quick check for clarity before you publish."
-                           TitleTag="h2"
-                           TitleClass="section-heading__title h3 mb-0"
-                           SectionName="Composer Preview" />
-
-            <div class="form-grid">
-                <div class="preview-post-card" data-testid="create-post-live-preview">
-                    <div class="preview-post-card__media">
-                        @if (CoverPreviewUrl is not null)
+            <button type="button" class="composer-toggle" data-testid="create-post-tags-toggle"
+                    aria-controls="post-tags-fold" aria-expanded="@Expanded(_tagsOpen)" @onclick="ToggleTags">
+                <i class="bi bi-hash" aria-hidden="true"></i>
+                <span><strong>Tags</strong>@(_tagsOpen || TagSummary.Length == 0 ? "Up to 10. Type one and press Enter." : TagSummary)</span>
+                <i class="bi @Chevron(_tagsOpen)" aria-hidden="true"></i>
+            </button>
+            <div id="post-tags-fold" class="composer-fold" hidden="@(!_tagsOpen)">
+                @if (newPost.Tags.Count > 0)
+                {
+                    <div class="tag-chips">
+                        @foreach (var tag in newPost.Tags)
                         {
-                            <img src="@CoverPreviewUrl" alt="Post preview image" />
-                        }
-                        else
-                        {
-                            <div class="preview-post-card__placeholder">
-                                <i class="bi bi-image" aria-hidden="true"></i>
-                                <span>Add a valid image to see the feed cover framing.</span>
-                            </div>
+                            <button @key="tag" type="button" data-testid="create-post-tag-chip" disabled="@_isSubmitting"
+                                    aria-label="Remove #@tag" @onclick="() => RemoveTagAsync(tag)">
+                                #@tag <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
                         }
                     </div>
-
-                    <div class="preview-post-card__body">
-                        <div class="preview-post-card__eyebrow">Post card preview</div>
-                        <h3 class="preview-post-card__title">@PreviewTitle</h3>
-                        <p class="preview-post-card__snippet">@PreviewSnippet</p>
-
-                        @if (HasRecipePreview)
-                        {
-                            <div class="preview-post-card__recipe" data-testid="create-post-recipe-preview">
-                                @if (!string.IsNullOrWhiteSpace(newPost.MiniatureName))
-                                {
-                                    <span><strong>Miniature</strong>@newPost.MiniatureName</span>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(newPost.Difficulty))
-                                {
-                                    <span><strong>Difficulty</strong>@newPost.Difficulty</span>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(newPost.TimeSpent))
-                                {
-                                    <span><strong>Time</strong>@newPost.TimeSpent</span>
-                                }
-                            </div>
-                        }
-
-                        @if (ParsedTags.Count > 0)
-                        {
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach (var tag in ParsedTags)
-                                {
-                                    <span class="badge tag-badge">#@tag</span>
-                                }
-                            </div>
-                        }
-                    </div>
-                </div>
-
-                <div class="preview-summary">
-                    <div class="inline-note fw-semibold mb-2">Readiness</div>
-                    <div class="readiness-list" data-testid="create-post-readiness">
-                        <span class="@GetReadinessClass(!string.IsNullOrWhiteSpace(newPost.Title))"><i class="bi bi-check2" aria-hidden="true"></i> Title</span>
-                        <span class="@GetReadinessClass(!string.IsNullOrWhiteSpace(newPost.Content))"><i class="bi bi-check2" aria-hidden="true"></i> Story</span>
-                        <span class="@GetReadinessClass(ParsedTags.Count > 0)"><i class="bi bi-check2" aria-hidden="true"></i> Tags</span>
-                        <span class="@GetReadinessClass(selectedImages.Any(image => image.IsValid))"><i class="bi bi-check2" aria-hidden="true"></i> Images</span>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="inline-note fw-semibold mb-2">Tag preview</div>
-                    @if (ParsedTags.Count > 0)
+                }
+                <div class="composer-field tag-input">
+                    <label for="post-tags">Add a tag</label>
+                    <input id="post-tags" @ref="_tagField" class="form-control" data-testid="create-post-tags"
+                           autocomplete="off" value="@tagInput" @oninput="OnTagsInputAsync" @onkeydown="OnTagKeyAsync"
+                           disabled="@(_isSubmitting || newPost.Tags.Count >= TagRules.MaxTagsPerPost)" />
+                    @if (_tagSuggestionsLoading)
                     {
-                        <div class="d-flex flex-wrap gap-2 mt-2" data-testid="create-post-tags-preview">
-                            @foreach (var tag in ParsedTags)
+                        <span role="status" data-testid="create-post-tag-suggestions-loading">Finding matching tags…</span>
+                    }
+                    @if (_tagSuggestionMessage is not null)
+                    {
+                        <span role="status" data-testid="create-post-tag-suggestion-message">@_tagSuggestionMessage</span>
+                    }
+                    @if (ShowSuggestions)
+                    {
+                        <div class="composer-suggestions" data-testid="create-post-tag-suggestions">
+                            @foreach (var suggestion in _tagSuggestions)
                             {
-                                <span class="badge text-bg-secondary" data-testid="create-post-tag-chip">#@tag</span>
+                                <button type="button" data-testid="create-post-tag-suggestion"
+                                        @onmousedown:preventDefault @onclick="() => AddTagAsync(suggestion.Name)">
+                                    <strong>#@suggestion.Name</strong>
+                                    <span>@suggestion.PostCount @(suggestion.PostCount == 1 ? "post" : "posts")</span>
+                                </button>
+                            }
+                            @if (CanCreateTag)
+                            {
+                                <button type="button" data-testid="create-post-new-tag" @onmousedown:preventDefault @onclick="() => AddTagAsync(tagInput)">
+                                    <strong>#@CurrentTag</strong><span>new tag</span>
+                                </button>
                             }
                         </div>
-                    }
-                    else
-                    {
-                        <p class="inline-note mb-0">Tags help people find your technique faster.</p>
-                    }
-                </div>
-
-                <div>
-                    <div class="inline-note fw-semibold mb-2">Image order</div>
-                    @if (selectedImages.Count > 0)
-                    {
-                        <div class="preview-grid">
-                            @foreach (var image in selectedImages.Where(image => image.IsValid && image.PreviewUrl is not null))
-                            {
-                                <div class="preview-frame">
-                                    <img src="@image.PreviewUrl"
-                                         alt="Selected image preview"
-                                         data-testid="create-post-image-preview" />
-                                </div>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <p class="inline-note mb-0">Upload one or more images to create an image-first post card.</p>
                     }
                 </div>
             </div>
-        </section>
+        </div>
+
+        @if (_isSubmitting)
+        {
+            <div role="status" class="publish-progress" data-testid="create-post-publishing-state">
+                <strong>@ProgressLabel</strong>
+                <div class="progress-track" role="progressbar" aria-label="@ProgressLabel"></div>
+                <span>Keep this page open until it finishes.</span>
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="composer-notice composer-notice--error" data-testid="create-post-error" role="alert" tabindex="-1" @ref="_error">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                    <strong>@(IsEditing ? "Your changes weren't saved" : "Your post wasn't published")</strong>
+                    <p>@errorMessage</p>
+                    <button type="submit" class="btn btn-outline-secondary" disabled="@PublishDisabled">Try again</button>
+                </div>
+            </div>
+        }
     </div>
-</div>
 
-@code {
-    protected override string DraftPrefix => "minipainterhub.createPostDraft";
-    private const int TagSuggestionPageSize = 6;
-
-    private CreatePostDto newPost = new();
-    private IReadOnlyList<HobbyProjectSummaryDto> _availableProjects = Array.Empty<HobbyProjectSummaryDto>();
-    private readonly List<ComposerImageFile> selectedImages = new();
-    private IReadOnlyList<SearchTagResultDto> _tagSuggestions = Array.Empty<SearchTagResultDto>();
-    private string tagInput = string.Empty;
-    private string errorMessage = string.Empty;
-    private string? _publishState;
-    private string? _tagSuggestionMessage;
-    private InputFile? _imageInput;
-    private bool _preparingPreviews;
-    private int _selectionVersion;
-    private bool _isSubmitting;
-    private bool _draftWasRestored;
-    private bool _tagSuggestionsLoading;
-    private bool _projectsLoading;
-    private bool _requestedProjectUnavailable;
-    private string? _projectSelectionMessage;
-    private int _tagSearchVersion;
-    private CancellationTokenSource? _tagSuggestionCts;
-
-    [SupplyParameterFromQuery(Name = "projectId")]
-    public int? RequestedProjectId { get; set; }
-
-    private static long MaxUploadMegabytes => PostImageUploadRules.MaxUploadBytes / 1024 / 1024;
-    private bool HasUploadIssues => selectedImages.Any(image => !image.IsValid);
-    private bool PublishDisabled => _isSubmitting || _preparingPreviews || HasUploadIssues || _requestedProjectUnavailable;
-    private bool HasDraftContent =>
-        !string.IsNullOrWhiteSpace(newPost.Title)
-        || !string.IsNullOrWhiteSpace(newPost.Content)
-        || !string.IsNullOrWhiteSpace(newPost.MiniatureName)
-        || !string.IsNullOrWhiteSpace(newPost.PaintsUsed)
-        || !string.IsNullOrWhiteSpace(newPost.Techniques)
-        || !string.IsNullOrWhiteSpace(newPost.Difficulty)
-        || !string.IsNullOrWhiteSpace(newPost.TimeSpent)
-        || !string.IsNullOrWhiteSpace(tagInput)
-        || newPost.ProjectId.HasValue
-        || !string.IsNullOrWhiteSpace(newPost.MilestoneLabel);
-    private bool HasRecipePreview =>
-        !string.IsNullOrWhiteSpace(newPost.MiniatureName)
-        || !string.IsNullOrWhiteSpace(newPost.Difficulty)
-        || !string.IsNullOrWhiteSpace(newPost.TimeSpent);
-    private string? CoverPreviewUrl => selectedImages.FirstOrDefault(image => image.IsValid)?.PreviewUrl;
-    private string ImageQueueCountClass => selectedImages.Count > PostImageUploadRules.MaxImagesPerPost
-        ? "badge text-bg-warning"
-        : "badge text-bg-secondary";
-
-    private List<string> ParsedTags => tagInput
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Where(tag => !string.IsNullOrWhiteSpace(tag))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .Take(TagRules.MaxTagsPerPost)
-        .ToList();
-    private string PreviewTitle => string.IsNullOrWhiteSpace(newPost.Title) ? "Your post title will appear here" : newPost.Title.Trim();
-    private string PreviewSnippet
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(newPost.Content))
+    <div class="composer-submit">
+        <button type="submit" class="btn btn-primary" data-testid="create-post-submit" disabled="@PublishDisabled">
+            @if (IsEditing)
             {
-                return "Use the content field to preview how the first lines of your update will read in the feed.";
+                @(_isSubmitting ? "Saving…" : "Save changes")
             }
-
-            var snippet = newPost.Content.Trim();
-            return snippet.Length > 160 ? $"{snippet[..157]}..." : snippet;
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await RestoreDraftAsync();
-            await LoadProjectsAsync();
-        }
-    }
-
-    private async Task LoadProjectsAsync()
-    {
-        _projectsLoading = true;
-        _projectSelectionMessage = null;
-        try
-        {
-            var result = await HobbyProjectService.GetMineAsync(new HobbyProjectQueryDto
+            else if (_isSubmitting)
             {
-                IncludeArchived = true,
-                PageNumber = 1,
-                PageSize = HobbyProjectRules.MaxProjectsPerOwner
-            });
-
-            _availableProjects = result.Success && result.Value is not null
-                ? result.Value.Items.Where(project => !project.IsArchived && !project.IsHidden).ToList()
-                : Array.Empty<HobbyProjectSummaryDto>();
-
-            if (RequestedProjectId.HasValue)
-            {
-                var requested = _availableProjects.FirstOrDefault(project => project.Id == RequestedProjectId.Value);
-                if (requested is null)
-                {
-                    newPost.ProjectId = null;
-                    newPost.MilestoneLabel = null;
-                    _requestedProjectUnavailable = true;
-                    _projectSelectionMessage = "The requested project is unavailable. Choose another project or explicitly continue without one.";
-                }
-                else
-                {
-                    newPost.ProjectId = requested.Id;
-                    _requestedProjectUnavailable = false;
-                    _projectSelectionMessage = $"This update will be added to {requested.Title}.";
-                    await PersistDraftAsync();
-                }
-            }
-            else if (newPost.ProjectId.HasValue && _availableProjects.All(project => project.Id != newPost.ProjectId.Value))
-            {
-                newPost.ProjectId = null;
-                newPost.MilestoneLabel = null;
-                _projectSelectionMessage = "A project saved in this draft is no longer available, so the selection was cleared.";
-            }
-            else if (!result.Success)
-            {
-                _projectSelectionMessage = "Projects are unavailable right now. You can still publish a standalone post.";
-            }
-        }
-        catch
-        {
-            _availableProjects = Array.Empty<HobbyProjectSummaryDto>();
-            if (RequestedProjectId.HasValue)
-            {
-                _requestedProjectUnavailable = true;
-                _projectSelectionMessage = "The requested project could not be verified. Choose another project or explicitly continue without one.";
+                <text>Publishing…</text>
             }
             else
             {
-                _projectSelectionMessage = "Projects are unavailable right now. You can still publish a standalone post.";
+                <text>Publish<span class="desktop-only"> post</span></text>
             }
-        }
-        finally
-        {
-            _projectsLoading = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task ProjectSelectionChangedAsync()
-    {
-        _requestedProjectUnavailable = false;
-        _projectSelectionMessage = newPost.ProjectId.HasValue
-            ? $"This update will be added to {_availableProjects.FirstOrDefault(project => project.Id == newPost.ProjectId.Value)?.Title ?? "the selected project"}."
-            : null;
-        if (!newPost.ProjectId.HasValue)
-        {
-            newPost.MilestoneLabel = null;
-        }
-
-        await PersistDraftAsync();
-    }
-
-    private async Task ContinueWithoutRequestedProjectAsync()
-    {
-        RequestedProjectId = null;
-        newPost.ProjectId = null;
-        newPost.MilestoneLabel = null;
-        _requestedProjectUnavailable = false;
-        _projectSelectionMessage = null;
-        await PersistDraftAsync();
-    }
-
-    private async Task OnTagsInputAsync(ChangeEventArgs args)
-    {
-        tagInput = args.Value?.ToString() ?? string.Empty;
-        await PersistDraftAsync();
-        await RefreshTagSuggestionsAsync();
-    }
-
-    private async Task RefreshTagSuggestionsAsync()
-    {
-        var token = GetActiveTagToken();
-        var searchVersion = ++_tagSearchVersion;
-        _tagSuggestionCts?.Cancel();
-        _tagSuggestionCts?.Dispose();
-        _tagSuggestionCts = new CancellationTokenSource();
-        var cancellationToken = _tagSuggestionCts.Token;
-        _tagSuggestionMessage = null;
-
-        if (token.Length < 2)
-        {
-            _tagSuggestions = Array.Empty<SearchTagResultDto>();
-            _tagSuggestionsLoading = false;
-            return;
-        }
-
-        _tagSuggestionsLoading = true;
-        StateHasChanged();
-
-        try
-        {
-            await Task.Delay(300, cancellationToken);
-            var result = await SearchService.SearchTagsAsync(token, 1, TagSuggestionPageSize, cancellationToken);
-            if (searchVersion != _tagSearchVersion)
-            {
-                return;
-            }
-
-            _tagSuggestions = result.Success && result.Value is not null
-                ? result.Value.Items
-                    .Where(tag => !ParsedTags.Contains(tag.Name, StringComparer.OrdinalIgnoreCase))
-                    .Take(TagSuggestionPageSize)
-                    .ToList()
-                : Array.Empty<SearchTagResultDto>();
-            _tagSuggestionMessage = result.Success ? null : "Suggestions are unavailable. You can still type tags manually.";
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch
-        {
-            if (searchVersion == _tagSearchVersion)
-            {
-                _tagSuggestions = Array.Empty<SearchTagResultDto>();
-                _tagSuggestionMessage = "Suggestions are unavailable. You can still type tags manually.";
-            }
-        }
-        finally
-        {
-            if (searchVersion == _tagSearchVersion)
-            {
-                _tagSuggestionsLoading = false;
-            }
-        }
-    }
-
-    private async Task ChooseTagSuggestionAsync(SearchTagResultDto suggestion)
-    {
-        var parts = tagInput.Split(',', StringSplitOptions.TrimEntries).ToList();
-        if (parts.Count == 0)
-        {
-            parts.Add(suggestion.Name);
-        }
-        else
-        {
-            parts[^1] = suggestion.Name;
-        }
-
-        tagInput = string.Join(", ", parts
-            .Where(tag => !string.IsNullOrWhiteSpace(tag))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(TagRules.MaxTagsPerPost));
-        _tagSuggestions = Array.Empty<SearchTagResultDto>();
-        _tagSuggestionMessage = null;
-        await PersistDraftAsync();
-    }
-
-    private string GetActiveTagToken()
-    {
-        var lastComma = tagInput.LastIndexOf(',');
-        var token = lastComma >= 0 ? tagInput[(lastComma + 1)..] : tagInput;
-        return token.Trim();
-    }
-
-    private async Task OnFilesSelected(InputFileChangeEventArgs e)
-    {
-        var version = ++_selectionVersion;
-        _preparingPreviews = true;
-        var previous = selectedImages.ToArray();
-        selectedImages.Clear();
-        errorMessage = string.Empty;
-        var files = e.GetMultipleFiles(Math.Max(e.FileCount, PostImageUploadRules.MaxImagesPerPost));
-        var eligible = files.Select(file => ResolveImageValidationMessage(file, 0) is null).ToArray();
-        try
-        {
-            var urls = await JS.InvokeAsync<string?[]>("domHelpers.createPhotoPreviews", _imageInput?.Element, eligible);
-            var selection = files.Select((file, index) => new ComposerImageFile(file, urls?[index])).ToList();
-            if (version != _selectionVersion)
-            {
-                await ReleasePreviewsAsync(selection);
-                return;
-            }
-
-            selectedImages.AddRange(selection);
-            ValidateSelectedImages();
-        }
-        catch (JSException) when (version == _selectionVersion)
-        {
-            selectedImages.AddRange(files.Select(file => new ComposerImageFile(file, null) { PreviewFailed = true }));
-            ValidateSelectedImages();
-        }
-        finally
-        {
-            if (version == _selectionVersion)
-            {
-                _preparingPreviews = false;
-            }
-            await ReleasePreviewsAsync(previous);
-        }
-    }
-
-    private async Task HandleSubmit()
-    {
-        if (!await IsCurrentOwnerAsync() || PublishDisabled)
-        {
-            return;
-        }
-
-        _isSubmitting = true;
-        errorMessage = "";
-        _publishState = selectedImages.Count > 0 ? "Preparing selected images..." : "Publishing text and recipe details...";
-        try
-        {
-            var selectedProjectId = newPost.ProjectId;
-            newPost.Tags = ParsedTags.ToList();
-            if (selectedImages.Count > 0)
-            {
-                _publishState = "Uploading images and publishing post...";
-                using var content = BuildMultipartContent(selectedImages);
-                var created = await PostService.CreateWithImageAsync(content, DraftOwner);
-                await ClearDraftAsync();
-                NavigateAfterPublish(created.Id, selectedProjectId);
-            }
-            else
-            {
-                var created = await PostService.CreateAsync(newPost, DraftOwner);
-                await ClearDraftAsync();
-                NavigateAfterPublish(created.Id, selectedProjectId);
-            }
-        }
-        catch (Exception ex)
-        {
-            errorMessage = selectedImages.Count > 0
-                ? $"{ex.Message} Your photos are still selected. If the connection dropped, check My posts before retrying."
-                : ex.Message;
-        }
-        finally
-        {
-            _isSubmitting = false;
-            _publishState = null;
-        }
-    }
-
-    private MultipartFormDataContent BuildMultipartContent(IEnumerable<ComposerImageFile> images)
-    {
-        var content = new MultipartFormDataContent
-        {
-            { new StringContent(newPost.Title ?? string.Empty), nameof(newPost.Title) },
-            { new StringContent(newPost.Content ?? string.Empty), nameof(newPost.Content) }
-        };
-        AddStringContentIfNotBlank(content, nameof(newPost.MiniatureName), newPost.MiniatureName);
-        AddStringContentIfNotBlank(content, nameof(newPost.PaintsUsed), newPost.PaintsUsed);
-        AddStringContentIfNotBlank(content, nameof(newPost.Techniques), newPost.Techniques);
-        AddStringContentIfNotBlank(content, nameof(newPost.Difficulty), newPost.Difficulty);
-        AddStringContentIfNotBlank(content, nameof(newPost.TimeSpent), newPost.TimeSpent);
-        if (newPost.ProjectId.HasValue)
-        {
-            content.Add(new StringContent(newPost.ProjectId.Value.ToString(CultureInfo.InvariantCulture)), "projectId");
-        }
-        AddStringContentIfNotBlank(content, "milestoneLabel", newPost.MilestoneLabel);
-
-        foreach (var image in images)
-        {
-            var streamContent = new StreamContent(image.File.OpenReadStream(PostImageUploadRules.MaxUploadBytes));
-            streamContent.Headers.ContentType = new MediaTypeHeaderValue(image.File.ContentType);
-            content.Add(streamContent, "images", image.File.Name);
-        }
-
-        foreach (var tag in newPost.Tags)
-        {
-            content.Add(new StringContent(tag), "tags");
-        }
-
-        return content;
-    }
-
-    private async Task RemoveImage(ComposerImageFile image)
-    {
-        selectedImages.Remove(image);
-        ValidateSelectedImages();
-        await ReleasePreviewsAsync([image]);
-    }
-
-    private void MoveImage(ComposerImageFile image, int direction)
-    {
-        var currentIndex = selectedImages.IndexOf(image);
-        var nextIndex = currentIndex + direction;
-        if (currentIndex < 0 || nextIndex < 0 || nextIndex >= selectedImages.Count)
-        {
-            return;
-        }
-
-        selectedImages.RemoveAt(currentIndex);
-        selectedImages.Insert(nextIndex, image);
-        ValidateSelectedImages();
-    }
-
-    private void ValidateSelectedImages()
-    {
-        for (var i = 0; i < selectedImages.Count; i++)
-        {
-            var image = selectedImages[i];
-            image.ValidationMessage = image.PreviewFailed ? "This image could not be displayed. Remove it or select another photo."
-                : ResolveImageValidationMessage(image.File, i);
-        }
-    }
-
-    private static string? ResolveImageValidationMessage(IBrowserFile file, int index)
-    {
-        if (index >= PostImageUploadRules.MaxImagesPerPost)
-        {
-            return $"Remove this extra image. A post can include up to {PostImageUploadRules.MaxImagesPerPost} images.";
-        }
-
-        if (!PostImageUploadRules.IsAllowedContentType(file.ContentType))
-        {
-            return $"Use {PostImageUploadRules.AllowedContentTypesLabel} images.";
-        }
-
-        if (file.Size == 0)
-        {
-            return "This file is empty. Select another photo.";
-        }
-
-        if (file.Size > PostImageUploadRules.MaxUploadBytes)
-        {
-            return $"Keep each image at or below {MaxUploadMegabytes} MB.";
-        }
-
-        return null;
-    }
-
-    private async Task PreviewFailedAsync(ComposerImageFile image)
-    {
-        image.PreviewFailed = true;
-        ValidateSelectedImages();
-        await ReleasePreviewsAsync([image]);
-    }
-
-    private async Task ReleasePreviewsAsync(IEnumerable<ComposerImageFile> images)
-    {
-        foreach (var image in images)
-        {
-            if (image.PreviewUrl is { } url)
-            {
-                image.PreviewUrl = null;
-                await JS.InvokeVoidAsync("URL.revokeObjectURL", url);
-            }
-        }
-    }
-
-    private async Task RestoreDraftAsync()
-    {
-        var draft = await ReadDraftAsync<CreatePostDraft>();
-        if (draft is null || !draft.HasContent)
-        {
-            return;
-        }
-
-        newPost = new CreatePostDto
-        {
-            Title = draft.Title ?? string.Empty,
-            Content = draft.Content ?? string.Empty,
-            MiniatureName = draft.MiniatureName,
-            PaintsUsed = draft.PaintsUsed,
-            Techniques = draft.Techniques,
-            Difficulty = draft.Difficulty,
-            TimeSpent = draft.TimeSpent,
-            ProjectId = draft.ProjectId,
-            MilestoneLabel = draft.MilestoneLabel
-        };
-        tagInput = draft.Tags ?? string.Empty;
-        _draftWasRestored = true;
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private async Task PersistDraftAsync()
-    {
-        if (!HasDraftContent)
-        {
-            await ClearDraftAsync();
-            return;
-        }
-
-        var draft = new CreatePostDraft
-        {
-            Title = newPost.Title,
-            Content = newPost.Content,
-            MiniatureName = newPost.MiniatureName,
-            PaintsUsed = newPost.PaintsUsed,
-            Techniques = newPost.Techniques,
-            Difficulty = newPost.Difficulty,
-            TimeSpent = newPost.TimeSpent,
-            Tags = tagInput,
-            ProjectId = newPost.ProjectId,
-            MilestoneLabel = newPost.MilestoneLabel
-        };
-        await WriteDraftAsync(draft);
-    }
-
-    private async Task DiscardDraftAsync()
-    {
-        newPost = new CreatePostDto();
-        tagInput = string.Empty;
-        _draftWasRestored = false;
-        _tagSuggestions = Array.Empty<SearchTagResultDto>();
-        _tagSuggestionMessage = null;
-        await ClearDraftAsync();
-    }
-
-    private void Cancel() => Nav.NavigateTo("/");
-
-    private void NavigateAfterPublish(int postId, int? projectId)
-    {
-        Nav.NavigateTo(projectId.HasValue
-            ? $"/projects/{projectId.Value}?view=diary#post-{postId}"
-            : $"/posts/{postId}");
-    }
-
-    public override async ValueTask DisposeAsync()
-    {
-        await base.DisposeAsync();
-        _selectionVersion++;
-        _tagSuggestionCts?.Cancel();
-        _tagSuggestionCts?.Dispose();
-        await ReleasePreviewsAsync(selectedImages);
-    }
-
-    private static string FormatProjectStatus(string status) => status switch
-    {
-        HobbyProjectStatuses.InProgress => "In progress",
-        HobbyProjectStatuses.OnHold => "On hold",
-        _ => status
-    };
-
-    private static void AddStringContentIfNotBlank(MultipartFormDataContent content, string name, string? value)
-    {
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            content.Add(new StringContent(value), name);
-        }
-    }
-
-    private static string GetImageCardClass(ComposerImageFile image) =>
-        image.IsValid ? "image-card" : "image-card image-card--warning";
-
-    private static string GetImageStatusClass(ComposerImageFile image) =>
-        image.IsValid ? "image-card__status image-card__status--ready" : "image-card__status image-card__status--warning";
-
-    private static string GetReadinessClass(bool isReady) =>
-        isReady ? "readiness-pill readiness-pill--ready" : "readiness-pill";
-
-    private static string FormatContentType(string? contentType) =>
-        string.IsNullOrWhiteSpace(contentType) ? "Unknown type" : contentType.Replace("image/", string.Empty, StringComparison.OrdinalIgnoreCase).ToUpperInvariant();
-
-    private static string FormatFileSize(long bytes)
-    {
-        if (bytes < 1024)
-        {
-            return $"{bytes} B";
-        }
-
-        if (bytes < 1024 * 1024)
-        {
-            return $"{bytes / 1024d:0.#} KB";
-        }
-
-        return $"{bytes / 1024d / 1024d:0.#} MB";
-    }
-
-    private sealed class ComposerImageFile
-    {
-        public ComposerImageFile(IBrowserFile file, string? previewUrl)
-        {
-            File = file;
-            PreviewUrl = previewUrl;
-        }
-
-        public IBrowserFile File { get; }
-        public string? PreviewUrl { get; set; }
-        public bool PreviewFailed { get; set; }
-        public string? ValidationMessage { get; set; }
-        public bool IsValid => string.IsNullOrWhiteSpace(ValidationMessage);
-    }
-
-    private sealed class CreatePostDraft
-    {
-        public string? Title { get; set; }
-        public string? Content { get; set; }
-        public string? MiniatureName { get; set; }
-        public string? PaintsUsed { get; set; }
-        public string? Techniques { get; set; }
-        public string? Difficulty { get; set; }
-        public string? TimeSpent { get; set; }
-        public string? Tags { get; set; }
-        public int? ProjectId { get; set; }
-        public string? MilestoneLabel { get; set; }
-
-        public bool HasContent =>
-            !string.IsNullOrWhiteSpace(Title)
-            || !string.IsNullOrWhiteSpace(Content)
-            || !string.IsNullOrWhiteSpace(MiniatureName)
-            || !string.IsNullOrWhiteSpace(PaintsUsed)
-            || !string.IsNullOrWhiteSpace(Techniques)
-            || !string.IsNullOrWhiteSpace(Difficulty)
-            || !string.IsNullOrWhiteSpace(TimeSpent)
-            || !string.IsNullOrWhiteSpace(Tags)
-            || ProjectId.HasValue
-            || !string.IsNullOrWhiteSpace(MilestoneLabel);
-    }
-}
+        </button>
+        <span class="mobile-heading" aria-hidden="true">@Heading</span>
+        <button type="button" class="btn btn-outline-secondary" data-testid="create-post-cancel" @onclick="Cancel" disabled="@_isSubmitting">Cancel</button>
+    </div>
+</form>

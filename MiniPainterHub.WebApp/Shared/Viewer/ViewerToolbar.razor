@@ -102,7 +102,7 @@
                         <span class="viewer-toolbar__section-title">Actions</span>
                         @if (IsAuthorPlacementMode)
                         {
-                            <span class="viewer-toolbar__section-detail">Placing note</span>
+                            <span class="viewer-toolbar__section-detail">Placing pin</span>
                         }
                     </div>
 
@@ -155,7 +155,7 @@
     private string CurrentPositionText => $"{Math.Max(CurrentIndex, 1)} / {Math.Max(TotalCount, 1)}";
     private string CurrentPositionNarration => $"{Math.Max(CurrentIndex, 1)} of {Math.Max(TotalCount, 1)}";
     private string FullscreenLabel => IsFullscreen ? "Window" : "Fullscreen";
-    private string AuthorMarkLabel => IsAuthorPlacementMode ? "Cancel note" : "Add note";
+    private string AuthorMarkLabel => IsAuthorPlacementMode ? "Cancel" : "Add a pin";
     private string ResolvedScaleModeDescription =>
         !string.IsNullOrWhiteSpace(ScaleModeDescription)
             ? ScaleModeDescription

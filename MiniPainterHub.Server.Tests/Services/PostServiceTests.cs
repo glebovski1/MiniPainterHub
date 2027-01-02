@@ -120,6 +120,8 @@ public class PostServiceTests
         dto.Techniques = "Layering and glazing";
         dto.Difficulty = "Intermediate";
         dto.TimeSpent = "6 hours";
+        dto.FeedbackQuestion = "  How are the shadows?  ";
+        dto.InspiredBy = "   ";
 
         var result = await service.CreateAsync(user.Id, dto);
 
@@ -146,6 +148,8 @@ public class PostServiceTests
         storedPost.Techniques.Should().Be(dto.Techniques);
         storedPost.Difficulty.Should().Be(dto.Difficulty);
         storedPost.TimeSpent.Should().Be(dto.TimeSpent);
+        storedPost.FeedbackQuestion.Should().Be("How are the shadows?");
+        storedPost.InspiredBy.Should().BeNull();
         storedPost.Images.Should().HaveCount(6);
         storedPost.Images.Select(i => i.ImageUrl)
             .Should().BeEquivalentTo(dto.Images!.Take(6).Select(i => i.ImageUrl));
@@ -201,6 +205,8 @@ public class PostServiceTests
             Techniques = "Updated recipe notes",
             Difficulty = "Display",
             TimeSpent = "12 hours",
+            FeedbackQuestion = "  Where should I glaze? ",
+            InspiredBy = "  A local class ",
             Tags = new List<string> { "Weathering", "Glazing" }
         });
         var loaded = await service.GetByIdAsync(created.Id);
@@ -213,6 +219,8 @@ public class PostServiceTests
         loaded.Techniques.Should().Be("Updated recipe notes");
         loaded.Difficulty.Should().Be("Display");
         loaded.TimeSpent.Should().Be("12 hours");
+        loaded.FeedbackQuestion.Should().Be("Where should I glaze?");
+        loaded.InspiredBy.Should().Be("A local class");
         loaded.Images.Should().BeEquivalentTo(created.Images, options => options.WithStrictOrdering());
         loaded.ImageUrl.Should().Be(created.ImageUrl);
         loaded.Tags.Select(tag => tag.Name).Should().Equal("Glazing", "Weathering");
@@ -364,6 +372,8 @@ public class PostServiceTests
             Techniques = "Layer, glaze, edge highlight",
             Difficulty = "Intermediate",
             TimeSpent = "5 hours",
+            FeedbackQuestion = "  Are the highlights clear? ",
+            InspiredBy = " A painting group  ",
             Images = new List<IFormFile>
             {
                 CreateFormFile(new byte[] { 1, 2, 3 }, "photo.jpg", "image/jpeg")
@@ -377,6 +387,8 @@ public class PostServiceTests
         result.Techniques.Should().Be(dto.Techniques);
         result.Difficulty.Should().Be(dto.Difficulty);
         result.TimeSpent.Should().Be(dto.TimeSpent);
+        result.FeedbackQuestion.Should().Be("Are the highlights clear?");
+        result.InspiredBy.Should().Be("A painting group");
         var storedPost = await context.Posts.SingleAsync();
         storedPost.MiniatureName.Should().Be(dto.MiniatureName);
         storedPost.PaintsUsed.Should().Be(dto.PaintsUsed);
@@ -620,6 +632,46 @@ public class PostServiceTests
         result.Items.Should().ContainSingle();
         result.Items.Single().Id.Should().Be(hiddenPost.Id);
         result.Items.Single().IsDeleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Backfill_LegacyImages_AreUpdatedOnceAndDeletedWithThePost()
+    {
+        await using var context = AppDbContextFactory.Create();
+        var user = TestData.CreateUser("legacy-painter");
+        var post = TestData.CreatePost(1, user.Id);
+        var image = new PostImage { ImageUrl = "/uploads/images/old.png", ImageStorageKey = "old.png" };
+        post.Images.Add(image);
+        context.Users.Add(user);
+        context.Posts.Add(post);
+        await context.SaveChangesAsync();
+        var storage = new StubImageService();
+        var job = new PostImageBackfill(context, storage, new StubImageProcessor());
+
+        (await job.RunAsync(CancellationToken.None)).Should().Be(1);
+        (await job.RunAsync(CancellationToken.None)).Should().Be(0);
+        image.ImageUrl.Should().Be("/uploads/images/old.png");
+        image.Width.Should().Be(1);
+        image.Height.Should().Be(1);
+        var service = CreateService(context, imageService: storage);
+        var row = (await service.GetAllAsync(1, 9)).Items.Single();
+        row.PreviewUrl.Should().EndWith($"old.png.rp-{image.Id}-preview.jpg");
+        row.ThumbnailUrl.Should().EndWith($"old.png.rp-{image.Id}-thumb.jpg");
+        row.Width.Should().Be(1);
+        row.Height.Should().Be(1);
+        await service.DeleteAsync(post.Id, user.Id);
+        storage.DeletedFileNames.Should().BeEquivalentTo(new[]
+        {
+            "old.png", $"old.png.rp-{image.Id}-thumb.jpg", $"old.png.rp-{image.Id}-preview.jpg"
+        });
+    }
+
+    [Fact]
+    public void Snippet_StopsAtAWordAndPreservesShortStories()
+    {
+        PostDtoMapper.Snippet("Finishing touches").Should().Be("Finishing touches");
+        var start = new string('a', 95);
+        PostDtoMapper.Snippet(start + " weathering").Should().Be(start + "…");
     }
 
     [Fact]

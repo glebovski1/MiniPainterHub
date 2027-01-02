@@ -3,16 +3,14 @@
 @implements IAsyncDisposable
 @inject IAdminService AdminService
 
-<PageTitle>Admin Dashboard</PageTitle>
+<PageTitle>Site statistics | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div class="page-hero__header page-hero__header--with-actions">
                 <div>
-                    <p class="page-hero__eyebrow">Admin tools</p>
-                    <h1 class="page-hero__title">Site statistics</h1>
-                    <p class="page-hero__description">Live operational snapshot with request, content, account, API, and realtime health.</p>
+                    <h1>Site statistics</h1>
                 </div>
                 <div class="admin-dashboard-live">
                     <span class="@(_loading ? "admin-live-dot admin-live-dot--loading" : "admin-live-dot")"></span>
@@ -34,18 +32,12 @@
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" data-testid="admin-dashboard-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Dashboard unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-        </div>
+        <LoadError Part="Dashboard statistics" TestId="admin-dashboard-error" OnRetry="LoadAsync" />
     }
 
-    @if (_stats is null)
+    @if (_stats is null && _loading)
     {
         <div class="status-panel status-panel--info" data-testid="admin-dashboard-loading">
             <div class="status-panel__icon"><i class="bi bi-graph-up" aria-hidden="true"></i></div>
@@ -55,7 +47,7 @@
             </div>
         </div>
     }
-    else
+    else if (_stats is not null)
     {
         <section class="admin-dashboard-metrics" data-testid="admin-dashboard-metrics">
             @foreach (var metric in _stats.Metrics)
@@ -72,7 +64,6 @@
             <section class="admin-dashboard-panel">
                 <div class="admin-dashboard-panel__header">
                     <div>
-                        <p class="section-label">Traffic</p>
                         <h2 class="admin-dashboard-panel__title">Activity trend</h2>
                     </div>
                     <span class="admin-cell-muted">Window: @_stats.WindowHours h</span>
@@ -115,7 +106,6 @@
             <section class="admin-dashboard-panel">
                 <div class="admin-dashboard-panel__header">
                     <div>
-                        <p class="section-label">Health</p>
                         <h2 class="admin-dashboard-panel__title">Current status</h2>
                     </div>
                     <span class="admin-cell-muted">Polling every 10 seconds</span>
@@ -143,7 +133,7 @@
     private CancellationTokenSource? _polling;
     private Task? _pollingTask;
     private bool _loading;
-    private string? _error;
+    private bool _loadFailed;
     private int _windowHours = 24;
     private int _loadVersion;
 
@@ -173,7 +163,7 @@
     {
         var loadVersion = ++_loadVersion;
         _loading = true;
-        _error = null;
+        _loadFailed = false;
         try
         {
             var result = await AdminService.GetDashboardAsync(_windowHours);
@@ -184,7 +174,7 @@
 
             if (!result.Success || result.Value is null)
             {
-                _error = "Could not load dashboard statistics.";
+                _loadFailed = true;
                 return;
             }
 

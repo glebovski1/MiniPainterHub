@@ -43,6 +43,10 @@ public class SearchServiceTests
 
         var service = new SearchService(context);
 
+        var popular = await service.GetPopularTagsAsync();
+        popular.Select(tag => tag.Name).Should().Equal("Accent", "Glazing");
+        popular.Should().OnlyContain(tag => tag.PostCount == 1);
+
         var result = await service.SearchPostsAsync("glazing", tagSlug: null, page: 1, pageSize: 10);
         var items = result.Items.ToList();
 

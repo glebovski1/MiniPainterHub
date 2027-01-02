@@ -28,6 +28,12 @@ namespace MiniPainterHub.Common.DTOs
         [StringLength(80)]
         public string? TimeSpent { get; set; }
 
+        [StringLength(200)]
+        public string? FeedbackQuestion { get; set; }
+
+        [StringLength(120)]
+        public string? InspiredBy { get; set; }
+
         [MaxLength(TagRules.MaxTagsPerPost)]
         public List<string> Tags { get; set; } = new();
     }

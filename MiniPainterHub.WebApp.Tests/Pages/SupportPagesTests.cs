@@ -157,7 +157,7 @@ public class SupportPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Waiting for admin");
+            cut.Markup.Should().Contain("Waiting for us");
             cut.Markup.Should().Contain("I still need help.");
             cut.FindAll("[data-testid='support-resolved-state']").Should().BeEmpty();
         });
@@ -174,7 +174,7 @@ public class SupportPagesTests : BunitContext
 
         var cut = Render<SupportListPage>();
 
-        cut.WaitForAssertion(() => cut.Find("[data-testid='support-error']").TextContent.Should().Contain("support history"));
+        cut.WaitForAssertion(() => cut.Find("[data-testid='support-error']").TextContent.Should().Contain("Support requests didn't load"));
     }
 
     private static SupportTicketSummaryDto Summary(int id, string subject, string status, bool unread = false) => new()

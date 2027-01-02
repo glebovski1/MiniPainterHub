@@ -1,0 +1,23 @@
+.feed-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+h1 { margin: 0; font: 400 48px/50px var(--font-display); }
+p { margin: 8px 0 0; color: var(--ink-soft); }
+.feed-tabs { display: flex; background: var(--sunken); padding: 3px; border-radius: 10px; }
+.feed-tabs ::deep a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding-inline: 16px;
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink-900);
+}
+
+.feed-tabs ::deep .active { background: var(--surface); color: var(--primary-700); }
+@media (max-width: 991.98px) {
+    h1 { font-size: 36px; line-height: 38px; }
+    .feed-tabs { width: 100%; }
+    .feed-tabs ::deep a { flex: 1; min-height: 44px; }
+}

@@ -56,6 +56,8 @@ public class ControlsTests : BunitContext
         cut.Find("[data-testid='admin-control-enabled']").Change(false);
         cut.Find("[data-testid='admin-control-reason']").Change("new incident");
         cut.Find("[data-testid='admin-control-save']").Click();
+        saved.Should().BeNull();
+        cut.Find("[data-testid='admin-control-confirm']").Click();
 
         cut.WaitForAssertion(() =>
         {
@@ -136,6 +138,8 @@ public class ControlsTests : BunitContext
         cut.FindAll("[data-testid='admin-control-enabled']")[0].Change(false);
         cut.FindAll("[data-testid='admin-control-reason']")[0].Change("spam attack");
         cut.FindAll("[data-testid='admin-control-save']")[0].Click();
+        saved.Should().BeNull();
+        cut.Find("[data-testid='admin-control-confirm']").Click();
 
         cut.WaitForAssertion(() =>
         {

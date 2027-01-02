@@ -1,0 +1,107 @@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<section @ref="_zone" class="composer-photos" aria-label="Photos" data-testid="create-post-upload-zone">
+    @* Keep each batch's original input alive. Blazor reads the file objects from it at publish time. *@
+    @foreach (var batch in _batches)
+    {
+        <InputFile @key="batch" @ref="batch.Input" hidden multiple disabled="@(Busy || _preparing)"
+                   data-testid="@(batch == _batches[0] ? "create-post-images" : null)"
+                   accept="image/jpeg,image/png,image/webp" OnChange="args => AddPhotosAsync(batch, args)" />
+    }
+
+    @if (_photos.Count == 0)
+    {
+        <div class="photo-dropzone">
+            <i class="bi bi-image" aria-hidden="true"></i>
+            <strong>Start with a photo of the piece</strong>
+            <span>Up to @MaxPhotos. JPEG, PNG or WEBP, @MaxMegabytes MB each.</span>
+            <button type="button" class="btn btn-outline-primary" @onclick="() => ChooseAsync()" disabled="@(Busy || _preparing)">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Choose photos
+            </button>
+            <span>No photo? Leave this empty and share it as a note.</span>
+        </div>
+    }
+    else
+    {
+        @if (_selected is { IsValid: true } selected)
+        {
+            var index = _photos.IndexOf(selected);
+            <div class="photo-stage" data-testid="create-post-photo-stage">
+                @if (selected.Url is not null)
+                {
+                    <img src="@selected.Url" alt="@($"Selected photo {index + 1} of {Count}: {selected.File.Name}")"
+                         @onerror="() => PreviewFailedAsync(selected)" />
+                }
+            </div>
+            <div class="photo-actions">
+                <button type="button" class="btn btn-outline-secondary" data-testid="create-post-image-cover"
+                        disabled="@(Busy || index == 0)" @onclick="() => Move(selected, 0)">Make cover</button>
+                <div class="photo-move" role="group" aria-label="Move this photo">
+                    <span>Move</span>
+                    <button type="button" class="btn btn-outline-secondary" data-testid="create-post-image-move-up"
+                            aria-label="Move earlier" disabled="@(Busy || index == 0)" @onclick="() => Move(selected, index - 1)">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" data-testid="create-post-image-move-down"
+                            aria-label="Move later" disabled="@(Busy || index == Count - 1)" @onclick="() => Move(selected, index + 1)">
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <button type="button" class="btn btn-outline-secondary" data-testid="create-post-image-remove"
+                        disabled="@Busy" @onclick="() => RemoveAsync(selected)">Remove</button>
+            </div>
+        }
+
+        <div class="photo-roll" data-testid="create-post-image-queue">
+            @foreach (var photo in _photos)
+            {
+                var position = _photos.IndexOf(photo) + 1;
+                <button type="button" @key="photo" class="photo-thumb @(!photo.IsValid ? "photo-thumb--error" : null)"
+                        data-testid="create-post-image-card" disabled="@(Busy || !photo.IsValid)"
+                        aria-label="@($"Photo {position}{(position == 1 ? ", cover" : "")}: {photo.File.Name}")"
+                        aria-pressed="@(photo == _selected ? "true" : "false")" @onclick="() => _selected = photo">
+                    @if (photo.IsValid && photo.Url is not null)
+                    {
+                        <img src="@photo.Url" alt="" data-testid="create-post-image-preview" @onerror="() => PreviewFailedAsync(photo)" />
+                    }
+                    else if (!photo.IsValid)
+                    {
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                    }
+                    @if (position == 1 && photo.IsValid)
+                    {
+                        <span>Cover</span>
+                    }
+                    <span class="visually-hidden" data-testid="create-post-image-status">@(photo.IsValid ? "Ready to upload" : photo.Error)</span>
+                </button>
+            }
+            @if (Count < MaxPhotos)
+            {
+                <button type="button" class="photo-add" @onclick="() => ChooseAsync()" disabled="@(Busy || _preparing)">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add
+                </button>
+            }
+        </div>
+        @foreach (var photo in _photos.Where(item => !item.IsValid))
+        {
+            <div class="photo-warning" @key="photo" role="alert" data-testid="create-post-upload-warning">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                    <strong>@(photo.File.Size > PostImageUploadRules.MaxUploadBytes ? "One photo is too large" : "One photo can't be used")</strong>
+                    <p>@photo.Error</p>
+                    <div class="photo-actions">
+                        <button type="button" class="btn btn-outline-secondary" disabled="@Busy" data-testid="create-post-image-remove"
+                                @onclick="() => RemoveAsync(photo)">Remove it</button>
+                        @if (Count <= MaxPhotos)
+                        {
+                            <button type="button" class="btn btn-outline-secondary" disabled="@(Busy || _preparing)"
+                                    @onclick="() => ChooseAsync(photo)">Choose another</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+        <p class="photo-count" data-testid="create-post-image-count">@Count of @MaxPhotos photos. JPEG, PNG or WEBP, up to @MaxMegabytes MB each.</p>
+    }
+</section>

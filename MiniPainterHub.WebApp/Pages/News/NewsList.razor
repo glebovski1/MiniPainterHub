@@ -4,87 +4,63 @@
 
 <PageTitle>News | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="News"
-              Title="News and announcements"
-              Description="Updates from the Roll &amp; Paint studio: releases, community notes, and featured guide roundups."
-              FrameName="News Header">
-        <Actions>
-            <AuthorizeView Roles="Admin">
-                <Authorized>
-                    <NavLink class="btn btn-primary" href="/admin/news/new" data-testid="news-create-link">
-                        <i class="bi bi-megaphone" aria-hidden="true"></i>
-                        <span>Write announcement</span>
-                    </NavLink>
-                </Authorized>
-            </AuthorizeView>
-        </Actions>
-    </PageHero>
-
-    <section class="surface-card">
-        <SectionHeader Eyebrow="Latest"
-                       Title="Announcements"
-                       Description="Read recent project and community updates."
-                       TitleTag="h2"
-                       TitleClass="section-heading__title h3 mb-0"
-                       SectionName="News List" />
-
-        @if (!string.IsNullOrWhiteSpace(_loadError))
-        {
-            <div class="status-panel status-panel--error" role="alert" data-testid="news-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Couldn't load news</div>
-                    <p class="status-panel__text mb-0">@_loadError</p>
-                </div>
-                <button class="btn btn-link btn-sm ms-auto" @onclick="LoadNewsAsync">Retry</button>
-            </div>
-        }
-        else if (_isLoading)
-        {
-            <div class="status-panel status-panel--info" aria-live="polite" data-testid="news-loading">
-                <div class="status-panel__icon"><i class="bi bi-megaphone" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Loading news</div>
-                    <p class="status-panel__text mb-0">Gathering the latest announcements.</p>
-                </div>
-            </div>
-        }
-        else if (_items.Count == 0)
-        {
-            <EmptyState IconClass="bi bi-megaphone"
-                        Title="No announcements yet"
-                        Description="Admin-written updates will appear here."
-                        TitleClass="empty-state__title h4" />
-        }
-        else
-        {
-            <div class="news-list" data-testid="news-list">
-                @foreach (var item in _items)
-                {
-                    <article class="news-list-item" data-testid="news-card">
-                        <div class="news-list-item__meta">
-                            <span>@item.PublishedAt.ToLocalTime().ToString("MMM dd, yyyy")</span>
-                            <span>By @item.AuthorName</span>
-                        </div>
-                        <NavLink class="news-list-item__title" href="@($"/news/{item.Id}")">@item.Title</NavLink>
+<div class="reading-list">
+    <header>
+        <div>
+            <h1>News</h1>
+            <p>What changed on Roll &amp; Paint.</p>
+        </div>
+        <AuthorizeView Roles="Admin">
+            <a class="btn btn-primary" href="/admin/news/new" data-testid="news-create-link">Write an announcement</a>
+        </AuthorizeView>
+    </header>
+    @if (_loadFailed)
+    {
+        <LoadError Part="News" TestId="news-error" OnRetry="LoadNewsAsync" />
+    }
+    else if (_isLoading)
+    {
+        <LoadingShapes Part="news" TestId="news-loading" />
+    }
+    else if (_items.Count == 0)
+    {
+        <EmptyState Title="No news yet"
+                    Description="Updates about Roll &amp; Paint go here. New work shows up in the feed first.">
+            <NavLink class="btn btn-outline-primary" href="/">See the latest posts</NavLink>
+        </EmptyState>
+    }
+    else
+    {
+        <div data-testid="news-list">
+            @foreach (var item in _items)
+            {
+                <a href="@($"/news/{item.Id}")" data-testid="news-card">
+                    <time>@PainterDate.Full(item.PublishedAt)</time>
+                    <div>
+                        <h2>@item.Title</h2>
                         <p>@item.Summary</p>
-                        <NavLink class="news-list-item__open" href="@($"/news/{item.Id}")">
-                            <span>Read announcement</span>
-                            <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
-                        </NavLink>
-                    </article>
-                }
-            </div>
+                    </div>
+                </a>
+            }
+        </div>
+        @if (_pages > 1)
+        {
+            <nav class="feed-pager" aria-label="Pages">
+                <button class="btn btn-outline-primary" disabled="@(_page == 1)" @onclick="() => ChangePageAsync(_page - 1)">Newer</button>
+                <span>Page @_page of @_pages</span>
+                <button class="btn btn-outline-primary" disabled="@(_page == _pages)" @onclick="() => ChangePageAsync(_page + 1)">Older</button>
+            </nav>
         }
-    </section>
+    }
 </div>
 
 @code {
+    private int _page = 1;
+    private int _pages;
     private const int PageSize = 10;
     private List<NewsAnnouncementSummaryDto> _items = new();
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -94,18 +70,25 @@
     private async Task LoadNewsAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
-        var result = await NewsService.GetAllAsync(1, PageSize);
+        var result = await NewsService.GetAllAsync(_page, PageSize);
         if (!result.Success)
         {
             _items = new List<NewsAnnouncementSummaryDto>();
-            _loadError = "Announcements are unavailable right now.";
+            _loadFailed = true;
             _isLoading = false;
             return;
         }
 
         _items = (result.Value?.Items ?? Array.Empty<NewsAnnouncementSummaryDto>()).ToList();
+        _pages = result.Value?.TotalPages ?? 0;
         _isLoading = false;
+    }
+
+    private async Task ChangePageAsync(int page)
+    {
+        _page = page;
+        await LoadNewsAsync();
     }
 }

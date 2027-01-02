@@ -314,16 +314,7 @@ async function authenticateViaApi(page, request, userName, password) {
   await page.reload();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("authToken"))).toBeTruthy();
 
-  const logoutLink = page.getByTestId("nav-logout");
-  if (!(await logoutLink.isVisible().catch(() => false))) {
-    const navToggle = page.getByRole("button", { name: /toggle navigation/i });
-    if (await navToggle.isVisible().catch(() => false)) {
-      await navToggle.click();
-      await settle(page, 250);
-    }
-  }
-
-  await expect(logoutLink).toBeAttached();
+  await expect(page.getByTestId("nav-account")).toBeAttached();
   await settle(page, 700);
 }
 
@@ -393,29 +384,15 @@ async function capture(page, manifest, options) {
 async function setDesktopPanelCollapsed(page, collapsed) {
   await page.goto("/");
   await settle(page, 600);
-  const toggle = page.locator('button[aria-label="Toggle desktop panel"]');
-  await expect(toggle).toBeVisible();
-  const label = await toggle.textContent();
-  const currentlyCollapsed = (label || "").includes("Show panel");
-
-  if (currentlyCollapsed !== collapsed) {
-    await clickReliably(toggle);
+  const hide = page.getByRole("button", { name: "Hide workbench" });
+  const show = page.getByRole("button", { name: "Show workbench" });
+  await expect(hide.or(show)).toBeVisible();
+  const target = collapsed ? hide : show;
+  if (await target.isVisible()) {
+    await clickReliably(target);
+    await expect(collapsed ? show : hide).toBeVisible();
     await settle(page, 500);
   }
-}
-
-async function openMobilePanel(page) {
-  await page.goto("/");
-  await settle(page, 600);
-  const button = page.locator('button[aria-controls="userPanelOffcanvas"]');
-  const panel = page.locator("#userPanelOffcanvas");
-  await expect(button).toBeVisible();
-  await clickReliably(button);
-
-  await expect(panel).toHaveClass(/show/);
-  await expect(panel).toBeVisible({ timeout: 2_000 });
-
-  await settle(page, 400);
 }
 
 async function ensureProfileExistsForCurrentUser(page, request, details) {
@@ -534,13 +511,8 @@ const scenarioGroups = {
     });
 
     await setViewport(page, VIEWPORTS.mobile);
-    const navToggle = page.getByTestId("nav-toggle");
-    const navCollapse = page.locator("#navbarNav");
-    await clickReliably(navToggle);
-    await expect(navToggle).toHaveAttribute("aria-expanded", "true");
-    await expect(navCollapse).toHaveClass(/show/);
-    await clickReliably(page.getByTestId("nav-more"));
-    await expect(page.getByTestId("nav-more-about")).toBeVisible();
+    const tabs = page.getByRole("navigation", { name: "Main tabs" });
+    await expect(tabs).toBeVisible();
     await capture(page, manifest, {
       name: "shell-home-mobile-navigation-open",
       group: "shell",
@@ -550,12 +522,10 @@ const scenarioGroups = {
       stateTags: ["shell", "community", "mobile", "navigation-open"]
     });
 
-    await clickReliably(page.getByTestId("nav-search-link"));
+    await clickReliably(tabs.locator("a[href='/search']"));
     await page.waitForURL((url) => url.pathname === "/search");
-    await expect(navToggle).toHaveAttribute("aria-expanded", "false");
-    await expect(navCollapse).not.toHaveClass(/show/);
-
-    await openMobilePanel(page);
+    await clickReliably(tabs.locator("a[href='/me']"));
+    await expect(page.locator("main a[href='/messages']")).toBeVisible();
     await capture(page, manifest, {
       name: "shell-home-mobile-panel-open",
       group: "shell",
@@ -733,7 +703,7 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
     await page.goto("/api/auth/discord/start");
     await page.waitForURL((url) => url.pathname === "/auth/external/complete-registration");
-    await expect(page.getByText(/Discord verified/)).toBeVisible();
+    await expect(page.getByText(/Discord confirmed/)).toBeVisible();
     await capture(page, manifest, {
       name: "auth-discord-registration-desktop",
       group: "auth",
@@ -823,6 +793,25 @@ const scenarioGroups = {
     });
   },
 
+  async reading({ page, request, manifest }) {
+    await startFreshState(page, request);
+    await loginAsSeedUser(page, request);
+    for (const [route, name] of [["/guides", "guides"], ["/guides/new", "write-guide"], ["/news", "news"]]) {
+      await page.goto(route);
+      await expect(page.locator("main h1")).toBeVisible();
+      for (const size of ["desktop", "mobile"]) {
+        await setViewport(page, VIEWPORTS[size]);
+        await capture(page, manifest, {
+          name: "reading-" + name + "-" + size,
+          group: "reading",
+          viewport: VIEWPORTS[size],
+          authState: "seed-user",
+          stateTags: ["reading", size]
+        });
+      }
+    }
+  },
+
   async community({ page, request, manifest }) {
     await startFreshState(page, request);
     await loginAsSeedUser(page, request);
@@ -835,28 +824,6 @@ const scenarioGroups = {
       viewport: VIEWPORTS.desktop,
       authState: "seed-user",
       stateTags: ["community", "desktop", "populated"]
-    });
-
-    await page.goto("/posts/all");
-    await capture(page, manifest, {
-      name: "community-archive-desktop",
-      group: "community",
-      viewport: VIEWPORTS.desktop,
-      authState: "seed-user",
-      stateTags: ["community", "desktop", "archive"]
-    });
-
-    await page.goto("/posts/top");
-    await page
-      .locator("[data-testid='top-posts-carousel'], [data-testid='top-posts-error']")
-      .first()
-      .waitFor({ state: "visible", timeout: 10_000 });
-    await capture(page, manifest, {
-      name: "community-top-posts-desktop",
-      group: "community",
-      viewport: VIEWPORTS.desktop,
-      authState: "seed-user",
-      stateTags: ["community", "desktop", "showcase"]
     });
   },
 
@@ -939,6 +906,7 @@ const scenarioGroups = {
 
     await page.goto(`/posts/new?projectId=${project.id}`);
     await expect(page.getByTestId("create-post-project")).toHaveValue(String(project.id));
+    await page.getByTestId("create-post-project-toggle").click();
     await page.getByTestId("create-post-milestone").fill("First checkpoint");
     await capture(page, manifest, {
       name: "projects-aware-composer-desktop",
@@ -965,11 +933,8 @@ const scenarioGroups = {
     await page.goto("/projects/mine");
     await expect(page.getByTestId("my-project-list")).toContainText(project.title);
     const ownerCard = page.getByTestId("hobby-project-card").filter({ hasText: project.title }).first();
-    expectBoxContainedWithin(
-      await ownerCard.locator(".hobby-project-card__kind").boundingBox(),
-      await ownerCard.locator(".hobby-project-card__media").boundingBox(),
-      "project kind badge",
-    );
+    await expect(ownerCard.locator(".hobby-project-card__kind")).toHaveCount(0);
+    await expect(ownerCard.getByTestId("hobby-project-manage-link")).toBeVisible();
     await capture(page, manifest, {
       name: "projects-owner-dashboard-populated-desktop",
       group: "projects",
@@ -1137,9 +1102,8 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
     await page.goto(`/users/${encodeURIComponent(profile.userId)}`);
     await expect(page.getByTestId("profile-projects")).toContainText(project.title);
-    await expect(page.locator(".public-profile-card__summary"))
-      .toHaveText("Hobby painter with tea on deck and fantasy streak in the bio.");
-    await expect(page.locator(".public-profile-card__bio"))
+    await expect(page.locator("main")).not.toContainText("Hobby painter with tea on deck and fantasy streak in the bio.");
+    await expect(page.locator(".painter-page aside > p"))
       .toHaveText("A hobby painter fueled by tea, building fantasy armies through image-backed diaries and finished showcases.");
     await capture(page, manifest, {
       name: "projects-public-profile-integration-desktop",
@@ -1262,10 +1226,6 @@ const scenarioGroups = {
     await expect(page.getByTestId("create-post-tags")).toHaveValue("");
     await expect(page.getByTestId("create-post-project")).toHaveValue("");
     await expect(page.getByTestId("create-post-project-message")).toHaveCount(0);
-    const activeCreateBackground = await page.locator(".dashboard-create-btn:visible").first()
-      .evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(activeCreateBackground, "The active New post action must not fall back to Bootstrap blue.")
-      .not.toMatch(/^rgb\((?:10, 88, 202|11, 94, 215|13, 110, 253)\)$/);
     await capture(page, manifest, {
       name: "posts-new-composer",
       group: "posts",
@@ -1275,8 +1235,8 @@ const scenarioGroups = {
     });
 
     await clickReliably(page.getByTestId("create-post-submit"));
-    await expect(page.getByText("The Title field is required.", { exact: true })).toBeVisible();
-    await expect(page.getByText("The Content field is required.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Give the post a title.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Add a sentence about what you did.", { exact: true })).toBeVisible();
     const focusedPublishBackground = await page.getByTestId("create-post-submit")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(focusedPublishBackground, "The focused Publish post action must not fall back to Bootstrap blue.")
@@ -1290,6 +1250,10 @@ const scenarioGroups = {
     });
 
     await page.goto("/");
+    const activeCreateBackground = await page.locator(".dashboard-create-btn:visible").first()
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(activeCreateBackground, "The active New post action must not fall back to Bootstrap blue.")
+      .not.toMatch(/^rgb\((?:10, 88, 202|11, 94, 215|13, 110, 253)\)$/);
     const seededCard = page.locator(".post-card", { hasText: "Seeded: glazing check" }).first();
     await clickReliably(seededCard.getByRole("link", { name: /Seeded: glazing check/i }).first());
     await capture(page, manifest, {
@@ -1555,7 +1519,7 @@ const scenarioGroups = {
     });
     await page.getByTestId("viewer-stage-image").dispatchEvent("error");
     await expect(page.getByTestId("viewer-image-error")).toBeVisible();
-    await clickReliably(page.getByRole("button", { name: "Retry", exact: true }));
+    await clickReliably(page.getByTestId("viewer-image-error").getByRole("button", { name: "Try again", exact: true }));
     await Promise.race([
       delayedImageRequested,
       page.waitForTimeout(5_000).then(() => {
@@ -1741,9 +1705,8 @@ const scenarioGroups = {
     await clearClientState(page);
     await loginAsSeedUser(page, request);
     await page.goto(`/users/${encodeURIComponent(adminProfile.userId)}`);
-    await expect(page.locator(".public-profile-card__summary"))
-      .toHaveText("Hobby painter with coffee on deck and fantasy streak in the bio.");
-    await expect(page.locator(".public-profile-card__bio"))
+    await expect(page.locator("main")).not.toContainText("Hobby painter with coffee on deck and fantasy streak in the bio.");
+    await expect(page.locator(".painter-page aside > p"))
       .toHaveText("Hobby painter handling moderation, seeded showcases, fantasy armies, and coffee.");
     await settle(page, 700);
     await capture(page, manifest, {
@@ -1761,8 +1724,9 @@ const scenarioGroups = {
     await setViewport(page, VIEWPORTS.desktop);
 
     await page.goto("/messages");
-    await expect(page.getByRole("heading", { name: "No conversations yet", exact: true })).toBeVisible();
-    await expect(page.locator(".message-inbox-panel .spinner-border")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "No messages yet", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Find painters", exact: true })).toHaveAttribute("href", "/search");
+    await expect(page.locator(".message-inbox-panel .loading-shapes")).toHaveCount(0);
     await capture(page, manifest, {
       name: "messages-empty-desktop",
       group: "messages",
@@ -1828,7 +1792,7 @@ const scenarioGroups = {
     const createResponse = page.waitForResponse(
       response => response.request().method() === "POST" && response.url().endsWith("/api/support/tickets"),
       { timeout: 15_000 });
-    await page.getByTestId("support-create-form").locator("form").evaluate(form => form.requestSubmit());
+    await page.getByTestId("support-create-form").evaluate(form => form.requestSubmit());
     await expect((await createResponse).ok()).toBeTruthy();
     await expect(page).toHaveURL(/\/support\/\d+$/);
     await expect(page.getByTestId("support-ticket-detail")).toBeVisible();

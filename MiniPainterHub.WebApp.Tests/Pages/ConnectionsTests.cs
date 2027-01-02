@@ -49,7 +49,29 @@ public class ConnectionsTests : BunitContext
     }
 
     [Fact]
-    public void WhenConnectionsAreEmpty_RendersEmptyStates()
+    public void WhenOnlyOneListIsEmpty_ShowsAShortMessageWithTheOtherList()
+    {
+        this.SetAuthenticatedUser("viewer-user", "viewer");
+        this.AddFollowStub(new StubFollowService
+        {
+            GetFollowingHandler = () => Task.FromResult<IReadOnlyList<UserListItemDto>>(new[]
+            {
+                new UserListItemDto { UserId = "other-painter", DisplayName = "Other Painter" }
+            })
+        });
+
+        var cut = Render<Connections>();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find(".lists p").TextContent.Should().Be("No one yet.");
+            cut.Find(".lists a").TextContent.Should().Contain("Other Painter");
+            cut.FindAll(".empty-state").Should().BeEmpty();
+        });
+    }
+
+    [Fact]
+    public void WhenConnectionsAreEmpty_OffersOneLinkToFindPainters()
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddFollowStub();
@@ -58,8 +80,9 @@ public class ConnectionsTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("No followers yet.");
-            cut.Markup.Should().Contain("You are not following anyone yet.");
+            cut.FindAll(".empty-state").Should().ContainSingle();
+            cut.Find(".empty-state__title").TextContent.Should().Be("You don't follow anyone yet");
+            cut.Find(".empty-state a").GetAttribute("href").Should().Be("/search");
         });
     }
 }

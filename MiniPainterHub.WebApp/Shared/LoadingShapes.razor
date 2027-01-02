@@ -1,0 +1,14 @@
+<div class="loading-shapes" role="status" data-testid="@TestId">
+    <span class="visually-hidden">Loading @Part…</span>
+    @for (var i = 0; i < Count; i++)
+    {
+        <div class="@(Rows ? "row-shape" : "card-shape")"></div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? TestId { get; set; }
+    [Parameter] public string? Part { get; set; }
+    [Parameter] public bool Rows { get; set; }
+    [Parameter] public int Count { get; set; } = 3;
+}

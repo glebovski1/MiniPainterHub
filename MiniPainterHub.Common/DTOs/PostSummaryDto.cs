@@ -31,6 +31,11 @@ namespace MiniPainterHub.Common.DTOs
         [StringLength(2048)]
         public string? ThumbnailUrl { get; set; }
 
+        public string? PreviewUrl { get; set; }
+        public int? Width { get; set; }
+        public int? Height { get; set; }
+        public string? AuthorAvatarUrl { get; set; }
+
         [Required]
         [StringLength(100)]
         public string AuthorName { get; set; } = default!;

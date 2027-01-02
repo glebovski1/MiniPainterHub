@@ -11,7 +11,7 @@ else if (_providers.Google.Enabled || _providers.Discord.Enabled)
         <div class="external-signin__providers">
             @if (_providers.Google.Enabled)
             {
-                <a class="external-signin-button external-signin-button--google"
+                <a class="btn btn-outline-secondary external-signin-button--google"
                    data-testid="google-signin-link"
                    href="@BuildStartUrl(ExternalAuthProviderNames.Google)"
                    aria-label="Continue with Google">
@@ -23,7 +23,7 @@ else if (_providers.Google.Enabled || _providers.Discord.Enabled)
             }
             @if (_providers.Discord.Enabled)
             {
-                <a class="external-signin-button external-signin-button--discord"
+                <a class="btn btn-outline-secondary external-signin-button--discord"
                    data-testid="discord-signin-link"
                    href="@BuildStartUrl(ExternalAuthProviderNames.Discord)"
                    aria-label="Continue with Discord">
@@ -33,7 +33,7 @@ else if (_providers.Google.Enabled || _providers.Discord.Enabled)
             }
         </div>
         <div class="external-signin__divider" aria-hidden="true">
-            <span>or use username and password</span>
+            <span>or</span>
         </div>
     </div>
 }

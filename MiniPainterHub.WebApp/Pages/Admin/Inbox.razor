@@ -4,38 +4,18 @@
 @inject IAdminService AdminService
 @inject IModerationService ModerationService
 
-<PageTitle>Admin Inbox</PageTitle>
+<PageTitle>Moderation inbox | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
-    <section class="page-hero admin-tools-hero">
-        <div class="content-stack">
-            <div>
-                <p class="page-hero__eyebrow">Admin tools</p>
-                <h1 class="page-hero__title">Moderation inbox</h1>
-                <p class="page-hero__description">Review recent posts, comments, and report signals from one dense work surface.</p>
-            </div>
-
-            <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Loaded</span>
-                    <span class="metric-chip__value">@_items.Count</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Open signals</span>
-                    <span class="metric-chip__value">@_items.Sum(i => i.OpenReportCount)</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Window</span>
-                    <span class="metric-chip__value">Last @_query.WindowHours h</span>
-                </div>
-            </div>
+<div class="staff inbox">
+    <h1>Moderation inbox</h1>
+    <section class="filters" aria-label="Inbox filters">
+        <div class="search">
+            <label class="form-label" for="admin-inbox-search">Search</label>
+            <input id="admin-inbox-search" class="form-control" data-testid="admin-inbox-search" @bind="_query.Search" />
         </div>
-    </section>
-
-    <section class="admin-filter-strip" aria-label="Inbox filters">
         <div>
-            <label class="form-label" for="admin-inbox-window">Time</label>
-            <select id="admin-inbox-window" class="form-select form-select-sm" data-testid="admin-inbox-window" @bind="_query.WindowHours">
+            <label class="form-label" for="admin-inbox-window">From the last</label>
+            <select id="admin-inbox-window" class="form-select" data-testid="admin-inbox-window" @bind="_query.WindowHours">
                 <option value="2">2 hours</option>
                 <option value="6">6 hours</option>
                 <option value="24">24 hours</option>
@@ -45,16 +25,16 @@
         </div>
         <div>
             <label class="form-label" for="admin-inbox-type">Type</label>
-            <select id="admin-inbox-type" class="form-select form-select-sm" data-testid="admin-inbox-type" @bind="_query.ItemType">
-                <option value="@AdminInboxItemTypes.All">All</option>
+            <select id="admin-inbox-type" class="form-select" data-testid="admin-inbox-type" @bind="_query.ItemType">
+                <option value="@AdminInboxItemTypes.All">Everything</option>
                 <option value="@AdminInboxItemTypes.Post">Posts</option>
                 <option value="@AdminInboxItemTypes.Comment">Comments</option>
             </select>
         </div>
         <div>
             <label class="form-label" for="admin-inbox-state">State</label>
-            <select id="admin-inbox-state" class="form-select form-select-sm" data-testid="admin-inbox-state" @bind="_query.State">
-                <option value="@AdminInboxStates.All">All</option>
+            <select id="admin-inbox-state" class="form-select" data-testid="admin-inbox-state" @bind="_query.State">
+                <option value="@AdminInboxStates.All">Any state</option>
                 <option value="@AdminInboxStates.Reported">Reported</option>
                 <option value="@AdminInboxStates.Active">Active</option>
                 <option value="@AdminInboxStates.Hidden">Hidden</option>
@@ -63,24 +43,24 @@
         </div>
         <div>
             <label class="form-label" for="admin-inbox-page-size">Rows</label>
-            <select id="admin-inbox-page-size" class="form-select form-select-sm" data-testid="admin-inbox-page-size" @bind="_query.PageSize">
+            <select id="admin-inbox-page-size" class="form-select" data-testid="admin-inbox-page-size" @bind="_query.PageSize">
                 <option value="10">10</option>
                 <option value="25">25</option>
                 <option value="50">50</option>
             </select>
         </div>
-        <div class="admin-filter-strip__search">
-            <label class="form-label" for="admin-inbox-search">Search</label>
-            <input id="admin-inbox-search" class="form-control form-control-sm" data-testid="admin-inbox-search" @bind="_query.Search" />
-        </div>
-        <div class="admin-filter-strip__actions">
-            <button class="btn btn-primary btn-sm" type="button" data-testid="admin-inbox-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
+        <div class="apply">
+            <button class="btn btn-outline-primary" type="button" data-testid="admin-inbox-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
                 @(_loading ? "Loading..." : "Apply")
             </button>
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
+    {
+        <LoadError Part="Inbox" TestId="admin-inbox-error" OnRetry="LoadAsync" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="status-panel status-panel--error" data-testid="admin-inbox-error">
             <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
@@ -91,207 +71,124 @@
         </div>
     }
 
-    <div class="admin-inbox-layout">
-        <section class="admin-table-panel" aria-label="Inbox rows">
+    <div class="review">
+        <section aria-label="Inbox rows">
             @if (_loading)
             {
-                <div class="status-panel status-panel--info" data-testid="admin-inbox-loading">
-                    <div class="status-panel__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Loading inbox</div>
-                        <p class="status-panel__text mb-0">Refreshing the current moderation window.</p>
-                    </div>
-                </div>
+                <LoadingShapes Part="inbox" Rows="true" TestId="admin-inbox-loading" />
             }
-            else if (_items.Count == 0)
+            else if (_items.Count == 0 && !_loadFailed)
             {
-                <EmptyState IconClass="bi bi-inbox"
-                            Title="No matching content"
-                            Description="Try a wider window or clear the search filter."
-                            TitleClass="empty-state__title h4"
-                            TestId="admin-inbox-empty" />
+                <EmptyState Title="Nothing here" Description="Try a longer time, or clear the search." TestId="admin-inbox-empty" />
             }
-            else
+            else if (_items.Count > 0)
             {
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle admin-inbox-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Time</th>
-                                <th scope="col">Author</th>
-                                <th scope="col">Content</th>
-                                <th scope="col">Signal</th>
-                                <th scope="col" class="text-end">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in _items)
+                @foreach (var item in _items)
+                {
+                    var comment = item.TargetType == AdminInboxItemTypes.Comment;
+                    <article class="entry @(Key(item) == _selectedTargetKey ? "chosen" : null)" data-testid="admin-inbox-row">
+                        <button class="select-entry" type="button" data-testid="admin-inbox-select" @onclick="() => SelectItemAsync(item)">
+                            <time>@item.CreatedUtc.ToLocalTime().ToString("HH:mm")</time>
+                            <span>
+                                <strong>@(comment ? $"On {item.ContextSummary}" : item.Summary)</strong>
+                                <span class="snippet">@(comment ? item.Summary : item.ContextSummary)</span>
+                                <small>@item.TargetType by @item.AuthorName</small>
+                            </span>
+                            @if (item.OpenReportCount > 0)
                             {
-                                <tr class="@GetRowClass(item)" data-testid="admin-inbox-row">
-                                    <td class="text-nowrap">@item.CreatedUtc.ToLocalTime().ToString("g")</td>
-                                    <td>
-                                        <div class="admin-cell-main">@item.AuthorName</div>
-                                        <div class="admin-cell-muted">@ShortId(item.AuthorUserId)</div>
-                                    </td>
-                                    <td>
-                                        <div class="admin-content-title">
-                                            <span class="admin-type-pill">@item.TargetType</span>
-                                            <button class="admin-link-button" type="button" @onclick="() => SelectItemAsync(item)">
-                                                @item.Summary
-                                            </button>
-                                        </div>
-                                        @if (!string.IsNullOrWhiteSpace(item.ContextSummary))
-                                        {
-                                            <div class="admin-cell-muted">@item.ContextSummary</div>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="admin-signal-stack">
-                                            <span class="@GetStateBadgeClass(item.State)">@item.State</span>
-                                        @if (item.OpenReportCount > 0)
-                                        {
-                                            <span class="badge text-bg-warning">@item.OpenReportCount open</span>
-                                        }
-                                        else if (item.TotalReportCount > 0)
-                                        {
-                                            <span class="badge text-bg-light">@item.TotalReportCount total</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="admin-cell-muted">none</span>
-                                        }
-                                        </div>
-                                    </td>
-                                    <td class="text-end">
-                                        <div class="d-flex flex-wrap justify-content-end gap-2" role="group" aria-label="Row actions">
-                                            <button class="btn btn-outline-secondary btn-sm" type="button" data-testid="admin-inbox-select" @onclick="() => SelectItemAsync(item)">Inspect</button>
-                                            @if (item.IsDeleted)
-                                            {
-                                                <button class="btn btn-outline-success btn-sm" type="button" data-testid="admin-inbox-restore" @onclick="() => ModerateAsync(item, hide: false)">Restore</button>
-                                            }
-                                            else
-                                            {
-                                                <button class="btn btn-outline-danger btn-sm" type="button" data-testid="admin-inbox-hide" @onclick="() => ModerateAsync(item, hide: true)">Hide</button>
-                                            }
-                                        </div>
-                                    </td>
-                                </tr>
+                                <b class="text-danger">@item.OpenReportCount @(item.OpenReportCount == 1 ? "report" : "reports")</b>
                             }
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="paginator-bar">
+                            else if (item.State != AdminInboxStates.Active)
+                            {
+                                <small>@item.State</small>
+                            }
+                        </button>
+                        @if (item.IsDeleted)
+                        {
+                            <button class="btn btn-outline-primary" disabled="@_actionBusy" data-testid="admin-inbox-restore" @onclick="() => ModerateAsync(item, false)">Restore</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-outline-secondary" disabled="@_actionBusy" data-testid="admin-inbox-hide" @onclick="() => ModerateAsync(item, true)">Hide</button>
+                        }
+                    </article>
+                }
+                <nav class="feed-pager" aria-label="Inbox pages">
                     <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="LoadPreviousPageAsync" disabled="@(!_hasPreviousPage || _loading)">Previous</button>
-                    <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="LoadNextPageAsync" disabled="@(!_hasNextPage || _loading)">Next</button>
                     <span class="text-muted" data-testid="admin-inbox-page-state">Page @_query.Page of @_totalPages</span>
-                </div>
+                    <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="LoadNextPageAsync" disabled="@(!_hasNextPage || _loading)">Next</button>
+                </nav>
             }
         </section>
-
-        <aside class="admin-inspector" aria-label="Inspector" data-testid="admin-inbox-inspector">
+        <aside aria-label="Inspector" data-testid="admin-inbox-inspector">
             @if (_detailLoading)
             {
-                <div class="status-panel status-panel--info">
-                    <div class="status-panel__icon"><i class="bi bi-search" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Loading inspector</div>
-                        <p class="status-panel__text mb-0">Fetching full content and report context.</p>
-                    </div>
-                </div>
+                <LoadingShapes Part="details" Rows="true" />
             }
             else if (_detail is null)
             {
-                <div class="admin-inspector__empty">
-                    <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
-                    <div>
-                        <strong>Select a row</strong>
-                        <p class="mb-0">Inspector details and actions appear here.</p>
-                    </div>
-                </div>
+                <p>Choose a row to see it here.</p>
             }
             else
             {
-                <div class="admin-inspector__header">
-                    <div>
-                        <p class="section-label">@_detail.TargetType #@_detail.TargetId</p>
-                        <h2 class="admin-inspector__title">@(_detail.Title ?? _detail.ContextSummary ?? "Content")</h2>
-                    </div>
-                    <span class="@GetStateBadgeClass(_detail.State)">@_detail.State</span>
+                var kind = _detail.TargetType.ToLowerInvariant();
+                <div>
+                    <h2>@(_detail.Title ?? _detail.ContextSummary)</h2>
+                    <small>
+                        @_detail.State. @_detail.TargetType @_detail.TargetId by @_detail.AuthorName@if (_detail.AuthorJoinedUtc is DateTime joined)
+                        {
+                            <text>, a member since @joined.ToLocalTime().ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</text>
+                        }
+                    </small>
                 </div>
-
-                <div class="admin-inspector__meta">
-                    <span>Author <strong>@_detail.AuthorName</strong></span>
-                    <span>Joined <strong>@FormatDate(_detail.AuthorJoinedUtc)</strong></span>
-                    <span>Reports <strong>@_detail.Reports.Count(r => r.Status == ReportStatuses.Open) open</strong></span>
+                <p class="copy">@_detail.Body</p>
+                <div class="d-flex gap-4">
+                    <a href="@_detail.TargetUrl">Open the @kind</a>
+                    <a href="@_detail.AuditUrl">Audit log</a>
                 </div>
-
-                <div class="admin-preview">
-                    <p>@_detail.Body</p>
-                </div>
-
                 @if (!string.IsNullOrWhiteSpace(_detail.ModerationReason))
                 {
-                    <div class="admin-note">
-                        <strong>Moderation note</strong>
-                        <p>@_detail.ModerationReason</p>
+                    <p><strong>Moderation note</strong> @_detail.ModerationReason</p>
+                }
+                @foreach (var report in _detail.Reports)
+                {
+                    <div class="report">
+                        <strong>Reported as @report.ReasonCode.ToLowerInvariant()</strong>
+                        @if (report.Status != ReportStatuses.Open)
+                        {
+                            <small>@report.Status</small>
+                        }
+                        <div>@report.Details</div>
+                        <small>@report.ReporterUserName, @report.CreatedUtc.ToLocalTime().ToString("d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture)</small>
                     </div>
                 }
-
                 <div>
-                    <label class="form-label" for="admin-action-reason">Reason / note</label>
+                    <label class="form-label" for="admin-action-reason">Note <small>optional</small></label>
+                    <small class="d-block mb-2">Kept in the audit log.</small>
                     <textarea id="admin-action-reason" class="form-control" rows="3" data-testid="admin-inbox-reason" @bind="_actionReason"></textarea>
                 </div>
-
-                <div class="page-toolbar admin-inspector__actions">
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-primary" data-testid="admin-inbox-review" @onclick="ReviewSelectedAsync" disabled="@_actionBusy">Mark as reviewed</button>
                     @if (_detail.IsDeleted)
                     {
-                        <button class="btn btn-outline-success btn-sm" type="button" data-testid="admin-inbox-detail-restore" @onclick="() => ModerateSelectedAsync(hide: false)" disabled="@_actionBusy">Restore</button>
+                        <button class="btn btn-outline-primary" data-testid="admin-inbox-detail-restore" @onclick="() => ModerateSelectedAsync(false)" disabled="@_actionBusy">Restore @kind</button>
                     }
                     else
                     {
-                        <button class="btn btn-outline-danger btn-sm" type="button" data-testid="admin-inbox-detail-hide" @onclick="() => ModerateSelectedAsync(hide: true)" disabled="@_actionBusy">Hide</button>
+                        <button class="btn btn-outline-danger" data-testid="admin-inbox-detail-hide" @onclick="() => ModerateSelectedAsync(true)" disabled="@_actionBusy">Hide @kind</button>
                     }
-                    <button class="btn btn-primary btn-sm" type="button" data-testid="admin-inbox-review" @onclick="ReviewSelectedAsync" disabled="@_actionBusy">Mark reviewed</button>
-                    <NavLink class="btn btn-outline-secondary btn-sm" href="@_detail.TargetUrl">Open target</NavLink>
-                    <NavLink class="btn btn-outline-secondary btn-sm" href="@_detail.AuditUrl">Audit</NavLink>
                 </div>
-
                 <AuthorizeView Roles="Admin">
-                    <Authorized>
-                        <div class="admin-suspend-panel">
-                            <div class="admin-suspend-panel__header">
-                                <strong>Suspend author</strong>
-                                <span>@ShortId(_detail.AuthorUserId)</span>
-                            </div>
-                            <label class="form-label" for="admin-suspend-until">Until (UTC)</label>
-                            <input id="admin-suspend-until" class="form-control form-control-sm" type="datetime-local" @bind="_suspendUntilLocal" />
-                            <button class="btn btn-outline-danger btn-sm mt-2" type="button" data-testid="admin-inbox-suspend" @onclick="SuspendAuthorAsync" disabled="@_actionBusy">Suspend author</button>
-                        </div>
-                    </Authorized>
+                    <details @key="_detail.AuthorUserId">
+                        <summary>
+                            <strong>Suspend @_detail.AuthorName</strong>
+                            <small class="d-block">They can't sign in, post or comment until the date you choose</small>
+                        </summary>
+                        <label class="form-label" for="admin-suspend-until">Until (local time)</label>
+                        <input id="admin-suspend-until" class="form-control" type="datetime-local" @bind="_suspendUntilLocal" />
+                        <button class="btn btn-outline-danger mt-2" data-testid="admin-inbox-suspend" @onclick="SuspendAuthorAsync" disabled="@_actionBusy">Suspend @_detail.AuthorName</button>
+                    </details>
                 </AuthorizeView>
-
-                <div class="admin-report-list">
-                    <div class="admin-report-list__heading">Report context</div>
-                    @if (_detail.Reports.Count == 0)
-                    {
-                        <p class="admin-cell-muted mb-0">No reports for this target.</p>
-                    }
-                    else
-                    {
-                        @foreach (var report in _detail.Reports)
-                        {
-                            <div class="admin-report-row">
-                                <div>
-                                    <strong>@report.ReasonCode</strong>
-                                    <span class="@GetReportBadgeClass(report.Status)">@report.Status</span>
-                                </div>
-                                <p>@(string.IsNullOrWhiteSpace(report.Details) ? "No reporter details." : report.Details)</p>
-                                <span>@report.ReporterUserName · @report.CreatedUtc.ToLocalTime().ToString("g")</span>
-                            </div>
-                        }
-                    }
-                </div>
             }
         </aside>
     </div>
@@ -312,6 +209,7 @@
     private bool _detailLoading;
     private bool _actionBusy;
     private int _totalPages = 1;
+    private bool _loadFailed;
     private string? _error;
     private string? _selectedTargetKey;
     private AdminInboxDetailDto? _detail;
@@ -357,6 +255,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadFailed = false;
         _error = null;
 
         try
@@ -367,7 +266,7 @@
                 _items.Clear();
                 _totalPages = 1;
                 ClearSelection();
-                _error = "Could not load admin inbox.";
+                _loadFailed = true;
                 return;
             }
 
@@ -547,31 +446,6 @@
         _actionReason = string.Empty;
         _detailLoading = false;
     }
-
-    private string GetRowClass(AdminInboxItemDto item) =>
-        Key(item) == _selectedTargetKey ? "admin-inbox-row admin-inbox-row--selected" : "admin-inbox-row";
-
-    private static string GetStateBadgeClass(string state) => state switch
-    {
-        AdminInboxStates.Reported => "badge text-bg-warning",
-        AdminInboxStates.Hidden => "badge text-bg-danger",
-        AdminInboxStates.Reviewed => "badge text-bg-success",
-        _ => "badge text-bg-light"
-    };
-
-    private static string GetReportBadgeClass(string status) => status switch
-    {
-        ReportStatuses.Open => "badge text-bg-warning",
-        ReportStatuses.Actioned => "badge text-bg-danger",
-        ReportStatuses.Dismissed => "badge text-bg-secondary",
-        _ => "badge text-bg-success"
-    };
-
-    private static string FormatDate(DateTime? value) =>
-        value.HasValue ? value.Value.ToLocalTime().ToString("MMM d, yyyy") : "Unknown";
-
-    private static string ShortId(string value) =>
-        value.Length <= 8 ? value : value[..8];
 
     private static string Key(AdminInboxItemDto item) => $"{item.TargetType}:{item.TargetId}";
 

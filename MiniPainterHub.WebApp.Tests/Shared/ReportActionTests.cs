@@ -10,6 +10,12 @@ namespace MiniPainterHub.WebApp.Tests.Shared;
 
 public class ReportActionTests : BunitContext
 {
+    public ReportActionTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./Shared/ActionDialog.razor.js").Mode = JSRuntimeMode.Loose;
+    }
+
     [Fact]
     public void Submit_WithOtherReasonAndNoDetails_ShowsValidationError()
     {
@@ -38,7 +44,7 @@ public class ReportActionTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             called.Should().BeFalse();
-            cut.Find("[data-testid='report-error']").TextContent.Should().Contain("Details are required");
+            cut.Find("[data-testid='report-error']").TextContent.Should().Contain("Tell us what happened");
         });
     }
 
@@ -73,7 +79,7 @@ public class ReportActionTests : BunitContext
             capturedPostId.Should().Be(42);
             capturedRequest.Should().NotBeNull();
             capturedRequest!.ReasonCode.Should().Be(ReportReasonCodes.Spam);
-            cut.Find("[data-testid='report-result']").TextContent.Should().Contain("Report submitted");
+            cut.Find("[data-testid='report-result']").TextContent.Should().Contain("Thank you");
         });
     }
 

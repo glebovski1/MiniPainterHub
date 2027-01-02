@@ -9,7 +9,7 @@
 
 <PageTitle>Painter profile | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     @if (_loading)
     {
         <div class="status-panel status-panel--info">
@@ -20,23 +20,15 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_loadError))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="public-profile-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Could not load profile</div>
-                <p class="status-panel__text mb-0">@_loadError</p>
-            </div>
-        </div>
+        <LoadError Part="Profile" OnRetry="LoadProfileAsync" TestId="public-profile-error" />
     }
     else if (_profile is null)
     {
-        <section class="empty-state">
-            <div class="empty-state__icon"><i class="bi bi-person-x" aria-hidden="true"></i></div>
-            <h1 class="empty-state__title h4">Profile not found</h1>
-            <p class="empty-state__text mb-0">The requested painter profile is no longer available.</p>
-        </section>
+        <EmptyState Title="Profile not found" TitleTag="h1" Description="The requested painter profile is no longer available.">
+            <NavLink class="btn btn-outline-primary" href="/search">Find painters</NavLink>
+        </EmptyState>
     }
     else
     {
@@ -47,7 +39,6 @@
                             Size="112" />
 
                 <div class="flex-grow-1">
-                    <p class="page-hero__eyebrow">Admin profile review</p>
                     <h1 class="page-hero__title mb-0" data-testid="public-profile-name">@(_profile.DisplayName ?? _profile.UserId)</h1>
                     <p class="page-hero__description mb-0" data-testid="public-profile-userid">@_profile.UserId</p>
                     <p class="page-hero__description mt-3" data-testid="public-profile-bio">@(!string.IsNullOrWhiteSpace(_profile.Bio) ? _profile.Bio : "No bio yet.")</p>
@@ -60,7 +51,6 @@
                 <section class="surface-card">
                     <div class="surface-card__header">
                         <div>
-                            <p class="section-label">Admin actions</p>
                             <h2 class="surface-card__title">Account status</h2>
                             <p class="surface-card__subtitle">Review current suspension state, then update or remove the suspension without leaving the profile.</p>
                         </div>
@@ -76,22 +66,15 @@
                             </div>
                         </div>
                     }
-                    else if (!string.IsNullOrWhiteSpace(_statusError))
+                    else if (_statusLoadFailed)
                     {
-                        <div class="status-panel status-panel--warning" role="alert" data-testid="public-profile-status-error">
-                            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                            <div>
-                                <div class="status-panel__title">Status unavailable</div>
-                                <p class="status-panel__text mb-0">@_statusError</p>
-                            </div>
-                        </div>
+                        <LoadError Part="Account status" OnRetry="TryLoadAdminStatusAsync" TestId="public-profile-status-error" />
                     }
                     else if (_status is not null)
                     {
                         <div class="surface-card mb-4" data-testid="public-profile-status">
                             <div class="section-heading">
                                 <div>
-                                    <p class="section-label">Suspension status</p>
                                     <h3 class="section-heading__title h4 mb-0">@(_status.IsSuspended ? "Suspended" : "Active")</h3>
                                 </div>
                                 <div class="mini-stat-bar">
@@ -148,7 +131,7 @@
                         }
 
                         <div class="page-toolbar">
-                            <button class="btn btn-warning"
+                            <button class="btn btn-primary"
                                     type="button"
                                     data-testid="public-profile-suspend"
                                     @onclick="SuspendAsync"
@@ -174,11 +157,11 @@
     [Parameter] public string UserId { get; set; } = string.Empty;
 
     private bool _loading = true;
-    private string? _loadError;
+    private bool _loadFailed;
     private PublicUserProfileDto? _profile;
 
     private bool _statusLoading;
-    private string? _statusError;
+    private bool _statusLoadFailed;
     private ModerationUserLookupDto? _status;
 
     private DateTime _suspendUntilLocal = DateTime.UtcNow.AddDays(7).ToLocalTime();
@@ -188,14 +171,16 @@
     private string? _actionError;
     private string? _actionResult;
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => LoadProfileAsync();
+
+    private async Task LoadProfileAsync()
     {
         _loading = true;
-        _loadError = null;
+        _loadFailed = false;
         _profile = null;
 
         _status = null;
-        _statusError = null;
+        _statusLoadFailed = false;
         _actionError = null;
         _actionResult = null;
 
@@ -203,7 +188,7 @@
         {
             if (string.IsNullOrWhiteSpace(UserId))
             {
-                _loadError = "User id is missing.";
+                _loadFailed = true;
                 return;
             }
 
@@ -211,7 +196,7 @@
         }
         catch
         {
-            _loadError = "Could not load profile.";
+            _loadFailed = true;
         }
         finally
         {
@@ -224,7 +209,7 @@
     private async Task TryLoadAdminStatusAsync()
     {
         _statusLoading = false;
-        _statusError = null;
+        _statusLoadFailed = false;
 
         try
         {
@@ -239,7 +224,7 @@
             var result = await Moderation.SearchUsersAsync(UserId, 10);
             if (!result.Success || result.Value is null)
             {
-                _statusError = "Could not load admin status.";
+                _statusLoadFailed = true;
                 return;
             }
 
@@ -251,7 +236,7 @@
         }
         catch
         {
-            _statusError = "Could not load admin status.";
+            _statusLoadFailed = true;
         }
         finally
         {

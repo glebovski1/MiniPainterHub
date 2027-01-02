@@ -39,7 +39,7 @@ public sealed class BootstrapToastNotificationService : INotificationService
         {
             var key = string.IsNullOrWhiteSpace(entry.Key) ? "General" : entry.Key;
             var messages = entry.Value ?? System.Array.Empty<string>();
-            builder.AppendLine($"<strong>{key}</strong>: {string.Join(", ", messages.Where(m => !string.IsNullOrWhiteSpace(m)))}");
+            builder.AppendLine($"{key}: {string.Join(", ", messages.Where(m => !string.IsNullOrWhiteSpace(m)))}");
         }
 
         return ShowWarningAsync(builder.ToString(), "Validation errors");

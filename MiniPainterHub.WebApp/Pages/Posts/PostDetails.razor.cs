@@ -1,4 +1,7 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.JSInterop;
+using System.Security.Claims;
 using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Services.Http;
 using MiniPainterHub.WebApp.Shared;
@@ -27,11 +30,26 @@ public partial class PostDetails
     private PostViewerDto? viewer;
     private LikeDto? likes;
     private bool isLoading;
-    private string? loadError;
-    private HttpStatusCode? loadStatus;
+    private bool loadFailed;
     private bool _postModerationBusy;
     private string? _postModerationError;
-    private string? _postModerationResult;
+    [CascadingParameter] private Task<AuthenticationState>? Authentication { get; set; }
+    private string? _userId;
+    private bool _signedIn;
+    private bool _hidden;
+    private bool _restored;
+    private bool _following;
+    private bool _followFailed;
+    private PublicUserProfileDto? _author;
+    private bool _showDelete;
+    private bool _deleting;
+    private string? _deleteError;
+    private string _origin = "feed";
+    private bool _returnToComposer;
+    private bool _focusComposer;
+    private bool IsOwnPost => _signedIn && _userId is not null && _userId == post?.CreatedById;
+    private string MobileOrigin => _origin == "feed" ? "Feed" : _origin;
+    private string DeleteDescription => $"It disappears from the feed{(post?.Project is { IsPublic: true } project ? $" and from {project.Title}" : "")}, along with its comments. You can't undo this.";
     private bool _isViewerOpen;
     private ViewerSideTab _viewerSideTab = ViewerSideTab.Info;
     private int _activeImageId;
@@ -62,7 +80,7 @@ public partial class PostDetails
 
     private string GetDetailImageAlt(PostViewerImageDto image)
     {
-        var title = post?.Title ?? viewer?.Title ?? "Artwork";
+        var title = post?.Title ?? viewer?.Title ?? "Piece";
         if (viewer is null || viewer.Images.Count <= 1)
         {
             return title;
@@ -75,7 +93,7 @@ public partial class PostDetails
 
     private string GetThumbnailAccessibleName(int index)
     {
-        var title = post?.Title ?? viewer?.Title ?? "Artwork";
+        var title = post?.Title ?? viewer?.Title ?? "Piece";
         var count = viewer?.Images.Count ?? 0;
         return $"Select {title}, image {index + 1} of {count}";
     }
@@ -122,7 +140,7 @@ public partial class PostDetails
 
             if (!string.IsNullOrWhiteSpace(post.PaintsUsed))
             {
-                yield return new RecipeDetailItem("Paints", post.PaintsUsed);
+                yield return new RecipeDetailItem("Paints used", post.PaintsUsed);
             }
 
             if (!string.IsNullOrWhiteSpace(post.Techniques))
@@ -137,7 +155,7 @@ public partial class PostDetails
 
             if (!string.IsNullOrWhiteSpace(post.TimeSpent))
             {
-                yield return new RecipeDetailItem("Time", post.TimeSpent);
+                yield return new RecipeDetailItem("Time spent", post.TimeSpent);
             }
         }
     }
@@ -150,7 +168,98 @@ public partial class PostDetails
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
+        _hidden = _restored = _showDelete = _followFailed = false;
+        _author = null;
+        if (Authentication is not null)
+        {
+            var user = (await Authentication).User;
+            _signedIn = user.Identity?.IsAuthenticated == true;
+            _userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        }
+
         await LoadPostAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusComposer)
+        {
+            _focusComposer = false;
+            await JS.InvokeVoidAsync("postNavigation.focusComposer");
+        }
+    }
+
+    private async Task GoBackAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("postNavigation.back"))
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private void ShowDelete()
+    {
+        _deleteError = null;
+        _showDelete = true;
+    }
+
+    private void CloseDelete() => _showDelete = false;
+
+    private async Task DeleteAsync()
+    {
+        if (!IsOwnPost || _deleting)
+        {
+            return;
+        }
+
+        _deleting = true;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"api/posts/{PostId}");
+            if (await Api.SendAsync(request, new ApiRequestOptions { SuppressErrorNotifications = true }))
+            {
+                Nav.NavigateTo("/", replace: true);
+                return;
+            }
+
+            _deleteError = "The post wasn't deleted. Try again.";
+        }
+        finally
+        {
+            _deleting = false;
+        }
+    }
+
+    private async Task ToggleFollowAsync()
+    {
+        if (_author is not { } author || _following)
+        {
+            return;
+        }
+
+        _following = true;
+        _followFailed = false;
+        try
+        {
+            if (author.IsFollowing)
+            {
+                await Follows.UnfollowAsync(author.UserId);
+            }
+            else
+            {
+                await Follows.FollowAsync(author.UserId);
+            }
+
+            author.IsFollowing = !author.IsFollowing;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            _followFailed = true;
+        }
+        finally
+        {
+            _following = false;
+        }
     }
 
     /// <summary>
@@ -159,8 +268,8 @@ public partial class PostDetails
     private async Task LoadPostAsync()
     {
         isLoading = true;
-        loadError = null;
-        loadStatus = null;
+        loadFailed = false;
+        _origin = await JS.InvokeAsync<string?>("postNavigation.origin") ?? "feed";
 
         try
         {
@@ -192,12 +301,24 @@ public partial class PostDetails
             post = null;
             viewer = null;
             likes = null;
-            loadStatus = null;
-            loadError = "We couldn't load this post. Please try again in a moment.";
+            loadFailed = true;
         }
         finally
         {
             isLoading = false;
+        }
+
+        if (post is { CreatedById.Length: > 0 } current)
+        {
+            _focusComposer = new Uri(Nav.Uri).Fragment == "#comments";
+            StateHasChanged();
+            var profile = await Api.SendForResultAsync<PublicUserProfileDto>(
+                new HttpRequestMessage(HttpMethod.Get, $"api/profiles/{Uri.EscapeDataString(current.CreatedById)}"),
+                new ApiRequestOptions { SuppressErrorNotifications = true });
+            if (post == current && profile.Success)
+            {
+                _author = profile.Value;
+            }
         }
     }
 
@@ -227,16 +348,13 @@ public partial class PostDetails
         post = null;
         viewer = null;
         likes = null;
-        loadStatus = viewerResponse.StatusCode ?? postResponse.StatusCode ?? experienceStatus;
-        loadError = loadStatus == HttpStatusCode.NotFound
-            ? "This post could not be found."
-            : "We couldn't load this post. Please check your connection and try again.";
+        loadFailed = (viewerResponse.StatusCode ?? postResponse.StatusCode ?? experienceStatus) != HttpStatusCode.NotFound;
     }
 
     /// <summary>
     /// Refreshes the active comment surface while preserving the viewer/page split between duplicate comment lists.
     /// </summary>
-    private async Task ReloadCommentsAsync()
+    private async Task ReloadCommentsAsync(int newCommentId)
     {
         if (IsViewerCommentsSurfaceActive && _viewerCommentList is not null)
         {
@@ -247,7 +365,7 @@ public partial class PostDetails
 
         if (_commentList is not null)
         {
-            await _commentList.ReloadAsync();
+            await _commentList.ReloadAfterPostAsync(newCommentId);
             _pageCommentsRefreshPending = false;
         }
     }
@@ -268,7 +386,7 @@ public partial class PostDetails
     private async Task ModeratePostAsync(bool hide)
     {
         _postModerationError = null;
-        _postModerationResult = null;
+        _restored = false;
         _postModerationBusy = true;
 
         try
@@ -288,9 +406,8 @@ public partial class PostDetails
                 return;
             }
 
-            _postModerationResult = hide ? "Post hidden." : "Post restored.";
-            await LoadPostAsync();
-            await ReloadCommentsAsync();
+            _hidden = hide;
+            _restored = !hide;
         }
         finally
         {
@@ -354,6 +471,7 @@ public partial class PostDetails
             return Task.CompletedTask;
         }
 
+        _returnToComposer = !_isViewerOpen;
         _viewerSideTab = ViewerSideTab.Comments;
         _isViewerOpen = true;
         _activeImageId = _draftCommentMark?.PostImageId ?? ResolvedActiveImageId;
@@ -377,14 +495,15 @@ public partial class PostDetails
         _viewerSideTab = ViewerSideTab.Comments;
         _draftCommentMark = draft;
         _activeImageId = draft.PostImageId;
-        _isCommentPlacementMode = false;
-        return Task.CompletedTask;
+        return CancelCommentPlacementAsync();
     }
 
     private Task CancelCommentPlacementAsync()
     {
         _isCommentPlacementMode = false;
-        return Task.CompletedTask;
+        _focusComposer = _returnToComposer;
+        _returnToComposer = false;
+        return _focusComposer ? CloseViewerAsync() : Task.CompletedTask;
     }
 
     private Task RemoveDraftCommentMarkAsync()
@@ -422,7 +541,7 @@ public partial class PostDetails
         _markError = null;
         _markErrorCommentId = null;
         _markLoadingCommentId = null;
-        await ReloadCommentsAsync();
+        await ReloadCommentsAsync(createdComment.Id);
     }
 
     /// <summary>

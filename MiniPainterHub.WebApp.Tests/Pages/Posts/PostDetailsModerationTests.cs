@@ -44,6 +44,8 @@ public class PostDetailsModerationTests : BunitContext
                     }))
         });
         this.AddLikeStub();
+        this.AddFollowStub();
+        JSInterop.Setup<string?>("postNavigation.origin").SetResult(null);
         this.AddModerationStub(new StubModerationService());
 
         Services.AddSingleton(new ApiClient(CreateHttpClient(), new NoOpNotificationService()));
@@ -52,7 +54,7 @@ public class PostDetailsModerationTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='post-details-tag-section']").TextContent.Should().Contain("Tags");
+            cut.Find("[data-testid='post-details-tag-section']").TextContent.Should().Contain("#");
             cut.Find("[data-testid='post-details-tags']").TextContent.Should().Contain("#glazing");
             cut.Find("[data-testid='post-details-tags']").TextContent.Should().Contain("#nmm");
         });
@@ -83,6 +85,8 @@ public class PostDetailsModerationTests : BunitContext
 
         var hideCalled = false;
         var hiddenPostId = 0;
+        this.AddFollowStub();
+        JSInterop.Setup<string?>("postNavigation.origin").SetResult(null);
         this.AddModerationStub(new StubModerationService
         {
             HidePostHandler = (postId, _) =>
@@ -132,6 +136,8 @@ public class PostDetailsModerationTests : BunitContext
                     }))
         });
         this.AddLikeStub();
+        this.AddFollowStub();
+        JSInterop.Setup<string?>("postNavigation.origin").SetResult(null);
         this.AddModerationStub(new StubModerationService());
         Services.AddSingleton(new ApiClient(CreateHttpClient(), new NoOpNotificationService()));
 
@@ -168,6 +174,8 @@ public class PostDetailsModerationTests : BunitContext
                     }))
         });
         this.AddLikeStub();
+        this.AddFollowStub();
+        JSInterop.Setup<string?>("postNavigation.origin").SetResult(null);
         this.AddModerationStub(new StubModerationService());
         Services.AddSingleton(new ApiClient(CreateHttpClient(), new NoOpNotificationService()));
 

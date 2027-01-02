@@ -275,8 +275,7 @@ internal sealed class StubPostService : IPostService
     public Func<MultipartFormDataContent, Task<PostDto>> CreateWithImageHandler { get; set; } = _ =>
         Task.FromResult(new PostDto { Id = 43, Title = "Uploaded", Content = "Uploaded content", CreatedById = "stub-user" });
 
-    public Func<int, TimeSpan, Task<IEnumerable<PostSummaryDto>>> GetTopPostsHandler { get; set; } = (_, _) =>
-        Task.FromResult<IEnumerable<PostSummaryDto>>(Array.Empty<PostSummaryDto>());
+    public Func<int, UpdatePostDto, Task> UpdateHandler { get; set; } = (_, _) => Task.CompletedTask;
 
     public StubPostService()
     {
@@ -287,8 +286,8 @@ internal sealed class StubPostService : IPostService
         GetAllWithVisibilityHandler(page, pageSize, includeDeleted, deletedOnly);
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetByAuthorAsync(string userId, int page, int pageSize) => GetByAuthorHandler(userId, page, pageSize);
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize) => GetFollowingFeedHandler(page, pageSize);
-    public Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet) => GetTopPostsHandler(count, timeOffcet);
     public Task<PostDto> GetByIdAsync(int id) => GetByIdHandler(id);
+    public Task UpdateAsync(int id, UpdatePostDto dto, string ownerId) => UpdateHandler(id, dto);
     public Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner) => CreateHandler(dto);
     public Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner) => CreateWithImageHandler(content);
 }
@@ -441,6 +440,15 @@ internal sealed class StubCommentService : ICommentService
     public Task<ApiResult<PagedResult<CommentDto>>> GetByPostAsync(int postId, int page, int pageSize, bool includeDeleted = false, bool deletedOnly = false) =>
         GetByPostWithVisibilityHandler(postId, page, pageSize, includeDeleted, deletedOnly);
     public Task<ApiResult<CommentDto?>> CreateAsync(int postId, CreateCommentDto dto) => CreateHandler(postId, dto);
+
+    public Func<int, UpdateCommentDto, Task<ApiResult<bool>>> UpdateHandler { get; set; } = (_, _) =>
+        Task.FromResult(new ApiResult<bool>(true, HttpStatusCode.NoContent, default));
+
+    public Func<int, Task<ApiResult<bool>>> DeleteHandler { get; set; } = _ =>
+        Task.FromResult(new ApiResult<bool>(true, HttpStatusCode.NoContent, default));
+
+    public Task<ApiResult<bool>> UpdateAsync(int commentId, UpdateCommentDto dto) => UpdateHandler(commentId, dto);
+    public Task<ApiResult<bool>> DeleteAsync(int commentId) => DeleteHandler(commentId);
 }
 
 internal sealed class StubLikeService : ILikeService
@@ -530,6 +538,11 @@ internal sealed class StubSearchService : ISearchService
             PageSize = pageSize,
             TotalCount = 0
         }));
+
+    public SearchTagResultDto[] PopularTags { get; set; } = Array.Empty<SearchTagResultDto>();
+
+    public Task<ApiResult<SearchTagResultDto[]?>> GetPopularTagsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ApiResult<SearchTagResultDto[]?>(true, HttpStatusCode.OK, PopularTags));
 
     public Task<ApiResult<SearchOverviewDto?>> GetOverviewAsync(string? query, CancellationToken cancellationToken = default) => GetOverviewHandler(query);
     public Task<ApiResult<PagedResult<PostSummaryDto>?>> SearchPostsAsync(string? query, string? tag, int page, int pageSize, CancellationToken cancellationToken = default) => SearchPostsHandler(query, tag, page, pageSize);

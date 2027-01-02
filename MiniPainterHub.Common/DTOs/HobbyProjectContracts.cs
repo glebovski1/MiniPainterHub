@@ -55,6 +55,7 @@ public static class HobbyProjectRules
 
 public sealed class HobbyProjectReferenceDto
 {
+    public string? MilestoneLabel { get; set; }
     public int Id { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Status { get; set; } = HobbyProjectStatuses.Planning;

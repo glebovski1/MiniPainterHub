@@ -86,6 +86,6 @@ public class CommentFormTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='comment-error']").TextContent.Should().Contain("We couldn't post your comment. Please try again."));
+            cut.Find("[data-testid='comment-error']").TextContent.Should().Contain("The connection dropped. Try again."));
     }
 }

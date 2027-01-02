@@ -3,120 +3,56 @@
 @inject NavigationManager Nav
 @using MiniPainterHub.WebApp.Services.Auth
 
-<PageTitle>Login</PageTitle>
+<PageTitle>Sign in | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell">
-    <div class="auth-shell auth-shell--split">
-        <section class="surface-card auth-shell__intro">
-            <p class="section-label mb-2">Studio access</p>
-            <h1 class="auth-shell__headline">Return to your workbench.</h1>
-            <p class="auth-shell__copy">Jump back into the latest posts, private hobby messages, and the personal hub without losing your place in the community.</p>
-
-            <div class="auth-shell__metrics">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Community</span>
-                    <strong class="metric-chip__value">Fresh feed</strong>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Personal</span>
-                    <strong class="metric-chip__value">Your panel</strong>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Direct</span>
-                    <strong class="metric-chip__value">Messages</strong>
-                </div>
+<div class="account-page">
+    <h1>Sign in</h1>
+    <EditForm Model="@_credentials"
+              OnValidSubmit="HandleLogin"
+              OnInvalidSubmit="HandleInvalidLogin"
+              aria-busy="@_isSubmitting.ToString().ToLowerInvariant()"
+              data-testid="login-form"
+              class="w-100">
+        <DataAnnotationsValidator />
+        <ExternalSignInActions ReturnUrl="@ReturnUrl" />
+        @if (_error is not null)
+        {
+            <div class="status-panel status-panel--error" tabindex="-1" role="alert" data-testid="login-error" @ref="_errorElement">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div><strong>@_error</strong><div>@_detail</div></div>
             </div>
+        }
+        <div>
+            <label for="login-username" class="form-label">Username</label>
+            <input id="login-username"
+                   name="username"
+                   class="form-control"
+                   autocomplete="username"
+                   data-testid="login-username"
+                   value="@_credentials.UserName"
+                   @oninput="HandleUserNameInput"
+                   @onchange="HandleUserNameInput" />
+        </div>
 
-            <div class="auth-shell__note">
-                <div class="auth-shell__note-icon"><i class="bi bi-brush" aria-hidden="true"></i></div>
-                <div>
-                    <div class="auth-shell__note-title">What you can do after signing in</div>
-                    <p class="mb-0">Share new posts, manage your profile, follow painters you like, and keep conversations moving.</p>
-                </div>
-            </div>
-        </section>
-
-        <EditForm Model="@_credentials"
-                  OnValidSubmit="HandleLogin"
-                  OnInvalidSubmit="HandleInvalidLogin"
-                  aria-busy="@_isSubmitting.ToString().ToLowerInvariant()"
-                  data-testid="login-form"
-                  class="w-100">
-            <DataAnnotationsValidator />
-
-            <section class="surface-card auth-card mx-auto">
-                <SectionHeader Eyebrow="Welcome back"
-                               Title="Sign in to your studio"
-                               Description="Pick up where you left off, check the feed, and get back to the hobby conversations waiting for you."
-                               TitleTag="h1"
-                               TitleClass="auth-card__title"
-                               ClassName="section-heading section-heading--auth"
-                               SectionName="Login Card" />
-
-                <ExternalSignInActions ReturnUrl="@ReturnUrl" />
-
-                <div class="form-grid mt-4">
-                    <div>
-                        <label for="login-username" class="form-label">Username</label>
-                        <input id="login-username"
-                               name="username"
-                               class="form-control"
-                               autocomplete="username"
-                               data-testid="login-username"
-                               value="@_credentials.UserName"
-                               @oninput="HandleUserNameInput"
-                               @onchange="HandleUserNameInput" />
-                    </div>
-
-                    <div>
-                        <label for="login-password" class="form-label">Password</label>
-                        <input id="login-password"
-                               name="password"
-                               type="password"
-                               class="form-control"
-                               autocomplete="current-password"
-                               data-testid="login-password"
-                               value="@_credentials.Password"
-                               @oninput="HandlePasswordInput"
-                               @onchange="HandlePasswordInput" />
-                    </div>
-                </div>
-
-                <button type="submit"
-                        class="btn btn-primary w-100 mt-4"
-                        data-testid="login-submit"
-                        disabled="@_isSubmitting">
-                    @(_isSubmitting ? "Signing in..." : "Sign In")
-                </button>
-
-                @if (!string.IsNullOrEmpty(_error))
-                {
-                    <div id="login-error"
-                         class="status-panel status-panel--error mt-3"
-                         role="alert"
-                         tabindex="-1"
-                         data-testid="login-error"
-                         @ref="_errorElement">
-                        <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Sign-in failed</div>
-                            <p class="status-panel__text mb-0">@_error</p>
-                        </div>
-                    </div>
-                }
-
-                <div class="auth-card__footer">
-                    <div>
-                        Don't have an account?
-                        <NavLink href="/register">Register</NavLink>
-                    </div>
-                    <div class="mt-2">
-                        Waiting for verification?
-                        <NavLink href="/resend-confirmation">Resend confirmation</NavLink>
-                    </div>
-                </div>
-            </section>
-        </EditForm>
+        <div>
+            <label for="login-password" class="form-label">Password</label>
+            <input id="login-password"
+                   name="password"
+                   type="password"
+                   class="form-control"
+                   autocomplete="current-password"
+                   data-testid="login-password"
+                   value="@_credentials.Password"
+                   @oninput="HandlePasswordInput"
+                   @onchange="HandlePasswordInput" />
+        </div>
+        <button type="submit" class="btn btn-primary" data-testid="login-submit" disabled="@_isSubmitting">
+            @(_isSubmitting ? "Signing in..." : "Sign in")
+        </button>
+    </EditForm>
+    <div class="account-links">
+        <div>New here? <a href="@($"/register{new Uri(Nav.Uri).Query}")">Join</a></div>
+        <div>No confirmation email? <a href="/resend-confirmation">Send it again</a></div>
     </div>
 </div>
 
@@ -128,6 +64,7 @@
     private readonly LoginDto _credentials = new();
     private ElementReference _errorElement;
     private string? _error;
+    private string? _detail;
     private bool _isSubmitting;
     private bool _shouldFocusError;
 
@@ -153,7 +90,7 @@
                 return;
             }
 
-            _error = GetErrorMessage(outcome);
+            (_error, _detail) = GetErrorMessage(outcome);
             _shouldFocusError = true;
         }
         finally
@@ -164,6 +101,7 @@
 
     private void HandleInvalidLogin(EditContext _)
     {
+        _detail = null;
         _error = "Enter your username and password.";
         _shouldFocusError = true;
     }
@@ -186,13 +124,13 @@
         _shouldFocusError = false;
     }
 
-    private static string GetErrorMessage(LoginOutcome outcome) => outcome switch
+    private static (string, string?) GetErrorMessage(LoginOutcome outcome) => outcome switch
     {
-        LoginOutcome.InvalidCredentials => "Invalid username or password.",
-        LoginOutcome.ValidationFailure => "Check your username and password, then try again.",
-        LoginOutcome.Forbidden => "This account cannot sign in right now. Contact an administrator if you need help.",
-        LoginOutcome.RateLimited => "Too many sign-in attempts. Wait a moment and try again.",
-        _ => "Sign-in is unavailable right now. Please try again."
+        LoginOutcome.InvalidCredentials => ("That username and password don't match", "Check both. If you just joined, open the link in our email first."),
+        LoginOutcome.ValidationFailure => ("Enter your username and password.", null),
+        LoginOutcome.Forbidden => ("You can't sign in right now", "This account is suspended."),
+        LoginOutcome.RateLimited => ("Too many tries", "Wait a few minutes, then try again."),
+        _ => ("That didn't work", "The connection may have dropped. Try again.")
     };
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

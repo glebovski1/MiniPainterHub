@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Net.Http;
 using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Services.Http;
@@ -64,13 +63,7 @@ namespace MiniPainterHub.WebApp.Services
                 Content = ApiClient.CreateJsonContent(dto)
             };
 
-            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
-            if (result is null)
-            {
-                throw new InvalidOperationException("API returned no data when creating post.");
-            }
-
-            return result;
+            return await SendCreateAsync(request, draftOwner);
         }
 
         public async Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner)
@@ -80,23 +73,32 @@ namespace MiniPainterHub.WebApp.Services
                 Content = content
             };
 
-            var result = await _api.SendAsync<PostDto>(request, new ApiRequestOptions { DraftOwner = draftOwner });
-            if (result is null)
-            {
-                throw new InvalidOperationException("API returned no data when creating post with image.");
-            }
-
-            return result;
+            return await SendCreateAsync(request, draftOwner);
         }
 
-        public async Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet)
+        private async Task<PostDto> SendCreateAsync(HttpRequestMessage request, string draftOwner)
         {
-            var safeCount = Math.Clamp(count, 1, 20);
-            var lookbackDays = Math.Clamp((int)Math.Ceiling(timeOffcet.TotalDays), 1, 365);
-            using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/posts/top?count={safeCount}&lookbackDays={lookbackDays}");
-            var posts = await _api.SendAsync<List<PostSummaryDto>>(request);
-
-            return posts ?? Enumerable.Empty<PostSummaryDto>();
+            var result = await _api.SendForResultAsync<PostDto>(request, ComposerOptions(draftOwner));
+            return result.Value ?? throw new InvalidOperationException(result.ErrorMessage ?? "The connection dropped.");
         }
+
+        public async Task UpdateAsync(int id, UpdatePostDto dto, string ownerId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, $"api/posts/{id}")
+            {
+                Content = ApiClient.CreateJsonContent(dto)
+            };
+            var result = await _api.SendForResultAsync<object>(request, ComposerOptions(ownerId));
+            if (!result.Success)
+            {
+                throw new InvalidOperationException(result.ErrorMessage ?? "The connection dropped.");
+            }
+        }
+
+        private static ApiRequestOptions ComposerOptions(string owner) => new()
+        {
+            DraftOwner = owner,
+            SuppressErrorNotifications = true
+        };
     }
 }

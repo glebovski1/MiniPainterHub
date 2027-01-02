@@ -2,25 +2,17 @@
 @attribute [Authorize]
 @inject ISupportTicketService SupportTickets
 
-<PageTitle>@(_ticket is null ? "Support request" : _ticket.Subject)</PageTitle>
+<PageTitle>Support | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack support-details-page">
-    <nav aria-label="Breadcrumb">
-        <NavLink class="support-back-link" href="/support">
-            <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            <span>All support requests</span>
-        </NavLink>
-    </nav>
-
+<div class="help-page request">
+    <a class="reading-back" href="/support"><i class="bi bi-arrow-left"></i> Back to support</a>
     @if (_loading)
     {
-        <div class="status-panel status-panel--info" data-testid="support-detail-loading">
-            <div class="status-panel__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading conversation</div>
-                <p class="status-panel__text mb-0">Getting the latest messages from the admin team.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="request" TestId="support-detail-loading" Rows="true" />
+    }
+    else if (_ticket is null && _loadError is null)
+    {
+        <LoadError Part="Support request" OnRetry="LoadAsync" TestId="support-detail-error" />
     }
     else if (_ticket is null)
     {
@@ -30,77 +22,42 @@
                 <div class="status-panel__title">Request unavailable</div>
                 <p class="status-panel__text mb-0">@_loadError</p>
             </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
         </div>
     }
     else
     {
-        <section class="support-ticket-heading" data-testid="support-ticket-detail">
-            <div class="support-ticket-heading__copy">
-                <div class="support-ticket-heading__meta">
-                    <span class="support-ticket-heading__category">@FormatCategory(_ticket.Category)</span>
-                    <span class="@GetStatusClass(_ticket.Status)">@FormatStatus(_ticket.Status)</span>
-                    <span>Request #@_ticket.Id</span>
-                </div>
-                <h1>@_ticket.Subject</h1>
-                <p>Opened @_ticket.CreatedUtc.ToLocalTime().ToString("MMMM d, yyyy") - Updated @_ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, h:mm tt")</p>
-            </div>
-            <span class="support-ticket-heading__icon"><i class="bi bi-life-preserver" aria-hidden="true"></i></span>
-        </section>
-
+        <header data-testid="support-ticket-detail">
+            <h1>@_ticket.Subject</h1>
+            <p>@FormatCategory(_ticket.Category), request @_ticket.Id. @FormatStatus(_ticket.Status).</p>
+        </header>
+        <div class="thread" data-testid="support-thread">
+            @foreach (var message in _ticket.Messages.OrderBy(m => m.SentUtc))
+            {
+                <article data-testid="support-message">
+                    <UserAvatar Name="@message.AuthorDisplayName" ImageUrl="@message.AuthorAvatarUrl" Size="44" />
+                    <div>
+                        <strong>@(message.IsStaffReply ? $"{message.AuthorDisplayName}, Roll & Paint" : "You")</strong>
+                        <small>@PainterDate.Full(message.SentUtc)</small>
+                        <p>@message.Body</p>
+                    </div>
+                </article>
+            }
+        </div>
         @if (_ticket.Status == SupportTicketStatuses.Resolved)
         {
-            <div class="status-panel status-panel--success" data-testid="support-resolved-state">
-                <div class="status-panel__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">This request is resolved</div>
-                    <p class="status-panel__text mb-0">If you still need help, reply below and the request will reopen automatically.</p>
-                </div>
-            </div>
+            <p data-testid="support-resolved-state">This request is resolved. A reply opens it again.</p>
         }
-
-        <section class="surface-card support-conversation-card">
-            <SectionHeader Eyebrow="Private conversation"
-                           Title="Messages"
-                           Description="Visible only to you and Roll &amp; Paint admins."
-                           TitleTag="h2"
-                           TitleClass="section-heading__title h3 mb-0"
-                           SectionName="Support Messages" />
-            <SupportTicketThread Ticket="_ticket" />
-        </section>
-
-        <section class="surface-card support-reply-card">
-            <div>
-                <span class="section-label">Your reply</span>
-                <h2>@(_ticket.Status == SupportTicketStatuses.Resolved ? "Reopen this request" : "Continue the conversation")</h2>
-                <p>@(_ticket.Status == SupportTicketStatuses.Resolved ? "Sending a reply will move this request back to the admin queue." : "Add any details that will help the admins respond.")</p>
-            </div>
-
-            @if (!string.IsNullOrWhiteSpace(_replyError))
-            {
-                <div class="status-panel status-panel--error" role="alert" data-testid="support-reply-error">
-                    <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Reply not sent</div>
-                        <p class="status-panel__text mb-0">@_replyError</p>
-                    </div>
-                </div>
-            }
-
-            <EditForm Model="_reply" OnValidSubmit="ReplyAsync">
-                <DataAnnotationsValidator />
-                <label class="form-label" for="support-reply">Message</label>
-                <InputTextArea id="support-reply" class="form-control" data-testid="support-reply-input" maxlength="@SupportTicketRules.MaxMessageLength" @bind-Value="_reply.Body" />
-                <ValidationMessage For="@(() => _reply.Body)" />
-                <div class="support-reply-actions">
-                    <span>@(_reply.Body?.Length ?? 0)/@SupportTicketRules.MaxMessageLength</span>
-                    <button class="btn btn-primary" type="submit" data-testid="support-reply-submit" disabled="@_replying">
-                        <i class="bi bi-send" aria-hidden="true"></i>
-                        <span>@(_replying ? "Sending..." : _ticket.Status == SupportTicketStatuses.Resolved ? "Reply & reopen" : "Send reply")</span>
-                    </button>
-                </div>
-            </EditForm>
-        </section>
+        @if (_replyError is not null)
+        {
+            <p role="alert" class="text-danger" data-testid="support-reply-error">@_replyError</p>
+        }
+        <EditForm Model="_reply" OnValidSubmit="ReplyAsync">
+            <DataAnnotationsValidator />
+            <label class="form-label" for="support-reply">Your reply</label>
+            <InputTextArea id="support-reply" rows="5" class="form-control" data-testid="support-reply-input" maxlength="@SupportTicketRules.MaxMessageLength" @bind-Value="_reply.Body" />
+            <ValidationMessage For="@(() => _reply.Body)" />
+            <button class="btn btn-primary mt-3" type="submit" data-testid="support-reply-submit" disabled="@_replying">Send reply</button>
+        </EditForm>
     }
 </div>
 
@@ -127,7 +84,10 @@
             if (!result.Success || result.Value is null)
             {
                 _ticket = null;
-                _loadError = "We couldn't find this support request or you don't have access to it.";
+                if (result.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
+                {
+                    _loadError = "We couldn't find this support request or you don't have access to it.";
+                }
                 return;
             }
 
@@ -140,7 +100,6 @@
         catch
         {
             _ticket = null;
-            _loadError = "We couldn't load this support request. Please try again.";
         }
         finally
         {
@@ -162,7 +121,7 @@
             var result = await SupportTickets.ReplyAsync(Id, _reply);
             if (!result.Success || result.Value is null)
             {
-                _replyError = "We couldn't send your reply. Your message is still here so you can retry.";
+                _replyError = "We couldn't send your reply. Your message is still here. Try again.";
                 return;
             }
 
@@ -172,7 +131,7 @@
         }
         catch
         {
-            _replyError = "We couldn't send your reply. Your message is still here so you can retry.";
+            _replyError = "We couldn't send your reply. Your message is still here. Try again.";
         }
         finally
         {
@@ -182,26 +141,18 @@
 
     private static string FormatCategory(string category) => category switch
     {
-        SupportTicketCategories.Bug => "Bug",
-        SupportTicketCategories.Account => "Account",
-        SupportTicketCategories.Safety => "Safety",
+        SupportTicketCategories.Bug => "Bug or technical problem",
+        SupportTicketCategories.Account => "Account help",
+        SupportTicketCategories.Safety => "Safety concern",
         SupportTicketCategories.Suggestion => "Suggestion",
-        _ => "Other"
+        _ => "Something else"
     };
 
     private static string FormatStatus(string status) => status switch
     {
-        SupportTicketStatuses.WaitingForAdmin => "Waiting for admin",
+        SupportTicketStatuses.WaitingForAdmin => "Waiting for us",
         SupportTicketStatuses.WaitingForUser => "Waiting for you",
         SupportTicketStatuses.Resolved => "Resolved",
         _ => "New"
-    };
-
-    private static string GetStatusClass(string status) => status switch
-    {
-        SupportTicketStatuses.WaitingForUser => "badge text-bg-warning",
-        SupportTicketStatuses.Resolved => "badge text-bg-success",
-        SupportTicketStatuses.WaitingForAdmin => "badge text-bg-light",
-        _ => "badge text-bg-primary"
     };
 }

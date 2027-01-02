@@ -7,50 +7,111 @@
     box-shadow: none;
 }
 
-.form-grid:not(.form-grid--compact) {
+.comment-form {
     display: grid;
-    gap: 0.72rem;
+    gap: 12px;
+    margin: 0;
+    min-width: 0;
 }
 
-.form-grid:not(.form-grid--compact) .form-control {
-    min-height: 7.25rem;
+.comment-form__field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.comment-form label {
+    color: var(--ink-900);
+    font: 800 .9375rem/1.35 'Manrope', sans-serif;
+}
+
+.comment-form__field p {
+    margin: 0;
+    color: var(--ink-700);
+    font: 500 .875rem/1.45 'Manrope', sans-serif;
+}
+
+.comment-form .form-control {
+    width: 100%;
+    padding: 12px 14px;
+    font: 500 1rem/1.5 'Manrope', sans-serif;
+    color: var(--ink-900);
     resize: vertical;
-    padding: 0.9rem 1rem;
-    border-color: rgba(18, 36, 42, 0.16);
-    border-radius: 0.82rem;
-    background: rgba(255, 255, 255, 0.76);
-    box-shadow: inset 0 1px 2px rgba(12, 24, 28, 0.025);
+    background: var(--surface);
+    border: 1px solid var(--field-edge);
+    border-radius: 8px;
 }
 
-.form-grid:not(.form-grid--compact) .form-control:focus {
-    border-color: rgba(38, 111, 104, 0.62);
-    box-shadow: 0 0 0 0.24rem rgba(38, 111, 104, 0.13);
-}
-
-.comment-form__actions--page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+.comment-form__actions--page,
+.comment-form__mark-controls,
+.comment-form__pin,
+.comment-form__error {
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
-    min-width: 0;
-    padding-top: 0.1rem;
+    gap: 10px;
 }
 
-.comment-form__actions--page .comment-form__mark-controls {
-    min-width: 0;
+.comment-form__actions--page,
+.comment-form__mark-controls {
+    flex-wrap: wrap;
 }
 
-.comment-form__actions--page [data-testid="comment-attach-mark"],
-.comment-form__actions--page [data-testid="comment-submit"] {
-    min-height: 2.65rem;
-    border-radius: 0.68rem;
-    font-weight: 700;
+.comment-form__actions--page .btn {
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: .9375rem;
 }
 
 .comment-form__actions--page [data-testid="comment-submit"] {
-    min-width: 9.75rem;
-    padding-inline: 1.15rem;
-    box-shadow: 0 0.55rem 1.15rem rgba(31, 105, 96, 0.16);
+    margin-left: auto;
+}
+
+.comment-form__actions--page .comment-form__mark-controls .btn {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 14px;
+    font-size: .875rem;
+}
+
+.comment-form__pin {
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    color: var(--primary-700);
+    background: var(--primary-tint);
+    font: 800 .875rem/1.4 'Manrope', sans-serif;
+}
+
+.comment-form__actions--page [data-testid="comment-remove-mark"] {
+    padding-inline: 0;
+    text-decoration: underline;
+}
+
+.comment-form__validation,
+.comment-form__error {
+    color: var(--danger);
+    font-size: .875rem;
+}
+
+.comment-form__error {
+    align-items: start;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: var(--ink-soft);
+    background: var(--danger-tint);
+}
+
+.comment-form__error i {
+    color: var(--danger);
+}
+
+.comment-form__error strong {
+    display: block;
+    color: var(--ink-900);
+    font-size: .9375rem;
 }
 
 .form-grid--compact .form-control {
@@ -157,20 +218,6 @@
     }
 
     .form-grid--compact .comment-form__actions--viewer [data-testid="comment-submit"] {
-        width: 100%;
-    }
-}
-
-@media (max-width: 575.98px) {
-    .form-grid:not(.form-grid--compact) .form-control {
-        min-height: 6.5rem;
-    }
-
-    .comment-form__actions--page {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .comment-form__actions--page [data-testid="comment-submit"] {
         width: 100%;
     }
 }

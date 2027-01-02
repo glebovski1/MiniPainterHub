@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Moderator,Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Audit Log</PageTitle>
+<PageTitle>Audit log | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Activity history</p>
-                <h1 class="page-hero__title">Audit log</h1>
-                <p class="page-hero__description">Trace moderator and admin actions across posts, comments, and users with clearer filters and a more readable history table.</p>
+                <h1>Audit log</h1>
             </div>
 
             <div class="metric-grid">
@@ -22,10 +20,13 @@
                     <span class="metric-chip__label">Page size</span>
                     <span class="metric-chip__value">@_pageSize</span>
                 </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Total records</span>
-                    <span class="metric-chip__value">@_totalCount</span>
-                </div>
+                @if (_totalCount > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Total records</span>
+                        <span class="metric-chip__value">@_totalCount</span>
+                    </div>
+                }
             </div>
         </div>
     </section>
@@ -61,20 +62,14 @@
             </div>
             <div class="admin-filter-strip__actions">
             <button class="btn btn-primary btn-sm" type="button" data-testid="audit-apply-filters" @onclick="ApplyFiltersAsync" disabled="@_loading">
-                @(_loading ? "Loading..." : "Apply filters")
+                @(_loading ? "Loading..." : "Apply")
             </button>
             </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" data-testid="audit-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Audit history unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-        </div>
+        <LoadError Part="Audit records" TestId="audit-error" OnRetry="LoadAsync" />
     }
     else if (_loading)
     {
@@ -91,7 +86,6 @@
         <section class="admin-table-panel">
             <div class="surface-card__header">
                 <div>
-                    <p class="section-label">History</p>
                     <h2 class="surface-card__title">Moderation activity</h2>
                     <p class="surface-card__subtitle">A readable log of who acted, what changed, and why.</p>
                 </div>
@@ -114,11 +108,10 @@
                         {
                             <tr>
                                 <td colspan="6" class="py-4">
-                                    <div class="empty-state" data-testid="audit-empty">
-                                        <div class="empty-state__icon"><i class="bi bi-journal-x" aria-hidden="true"></i></div>
-                                        <h3 class="empty-state__title h5">No audit records found</h3>
-                                        <p class="empty-state__text mb-0">Try broadening the filter set to see more history.</p>
-                                    </div>
+                                    <EmptyState Title="No audit records found"
+                                                Description="Try broadening the filter set to see more history."
+                                                TitleTag="h3"
+                                                TestId="audit-empty" />
                                 </td>
                             </tr>
                         }
@@ -127,12 +120,12 @@
                             @foreach (var item in _items)
                             {
                                 <tr data-testid="audit-row">
-                                    <td>@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                    <td>@item.ActorUserId</td>
-                                    <td>@item.ActorRole</td>
-                                    <td>@item.ActionType</td>
-                                    <td>@item.TargetType/@item.TargetId</td>
-                                    <td>@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
+                                    <td data-label="Created (UTC)">@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td data-label="Actor">@item.ActorUserId</td>
+                                    <td data-label="Role">@item.ActorRole</td>
+                                    <td data-label="Action">@item.ActionType</td>
+                                    <td data-label="Target">@item.TargetType/@item.TargetId</td>
+                                    <td data-label="Reason">@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
                                 </tr>
                             }
                         }
@@ -143,7 +136,7 @@
             <div class="paginator-bar">
                 <button class="btn btn-outline-secondary" type="button" data-testid="audit-prev" @onclick="LoadPreviousPageAsync" disabled="@(!_hasPreviousPage || _loading)">Previous</button>
                 <button class="btn btn-outline-secondary" type="button" data-testid="audit-next" @onclick="LoadNextPageAsync" disabled="@(!_hasNextPage || _loading)">Next</button>
-                <span class="text-muted" data-testid="audit-page-state">Page @_page &middot; @_totalCount total</span>
+                <span class="text-muted" data-testid="audit-page-state">Page @_page@(_totalCount > 0 ? $" · {_totalCount} total" : "")</span>
             </div>
         </section>
     }
@@ -152,7 +145,7 @@
 @code {
     private readonly List<MiniPainterHub.Common.DTOs.ModerationAuditDto> _items = new();
     private bool _loading;
-    private string? _error;
+    private bool _loadFailed;
 
     private int _page = 1;
     private int _pageSize = 20;
@@ -200,7 +193,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
 
         try
         {
@@ -217,7 +210,7 @@
             {
                 _items.Clear();
                 _totalCount = 0;
-                _error = "Could not load audit records. Please try again.";
+                _loadFailed = true;
                 return;
             }
 

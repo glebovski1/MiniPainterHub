@@ -106,9 +106,9 @@ public class InboxTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='admin-inbox-error']").TextContent.Should().Contain("Could not load admin inbox.");
+            cut.Find("[data-testid='admin-inbox-error']").TextContent.Should().Contain("Inbox didn't load");
             var inspector = cut.Find("[data-testid='admin-inbox-inspector']").TextContent;
-            inspector.Should().Contain("Select a row");
+            inspector.Should().Contain("Choose a row to see it here.");
             inspector.Should().NotContain("Loaded detail");
         });
     }

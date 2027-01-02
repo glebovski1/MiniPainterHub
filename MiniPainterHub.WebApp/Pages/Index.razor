@@ -2,29 +2,25 @@
 
 <PageTitle>Latest posts | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Community feed"
-              Title="Latest Posts"
-              Description="Fresh workbench drops, finished miniatures, and technique notes from painters across the community."
-              ClassName="page-hero--compact"
-              FrameName="Home Feed Header">
-        <Actions>
-            <NavLink class="btn btn-primary" href="/posts/all">
-                <i class="bi bi-grid-1x2" aria-hidden="true"></i>
-                <span>Explore the archive</span>
-            </NavLink>
-            <NavLink class="btn btn-outline-secondary" href="/posts/top">
-                <i class="bi bi-trophy" aria-hidden="true"></i>
-                <span>View top posts</span>
-            </NavLink>
-        </Actions>
-    </PageHero>
-
-    <section class="surface-card feed-surface">
-        <SectionHeader Eyebrow="Live feed"
-                       Title="Latest community posts"
-                       Description="Freshly shared miniatures, paint recipes, and work-in-progress notes."
-                       SectionName="Latest Posts" />
-        <CardList></CardList>
+<div class="content-stack">
+    <FeedHeading />
+    <AuthorizeView>
+        <NotAuthorized><div class="d-lg-none"><VisitorWelcome /></div></NotAuthorized>
+    </AuthorizeView>
+    <section class="feed-surface">
+        <CardList>
+            <EmptyContent>
+                <EmptyState Title="No posts yet" Description="Share what's on your desk, finished or not." TitleTag="h3">
+                    <AuthorizeView>
+                        <Authorized>
+                            <NavLink class="btn btn-primary" href="/posts/new">New post</NavLink>
+                        </Authorized>
+                        <NotAuthorized>
+                            <NavLink class="btn btn-primary" href="/register">Join</NavLink>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </EmptyState>
+            </EmptyContent>
+        </CardList>
     </section>
 </div>

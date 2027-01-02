@@ -17,6 +17,24 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 public class SearchTests : BunitContext
 {
     [Fact]
+    public void ShortQuery_OffersPopularTagsInsteadOfResults()
+    {
+        this.AddAuthorization();
+        this.AddSearchStub(new StubSearchService
+        {
+            PopularTags = [new SearchTagResultDto { Name = "metal", Slug = "metal", PostCount = 2 }]
+        });
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/search?q=m");
+        var cut = Render<Search>();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.Find("[data-testid='tag-link']").TextContent.Trim().Should().Be("#metal");
+            cut.FindAll("[data-testid='search-tabs']").Should().BeEmpty();
+        });
+    }
+
+    [Fact]
     public void AllTab_RendersOverviewResults()
     {
         this.AddAuthorization();
@@ -82,8 +100,8 @@ public class SearchTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Find hobby projects, painters, paint recipes, techniques, and finished miniatures.");
-            cut.Find(".page-hero").ClassList.Should().Contain("page-hero--compact");
+            cut.Find("h1").TextContent.Should().Be("Explore");
+            cut.FindAll("[data-testid^='search-overview-view-']").Should().BeEmpty();
             cut.Find("[data-testid='search-overview-results']").TextContent.Should().Contain("Non-metallic metal");
             cut.Find("[data-testid='search-overview-projects']").TextContent.Should().Contain("Stormcast army diary");
             cut.Find("[data-testid='search-overview-users']").TextContent.Should().Contain("Painter Prime");
@@ -167,12 +185,35 @@ public class SearchTests : BunitContext
         var cut = Render<Search>();
 
         cut.WaitForElement("[data-testid='search-tag-result']");
-        cut.Find("[data-testid='search-tag-result']").Click();
+        var href = cut.Find("[data-testid='search-tag-result']").GetAttribute("href");
 
-        nav.Uri.Should().Contain("/search?");
-        nav.Uri.Should().Contain("tab=posts");
-        nav.Uri.Should().Contain("tag=glazing");
-        nav.Uri.Should().Contain("q=glazing");
+        href.Should().Contain("/search?");
+        href.Should().Contain("tab=posts");
+        href.Should().Contain("tag=glazing");
+        href.Should().Contain("q=glazing");
+    }
+
+    [Theory]
+    [InlineData("all")]
+    [InlineData("posts")]
+    [InlineData("projects")]
+    [InlineData("users")]
+    [InlineData("tags")]
+    public void NoResults_OffersOneClearActionWithTheActualQuery(string tab)
+    {
+        this.AddAuthorization();
+        this.AddSearchStub();
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo($"/search?q=blue%20primer&tab={tab}");
+
+        var cut = Render<Search>();
+
+        cut.WaitForAssertion(() =>
+        {
+            cut.FindAll(".empty-state").Should().ContainSingle();
+            cut.Find(".empty-state__title").TextContent.Should().Be("Nothing matches \"blue primer\"");
+            cut.Find(".empty-state a").GetAttribute("href").Should().Be("/search");
+        });
     }
 
     [Fact]
@@ -197,7 +238,9 @@ public class SearchTests : BunitContext
             var alerts = cut.FindAll("[role='alert']");
             alerts.Should().ContainSingle();
             alerts[0].GetAttribute("tabindex").Should().Be("-1");
-            alerts[0].TextContent.Should().Contain("Search failed. Please try again.");
+            alerts[0].TextContent.Should().Contain("Search results didn't load");
+            alerts[0].TextContent.Should().Contain("The connection may have dropped.");
+            cut.Find("[data-testid='search-error'] button").TextContent.Should().Be("Try again");
             JSInterop.Invocations.Should().NotBeEmpty();
         });
     }

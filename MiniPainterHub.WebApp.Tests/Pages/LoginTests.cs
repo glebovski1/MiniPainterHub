@@ -144,11 +144,11 @@ public class LoginTests : BunitContext
     }
 
     [Theory]
-    [InlineData(LoginOutcome.InvalidCredentials, "Invalid username or password.")]
-    [InlineData(LoginOutcome.ValidationFailure, "Check your username and password, then try again.")]
-    [InlineData(LoginOutcome.Forbidden, "This account cannot sign in right now.")]
-    [InlineData(LoginOutcome.RateLimited, "Too many sign-in attempts.")]
-    [InlineData(LoginOutcome.Unavailable, "Sign-in is unavailable right now.")]
+    [InlineData(LoginOutcome.InvalidCredentials, "That username and password don't match")]
+    [InlineData(LoginOutcome.ValidationFailure, "Enter your username and password.")]
+    [InlineData(LoginOutcome.Forbidden, "You can't sign in right now")]
+    [InlineData(LoginOutcome.RateLimited, "Too many tries")]
+    [InlineData(LoginOutcome.Unavailable, "That didn't work")]
     public async Task Submit_WhenAuthDoesNotSucceed_ShowsOneOutcomeSpecificAlert(
         LoginOutcome outcome,
         string expectedMessage)

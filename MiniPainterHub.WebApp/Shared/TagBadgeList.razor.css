@@ -1,0 +1,13 @@
+.tag-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 4px 12px;
+    color: var(--ink-soft);
+    background: var(--sunken);
+    border-radius: 999px;
+    border: 0;
+    font: 700 13px/1.4 var(--font-ui);
+    overflow-wrap: anywhere;
+}
+.tag-badge:hover { color: var(--primary-700); background: var(--primary-tint); }

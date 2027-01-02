@@ -5,32 +5,47 @@
 @inject NavigationManager Nav
 @inject UserPanelState UserPanel
 
-<div class="app-layout">
-    <header id="appHeader" class="app-header sticky-top">
+<div class="app-layout @(IsPostDetail ? "app-layout--post" : null)">
+    <header id="appHeader" class="app-header">
         <div class="page-shell page-shell--wide">
-            <NavMenu />
+            <NavMenu ShowNewPost="@(!IsPostComposer && !IsForm)" />
         </div>
     </header>
-
-    <UserPanelOverlay />
 
     <main class="app-main">
         <div class="page-shell page-shell--wide">
             <div class="dashboard-main d-flex align-items-start @(UserPanel.IsDesktopCollapsed ? "sidebar-collapsed" : string.Empty)">
-            <AuthorizeView>
-                <Authorized>
-                    <aside class="dashboard-sidebar-column d-none d-lg-block @(UserPanel.IsDesktopCollapsed ? "is-collapsed" : string.Empty)"
-                           aria-hidden="@DesktopPanelAriaHidden"
-                           inert="@DesktopPanelInert">
-                        <div class="dashboard-sidebar-shell">
-                            <UserPanelContent ShowPanelTitle="true" />
-                        </div>
-                    </aside>
-                </Authorized>
-            </AuthorizeView>
+                @if (HasWorkbench)
+                {
+                    <AuthorizeView>
+                        <Authorized>
+                            <aside class="dashboard-sidebar-column d-none d-lg-block @(UserPanel.IsDesktopCollapsed ? "is-collapsed" : string.Empty)"
+                                   aria-hidden="@DesktopPanelAriaHidden"
+                                   inert="@DesktopPanelInert">
+                                <div class="dashboard-sidebar-shell">
+                                    <Workbench @key="@Nav.Uri" />
+                                </div>
+                            </aside>
+                        </Authorized>
+                        <NotAuthorized>
+                            @if (IsFeed)
+                            {
+                                <div class="dashboard-sidebar-column d-none d-lg-block"><VisitorWelcome /></div>
+                            }
+                        </NotAuthorized>
+                    </AuthorizeView>
+                }
 
                 <section class="dashboard-content flex-grow-1">
                     <div class="dashboard-content-shell">
+                        @if (HasWorkbench && UserPanel.IsDesktopCollapsed)
+                        {
+                            <AuthorizeView>
+                                <button type="button" class="btn btn-outline-secondary d-none d-lg-inline-flex align-self-start" @onclick="UserPanel.ToggleDesktopCollapsed">
+                                    <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> Show workbench
+                                </button>
+                            </AuthorizeView>
+                        }
                         @Body
                     </div>
                 </section>
@@ -42,11 +57,16 @@
         <div class="page-shell page-shell--wide app-footer__content">
             <p class="app-footer__copy mb-0">Roll &amp; Paint — a shared workbench for miniature painters.</p>
             <nav class="app-footer__links" aria-label="Legal information">
+                <NavLink href="/about">About</NavLink>
                 <NavLink href="/privacy">Privacy</NavLink>
                 <NavLink href="/terms">Terms</NavLink>
             </nav>
         </div>
     </footer>
+    @if (!IsPostComposer)
+    {
+        <PhoneTabs Path="@Path" IsPost="@IsPostDetail" />
+    }
 </div>
 
 @code {
@@ -75,6 +95,27 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private string Path => new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant();
+    private bool IsFeed => Path is "" or "/feed/following";
+    private bool HasWorkbench => IsFeed || Path is "/search" or "/projects" or "/projects/mine" or "/posts/mine" or "/guides" or "/news";
+
+    private bool IsPostDetail => new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
+        is ["posts", var id] && int.TryParse(id, out _);
+
+    private bool IsForm => Path.EndsWith("/edit", StringComparison.Ordinal) || Path.EndsWith("/new", StringComparison.Ordinal)
+        || Path is "/profile" or "/account/sign-in-methods" or "/login" or "/register";
+
+    private bool IsPostComposer
+    {
+        get
+        {
+            var path = new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+            return path.Equals("/posts/new", StringComparison.OrdinalIgnoreCase)
+                || (path.StartsWith("/posts/", StringComparison.OrdinalIgnoreCase)
+                    && path.EndsWith("/edit", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     private static bool IsPrivateOrUtilityRoute(string path) =>
         path.StartsWith("/admin", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/account", StringComparison.OrdinalIgnoreCase)
@@ -82,6 +123,7 @@
         || path.StartsWith("/connections", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/login", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/me", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/messages", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/register", StringComparison.OrdinalIgnoreCase)
         || path.StartsWith("/resend-confirmation", StringComparison.OrdinalIgnoreCase)

@@ -1,458 +1,84 @@
-.atelier-nav {
-    display: grid;
-    gap: 0.75rem;
-    padding: 0.68rem 0;
-    border: 0;
-    background: transparent;
-}
-
-.atelier-nav__bar {
+.atelier-nav, .atelier-nav__collapse, .atelier-nav__bar, .atelier-nav__links, .atelier-nav__session {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    width: 100%;
+    gap: 28px;
     min-width: 0;
 }
 
+.atelier-nav { min-height: 76px; padding: 0; }
+.atelier-nav__bar { justify-content: space-between; }
 .atelier-nav ::deep .atelier-brand {
-    display: inline-flex;
+    display: flex;
+    gap: 10px;
     align-items: center;
-    gap: 0.75rem;
-    min-width: 0;
-    color: inherit;
-    text-decoration: none;
-}
-
-.atelier-brand__mark {
-    display: block;
-    width: 3.1rem;
-    height: 3.1rem;
-    object-fit: contain;
-    flex: 0 0 auto;
-}
-
-.atelier-brand__title {
+    font: 400 27px/1 var(--font-display);
     color: var(--ink-900);
-    font-family: var(--font-display);
-    font-size: 1.48rem;
-    font-weight: 400;
-    letter-spacing: -0.025em;
-    line-height: 1;
-    white-space: nowrap;
-}
-
-.atelier-nav__actions {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    flex: 0 0 auto;
-}
-
-.atelier-nav__utility {
-    align-items: center;
-    gap: 0.45rem;
-    white-space: nowrap;
-}
-
-.atelier-nav__collapse {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.78rem;
-    padding-top: 0.25rem;
-}
-
-.atelier-nav__collapse:not(.show) {
-    display: none;
-}
-
-.atelier-nav__collapse.show {
-    display: flex;
-}
-
-.atelier-nav ::deep .atelier-nav__search-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.48rem;
-    min-height: 2.56rem;
     margin: 0;
-    padding: 0.55rem 0.82rem;
-    border: 1px solid rgba(23, 33, 39, 0.12);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 254, 250, 0.88);
-    color: var(--ink-700);
-    font-size: 0.88rem;
-    font-weight: 850;
-    line-height: 1;
-    text-decoration: none;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
-    transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
-}
-
-.atelier-nav ::deep .atelier-nav__search-link:hover,
-.atelier-nav ::deep .atelier-nav__search-link:focus-visible,
-.atelier-nav ::deep .atelier-nav__search-link.active {
-    border-color: rgba(31, 91, 82, 0.4);
-    background: var(--surface-strong);
-    color: var(--primary-700);
-    box-shadow: 0 0 0 4px rgba(31, 91, 82, 0.12);
-}
-
-.atelier-nav ::deep .atelier-nav__search-link i {
-    color: var(--primary-700);
-}
-
-.atelier-nav__links,
-.atelier-nav__session {
-    display: flex;
-    flex-direction: column;
-    flex-wrap: wrap;
-    gap: 0.28rem;
-    margin: 0;
-    padding-left: 0;
-    list-style: none;
-}
-
-.atelier-nav ::deep .atelier-nav__link,
-.atelier-nav__logout {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.48rem;
-    min-height: 2.42rem;
-    padding: 0.55rem 0.66rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--ink-700) !important;
-    font-size: 0.88rem;
-    font-weight: 800;
-    line-height: 1;
-    text-decoration: none;
-}
-
-.atelier-nav ::deep .atelier-nav__link i,
-.atelier-nav__logout i {
-    color: var(--ink-500);
-    font-size: 0.95rem;
-}
-
-.atelier-nav ::deep .atelier-nav__link span,
-.atelier-nav__logout span {
-    white-space: nowrap;
-}
-
-.atelier-nav ::deep .atelier-nav__link:hover,
-.atelier-nav ::deep .atelier-nav__link:focus-visible,
-.atelier-nav__logout:hover,
-.atelier-nav__logout:focus-visible {
-    border-color: rgba(31, 91, 82, 0.14);
-    background: rgba(255, 254, 250, 0.76);
-    color: var(--ink-900) !important;
-}
-
-.atelier-nav ::deep .atelier-nav__link.active {
-    border-color: rgba(31, 91, 82, 0.16);
-    background: rgba(31, 91, 82, 0.08);
-    color: var(--primary-700) !important;
-}
-
-.atelier-nav ::deep .atelier-nav__link.active::after {
-    content: "";
-    position: absolute;
-    left: 0.66rem;
-    right: 0.66rem;
-    bottom: 0.28rem;
-    height: 2px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--primary-700), var(--accent-clay), var(--accent-brass));
-}
-
-.atelier-nav ::deep .atelier-nav__register {
-    border-color: rgba(184, 106, 67, 0.18);
-    background: rgba(184, 106, 67, 0.08);
-    color: var(--accent-clay) !important;
-}
-
-.atelier-nav__more {
-    width: 100%;
-    cursor: pointer;
-    text-align: left;
-}
-
-.atelier-nav__dropdown {
-    min-width: 12rem;
-    padding: 0.42rem;
-    border: 1px solid rgba(31, 91, 82, 0.14);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 254, 250, 0.98);
-    box-shadow: var(--shadow-raised);
-}
-
-.atelier-nav ::deep .atelier-nav__dropdown-item {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 2.5rem;
-    padding: 0.58rem 0.68rem;
-    border-radius: calc(var(--radius-sm) - 0.2rem);
-    color: var(--ink-700);
-    font-size: 0.88rem;
-    font-weight: 800;
-}
-
-.atelier-nav ::deep .atelier-nav__dropdown-item:hover,
-.atelier-nav ::deep .atelier-nav__dropdown-item:focus-visible,
-.atelier-nav ::deep .atelier-nav__dropdown-item.active {
-    background: rgba(31, 91, 82, 0.09);
-    color: var(--primary-700);
-}
-
-.navbar-toggler {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.68rem;
-    height: 2.68rem;
     padding: 0;
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 254, 250, 0.9);
+    text-decoration: none;
 }
 
-.atelier-nav__toggle-icon,
-.atelier-nav__toggle-icon::before,
-.atelier-nav__toggle-icon::after {
-    display: block;
-    width: 1rem;
-    height: 2px;
-    border-radius: 999px;
-    background: var(--ink-900);
+.atelier-nav__links { gap: 24px; }
+.atelier-nav__links ::deep a, .atelier-nav__session ::deep .sign-in {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    border-block: 2px solid transparent;
+    font: 700 15px/1 var(--font-ui);
+    text-decoration: none;
+    color: var(--ink-900);
+    white-space: nowrap;
 }
 
-.atelier-nav__toggle-icon {
-    position: relative;
+.atelier-nav__links ::deep a.active, .atelier-nav__links ::deep a:hover, .atelier-nav__session ::deep .sign-in:hover {
+    color: var(--primary-700);
+    border-bottom-color: currentColor;
 }
 
-.atelier-nav__toggle-icon::before,
-.atelier-nav__toggle-icon::after {
-    content: "";
-    position: absolute;
-    left: 0;
+.atelier-nav__links ::deep a.active { font-weight: 800; }
+.atelier-nav__session { gap: 18px; }
+.header-search {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex: 0 1 380px;
+    height: 44px;
+    padding-inline: 14px;
+    border: 1px solid var(--field-edge);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--primary-700);
+    min-width: 0;
 }
 
-.atelier-nav__toggle-icon::before {
-    top: -0.35rem;
+.header-search input {
+    background: transparent;
+    border: none;
+    min-width: 0;
+    width: 100%;
+    outline: none;
+    color: var(--ink-900);
+    font: 500 14px/1.4 var(--font-ui);
 }
 
-.atelier-nav__toggle-icon::after {
-    top: 0.35rem;
+.header-search:focus-within { outline: 3px solid var(--primary-700); outline-offset: 2px; }
+.header-search input::placeholder { color: var(--ink-700); opacity: 1; }
+
+.atelier-nav ::deep .search-shortcut { display: none; }
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .atelier-nav ::deep .search-shortcut { display: inline-flex; width: 44px; padding: 0; }
+    .header-search { display: none; }
 }
 
-@media (min-width: 1280px) {
-    .navbar-toggler {
-        display: none !important;
-    }
-
-    .atelier-nav {
-        grid-template-columns: auto auto minmax(0, 1fr) auto;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem 1rem;
-        padding: 0.72rem 0;
-    }
-
-    .atelier-nav__bar {
-        grid-column: 1;
-        grid-row: 1;
-        width: auto;
-        gap: 1rem;
-    }
-
-    .atelier-nav__collapse {
-        display: contents !important;
-        padding-top: 0 !important;
-    }
-
-    .atelier-nav ::deep .atelier-nav__search-link {
-        grid-column: 2;
-        grid-row: 1;
-        align-self: center;
-        justify-self: start;
-    }
-
-    .atelier-nav__links {
-        grid-column: 3;
-        grid-row: 1;
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-start;
-        flex-wrap: nowrap;
-        gap: 0.08rem;
-        min-width: max-content;
-        padding: 0;
-        border: 0;
-        background: transparent;
-    }
-
-    .atelier-nav__session {
-        grid-column: 4;
-        grid-row: 1;
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-end;
-        justify-self: end;
-        min-width: max-content;
-        padding: 0;
-    }
-
-    .atelier-nav ::deep .atelier-nav__link i,
-    .atelier-nav__more i,
-    .atelier-nav__logout i {
-        display: none;
-    }
-
-    .atelier-nav ::deep .atelier-nav__link,
-    .atelier-nav__logout {
-        padding-inline: 0.58rem;
-        font-size: 0.84rem;
-    }
+@media (max-width: 1199.98px) {
+    .atelier-nav, .atelier-nav__collapse, .atelier-nav__links { gap: 14px; }
+    .header-search { padding-inline: 9px; }
+    .atelier-nav ::deep .atelier-brand { font-size: 24px; }
 }
-
-@media (min-width: 992px) and (max-width: 1279.98px) {
-    .navbar-toggler {
-        display: none !important;
-    }
-
-    .atelier-nav {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 0.65rem 0.9rem;
-        padding: 0.68rem 0;
-    }
-
-    .atelier-nav__bar {
-        grid-column: 1;
-        grid-row: 1;
-        width: auto;
-    }
-
-    .atelier-nav__collapse {
-        display: contents !important;
-        padding-top: 0 !important;
-    }
-
-    .atelier-nav ::deep .atelier-nav__search-link {
-        grid-column: 2;
-        grid-row: 1;
-        justify-self: start;
-    }
-
-    .atelier-nav__session {
-        grid-column: 3;
-        grid-row: 1;
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.05rem;
-        padding: 0;
-    }
-
-    .atelier-nav__links {
-        grid-column: 1 / -1;
-        grid-row: 2;
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 0.08rem;
-        padding-top: 0.28rem;
-        border-top: 1px solid rgba(217, 208, 194, 0.72);
-    }
-
-    .atelier-nav ::deep .atelier-nav__link i,
-    .atelier-nav__more i,
-    .atelier-nav__logout i {
-        display: none;
-    }
-
-    .atelier-nav ::deep .atelier-nav__link,
-    .atelier-nav__logout {
-        padding-inline: 0.58rem;
-        font-size: 0.84rem;
-    }
-}
-
 @media (max-width: 991.98px) {
-    .atelier-nav {
-        padding: 0.68rem 0;
-    }
-
-    .atelier-nav__collapse {
-        align-items: stretch;
-        padding-top: 0.85rem;
-    }
-
-    .atelier-nav ::deep .atelier-nav__search-link {
-        justify-content: flex-start;
-        width: 100%;
-    }
-
-    .atelier-nav__links,
-    .atelier-nav__session {
-        width: 100%;
-        padding-top: 0.45rem;
-        border-top: 1px solid rgba(217, 208, 194, 0.72);
-    }
-
-    .atelier-nav ::deep .atelier-nav__link,
-    .atelier-nav__logout {
-        justify-content: flex-start;
-        width: 100%;
-    }
-
-    .atelier-nav__dropdown {
-        position: static !important;
-        width: 100%;
-        margin-top: 0.2rem !important;
-        transform: none !important;
-        box-shadow: none;
-    }
-}
-
-@media (max-width: 575.98px) {
-    .atelier-nav {
-        gap: 0;
-    }
-
-    .atelier-nav ::deep .atelier-brand {
-        gap: 0.62rem;
-    }
-
-    .atelier-brand__title {
-        font-size: 1.24rem;
-    }
-
-    .atelier-brand__mark {
-        width: 2.55rem;
-        height: 2.55rem;
-    }
-
-    .atelier-nav__utility span {
-        display: none;
-    }
-
-    .atelier-nav__utility,
-    .navbar-toggler {
-        width: 2.6rem;
-        height: 2.6rem;
-        justify-content: center;
-    }
-
-    .atelier-nav__links,
-    .atelier-nav__session {
-        gap: 0.12rem;
-    }
+    .atelier-nav { min-height: 56px; }
+    .atelier-nav__collapse { display: none; }
+    .atelier-nav ::deep .atelier-brand { gap: 8px; }
+    .atelier-brand__mark { width: 32px; height: 32px; }
 }

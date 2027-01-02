@@ -46,12 +46,35 @@ public class PublicSeoEndpointsTests
         using var factory = new IntegrationTestApplicationFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/posts/all");
+        var response = await client.GetAsync("/projects");
         var html = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         html.Should().Contain("<meta property=\"og:type\" content=\"website\"");
         html.Should().Contain("\"@type\":\"CollectionPage\"");
+    }
+
+    [Theory]
+    [InlineData("/posts/top")]
+    [InlineData("/home")]
+    [InlineData("/posts/all")]
+    public async Task RetiredPages_TemporarilyRedirectGetAndHeadToFeed(string path)
+    {
+        using var factory = new IntegrationTestApplicationFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        foreach (var method in new[] { HttpMethod.Get, HttpMethod.Head })
+        {
+            using var request = new HttpRequestMessage(method, path);
+            using var response = await client.SendAsync(request);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Found);
+            response.Headers.Location.Should().NotBeNull();
+            response.Headers.Location!.OriginalString.Should().Be("/");
+        }
     }
 
     [Fact]
@@ -92,6 +115,9 @@ public class PublicSeoEndpointsTests
 
         robots.Should().Contain("Sitemap: https://rollandpaint.com/sitemap.xml");
         sitemap.Should().Contain("<loc>https://rollandpaint.com/</loc>");
+        sitemap.Should().NotContain("/posts/top");
+        sitemap.Should().NotContain("/home");
+        sitemap.Should().NotContain("/posts/all");
         sitemap.Should().NotContain("azurewebsites.net");
     }
 

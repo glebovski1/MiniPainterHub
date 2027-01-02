@@ -4,19 +4,19 @@
 }
 
 .app-header {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
     padding: 0;
-    background: rgba(243, 239, 230, 0.94);
+    background: var(--surface);
     border-bottom: 1px solid rgba(217, 208, 194, 0.82);
-    backdrop-filter: blur(14px);
-    z-index: 100;
 }
 
 .app-header::before {
     content: "";
     display: block;
     height: 4px;
-    background: linear-gradient(90deg, var(--primary-700) 0 44%, var(--accent-clay) 44% 64%, var(--accent-brass) 64% 78%, #607083 78%);
+    background: linear-gradient(90deg, var(--primary-700) 0 25%, var(--accent-clay) 25% 50%, var(--accent-brass) 50% 75%, #5b6b86 75%);
 }
 
 .app-main {
@@ -98,8 +98,8 @@
 
 .dashboard-sidebar-shell {
     width: 18rem;
-    min-height: calc(100vh - 7.8rem);
-    border-radius: var(--radius-lg);
+
+    border-radius: var(--radius-md);
     overflow: hidden;
     transition: transform 220ms ease, opacity 180ms ease;
 }
@@ -129,9 +129,60 @@
     }
 }
 
+.app-layout:has(.post-composer) .app-main {
+    padding-block: 36px 72px;
+}
+
+@media (max-width: 991.98px) {
+    .app-layout:has(.post-composer) .app-header {
+        display: none;
+    }
+
+    .app-layout:has(.post-composer) .app-main {
+        padding-block: 0 24px;
+    }
+
+    .app-layout:has(.post-composer) .app-main > .page-shell {
+        padding-inline: 16px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .dashboard-sidebar-column,
     .dashboard-sidebar-shell {
         transition: none;
     }
+}
+
+@media (max-width: 991.98px) {
+    .app-layout--post .app-header { display: none; }
+    .app-layout--post .app-main { padding-top: 0; }
+}
+
+.app-header > .page-shell.page-shell--wide {
+    width: 100%;
+    max-width: none;
+    padding-inline: clamp(16px, 2vw, 28px);
+}
+
+@media (max-width: 991.98px) {
+    .app-header { position: relative; }
+}
+
+@media (max-width: 991.98px) {
+    .app-layout:not(:has(.post-composer)) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+    .app-layout .app-main { padding-top: 16px; }
+    .app-layout--post .app-main { padding-top: 0; }
+    .app-main > .page-shell { padding-inline: 16px; }
+}
+
+@media (max-width: 991.98px) {
+    .app-layout:has(.project-page, .manage-project, .painter-page, .edit-painter, .guide-reader, .write-guide) .app-header { display: none; }
+}
+
+@media (max-width:991.98px) {
+    .app-layout:has(.open-thread) .app-header,
+    .app-layout:has(.open-thread) .app-footer,
+    .app-layout:has(.open-thread) ::deep .phone-tabs { display:none; }
+    .app-layout:has(.open-thread), .app-layout:has(.open-thread) .app-main { padding:0; }
 }

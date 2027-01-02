@@ -5,51 +5,30 @@
 
 <PageTitle>@($"{_announcement?.Title ?? "Announcement"} | Roll & Paint")</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="news-reader">
     @if (_isLoading)
     {
-        <div class="status-panel status-panel--info" data-testid="news-details-loading">
-            <div class="status-panel__icon"><i class="bi bi-megaphone" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading announcement</div>
-                <p class="status-panel__text mb-0">Preparing the update.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="News" TestId="news-details-loading" />
     }
-    else if (!string.IsNullOrWhiteSpace(_loadError))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="news-details-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load announcement</div>
-                <p class="status-panel__text mb-0">@_loadError</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" @onclick="LoadAnnouncementAsync">Retry</button>
-        </div>
+        <LoadError Part="News" TestId="news-details-error" OnRetry="LoadAnnouncementAsync" />
     }
     else if (_announcement is null)
     {
-        <EmptyState IconClass="bi bi-megaphone"
-                    Title="Announcement not found"
-                    Description="This update may have been removed."
-                    TitleClass="empty-state__title h4" />
+        <EmptyState Title="Announcement not found"
+                    Description="This update may have been removed.">
+            <NavLink class="btn btn-outline-primary" href="/news">Back to news</NavLink>
+        </EmptyState>
     }
     else
     {
-        <PageHero Eyebrow="Announcement"
-                  Title="@_announcement.Title"
-                  Description="@($"Published {_announcement.PublishedAt.ToLocalTime():MMM dd, yyyy} by {_announcement.AuthorName}")"
-                  FrameName="Announcement Header">
-            <Actions>
-                <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/news")'>
-                    Back to news
-                </button>
-            </Actions>
-        </PageHero>
-
-        <article class="surface-card news-article" data-testid="news-details">
-            <p class="news-article__summary">@_announcement.Summary</p>
-            <div class="news-article__body">@_announcement.Body</div>
+        <a class="reading-back" href="/news"><i class="bi bi-arrow-left"></i> Back to news</a>
+        <article data-testid="news-details">
+            <h1>@_announcement.Title</h1>
+            <small>@PainterDate.Full(_announcement.PublishedAt), @_announcement.AuthorName</small>
+            <p>@_announcement.Summary</p>
+            <div>@_announcement.Body</div>
         </article>
     }
 </div>
@@ -59,7 +38,7 @@
 
     private NewsAnnouncementDto? _announcement;
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -69,7 +48,7 @@
     private async Task LoadAnnouncementAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
         try
         {
@@ -78,7 +57,7 @@
         catch
         {
             _announcement = null;
-            _loadError = "Announcement details are unavailable right now.";
+            _loadFailed = true;
         }
         finally
         {

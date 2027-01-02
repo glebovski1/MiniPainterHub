@@ -1,34 +1,23 @@
-@using System.Net
 @using Microsoft.AspNetCore.Components.Authorization
 @using MiniPainterHub.Common.DTOs
 @using MiniPainterHub.WebApp.Services.Http
 @inject IPostService PostService
 
-@if (!string.IsNullOrEmpty(loadError))
+@if (loadFailed)
 {
-    <div class="status-panel status-panel--error" role="alert">
-        <div class="status-panel__icon"><i class="bi bi-wifi-off" aria-hidden="true"></i></div>
-        <div>
-            <div class="status-panel__title">Couldn't load posts</div>
-            <p class="status-panel__text mb-0">
-                @loadError
-                @if (errorStatus.HasValue)
-                {
-                    <span class="small">(Status: @((int)errorStatus.Value))</span>
-                }
-            </p>
-        </div>
-        <button class="btn btn-link btn-sm ms-auto" @onclick="() => LoadPosts(currentPage)">Retry</button>
-    </div>
+    <LoadError Part="Posts" OnRetry="ReloadCurrentPageAsync" />
 }
 else if (isLoading)
 {
-    <div class="status-panel status-panel--info" aria-live="polite" aria-busy="true">
-        <div class="status-panel__icon"><i class="bi bi-grid" aria-hidden="true"></i></div>
-        <div>
-            <div class="status-panel__title">Loading posts</div>
-            <p class="status-panel__text mb-0">Preparing the latest gallery cards...</p>
-        </div>
+    <div class="post-feed-grid" aria-busy="true" aria-label="Loading posts">
+        @for (var index = 0; index < 2; index++)
+        {
+            <div class="post-feed-grid__item boot-shell__card">
+                <div class="boot-shell__media"></div>
+                <div class="boot-shell__line"></div>
+                <div class="boot-shell__line boot-shell__line--short"></div>
+            </div>
+        }
     </div>
 }
 else
@@ -53,16 +42,14 @@ else
 
     @if (!posts.Any())
     {
-        <EmptyState IconClass="@EmptyIconClass"
-                    Title="@EmptyTitle"
-                    Description="@EmptyDescription"
-                    TitleTag="h3"
-                    TitleClass="empty-state__title h5">
-            @if (EmptyContent is not null)
-            {
-                @EmptyContent
-            }
-        </EmptyState>
+        @if (EmptyContent is not null)
+        {
+            @EmptyContent
+        }
+        else
+        {
+            <EmptyState Title="No posts yet." Description="When new work arrives, it will appear here." TitleTag="h3" />
+        }
     }
     else
     {
@@ -72,8 +59,8 @@ else
                 var post = posts[index];
                 <div class="post-feed-grid__item">
                     <PostCard @key="post.Id"
-                              Post="post"
-                              IsPriorityImage="@(index < PriorityImageCount)"
+                              Post="post" HideAuthor="@HideAuthor"
+                              IsPriorityImage="@(posts.Take(index).Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) < PriorityImageCount)"
                               OnModerated="ReloadCurrentPageAsync" />
                 </div>
             }
@@ -81,52 +68,23 @@ else
 
         @if (totalPages > 1)
         {
-            <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-center gap-3 mt-4">
-                <nav aria-label="Post pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(hasPreviousPage ? string.Empty : "disabled")">
-                            <button class="page-link" type="button" @onclick="() => ChangePage(currentPage - 1)" disabled="@(!hasPreviousPage || isLoading)">
-                                Previous
-                            </button>
-                        </li>
-                        <li class="page-item @(hasNextPage ? string.Empty : "disabled")">
-                            <button class="page-link" type="button" @onclick="() => ChangePage(currentPage + 1)" disabled="@(!hasNextPage || isLoading)">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
-
-                <div class="mini-stat-bar">
-                    <label class="form-label mb-0" for="pageSelector">Page</label>
-                    <select id="pageSelector" class="form-select w-auto" @onchange="OnPageSelected" disabled="@isLoading">
-                        @for (var page = 1; page <= totalPages; page++)
-                        {
-                            var selectPage = page;
-                            if (page == currentPage)
-                            {
-                                <option value="@selectPage" selected>@selectPage</option>
-                            }
-                            else
-                            {
-                                <option value="@selectPage">@selectPage</option>
-                            }
-                        }
-                    </select>
-                    <span class="inline-note">of @totalPages</span>
-                </div>
-            </div>
+            <nav aria-label="Post pagination" class="feed-pager">
+                <button class="btn btn-outline-primary" @onclick="() => ChangePage(currentPage - 1)" disabled="@(!hasPreviousPage || isLoading)">Newer</button>
+                <span>Page @currentPage of @totalPages</span>
+                <button class="btn btn-outline-primary" @onclick="() => ChangePage(currentPage + 1)" disabled="@(!hasNextPage || isLoading)">Older</button>
+            </nav>
         }
     }
 }
 
 @code {
+    [Parameter] public bool HideAuthor { get; set; }
+
     private List<PostSummaryDto> posts = new();
     private bool isLoading = true;
     private const int PageSize = 9;
     private const int PriorityImageCount = 2;
-    private string? loadError;
-    private HttpStatusCode? errorStatus;
+    private bool loadFailed;
     private int currentPage = 1;
     private int totalPages = 1;
     private string _visibilityFilter = "active";
@@ -138,15 +96,6 @@ else
 
     [Parameter]
     public Func<int, int, Task<ApiResult<PagedResult<PostSummaryDto>>>>? LoadPostsHandler { get; set; }
-
-    [Parameter]
-    public string EmptyIconClass { get; set; } = "bi bi-brush";
-
-    [Parameter]
-    public string EmptyTitle { get; set; } = "No posts yet.";
-
-    [Parameter]
-    public string EmptyDescription { get; set; } = "When new work arrives, it will appear here.";
 
     [Parameter]
     public RenderFragment? EmptyContent { get; set; }
@@ -167,8 +116,7 @@ else
     private async Task LoadPosts(int page = 1)
     {
         isLoading = true;
-        loadError = null;
-        errorStatus = null;
+        loadFailed = false;
         await InvokeAsync(StateHasChanged);
 
         var result = LoadPostsHandler == null
@@ -181,10 +129,7 @@ else
 
         if (!result.Success)
         {
-            errorStatus = result.StatusCode;
-            loadError = result.StatusCode == HttpStatusCode.NotFound
-                ? "No posts could be found."
-                : "We couldn't load posts right now. Please check your connection and try again.";
+            loadFailed = true;
             posts = new List<PostSummaryDto>();
             isLoading = false;
             await InvokeAsync(StateHasChanged);
@@ -213,19 +158,6 @@ else
         }
 
         await LoadPosts(page);
-    }
-
-    private async Task OnPageSelected(ChangeEventArgs args)
-    {
-        if (args?.Value is null)
-        {
-            return;
-        }
-
-        if (int.TryParse(args.Value.ToString(), out var page))
-        {
-            await ChangePage(page);
-        }
     }
 
     private Task ReloadCurrentPageAsync() => LoadPosts(currentPage);

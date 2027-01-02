@@ -82,14 +82,22 @@ public abstract class DraftComposerBase : ComponentBase, IAsyncDisposable
         return null;
     }
 
-    protected async Task WriteDraftAsync<T>(T draft)
+    protected async Task<bool> WriteDraftAsync<T>(T draft)
     {
-        if (!await IsCurrentOwnerAsync()) return;
+        if (!await IsCurrentOwnerAsync())
+        {
+            return false;
+        }
         try
         {
             await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, JsonSerializer.Serialize(draft, JsonOptions));
+            return true;
         }
-        catch (JSException) { } // Quota or storage restrictions must not prevent publishing.
+        catch (JSException)
+        {
+            // Quota or storage restrictions must not prevent publishing.
+            return false;
+        }
     }
 
     protected async Task ClearDraftAsync()

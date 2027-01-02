@@ -1,0 +1,23 @@
+@inject IJSRuntime JS
+
+<dialog @ref="_dialog" class="action-dialog" aria-label="@Title" role="@Role" aria-modal="true">
+    <h3>@Title</h3>
+    @ChildContent
+</dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = default!;
+    [Parameter] public string Role { get; set; } = "dialog";
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private ElementReference _dialog;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./Shared/ActionDialog.razor.js");
+            await module.InvokeVoidAsync("show", _dialog);
+        }
+    }
+}

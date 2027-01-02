@@ -1,4 +1,4 @@
-﻿using MiniPainterHub.Common.DTOs;
+using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Services.Http;
 
 namespace MiniPainterHub.WebApp.Services.Interfaces
@@ -12,10 +12,10 @@ namespace MiniPainterHub.WebApp.Services.Interfaces
 
         Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize);
 
-        public Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet);
-
         /// <summary>Fetches a single post by ID.</summary>
         Task<PostDto> GetByIdAsync(int id);
+
+        Task UpdateAsync(int id, UpdatePostDto dto, string ownerId);
 
         /// <summary>Creates a new post without an image.</summary>
         Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner);

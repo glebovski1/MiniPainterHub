@@ -103,3 +103,19 @@
         min-width: 0;
     }
 }
+
+.comment-heading, .comment-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.comment-heading h2 { font: 800 22px/28px var(--font-ui); margin: 0; }
+.comment-list:not(.comment-list--viewer-panel) { display: grid; gap: 20px; }
+.comment-list--viewer-panel .comment-thread { display: contents; }
+.comment-pager { margin-top: 16px; font-size: 14px; }
+
+.feedback-question strong { color: var(--clay-text); font-size: 14px; }
+.feedback-question p { margin: 4px 0 0; font: 400 27px/32px var(--font-display); white-space: pre-wrap; }

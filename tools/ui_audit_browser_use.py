@@ -27,8 +27,6 @@ VIEWPORTS: list[Viewport] = [
 
 ROUTES: list[str] = [
     "/",
-    "/home",
-    "/posts/all",
     "/posts/new",
     "/about",
     "/login",
@@ -277,7 +275,7 @@ async def main() -> int:
         try:
             await _login_as_seed_user(page)
             for viewport in VIEWPORTS:
-                for route in ["/", "/posts/new", "/posts/all", "/posts/mine"]:
+                for route in ["/", "/posts/new", "/posts/mine"]:
                     try:
                         results.append(await _audit_route(page, viewport, route))
                     except Exception as e:  # noqa: BLE001

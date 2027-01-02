@@ -39,7 +39,7 @@ public class BootstrapToastNotificationServiceTests
         js.Invocations.Should().ContainSingle();
         js.Invocations[0].Identifier.Should().Be("bootstrapToaster.show");
         js.Invocations[0].Arguments[0].Should().Be(
-            $"<strong>Title</strong>: Required.{System.Environment.NewLine}<strong>General</strong>: General failure.{System.Environment.NewLine}");
+            $"Title: Required.{System.Environment.NewLine}General: General failure.{System.Environment.NewLine}");
         js.Invocations[0].Arguments[1].Should().Be("Validation errors");
         js.Invocations[0].Arguments[2].Should().Be("warning");
     }

@@ -1,0 +1,35 @@
+<nav class="account-links @(Compact ? "compact" : null)" aria-label="Your account">
+    @if (Compact)
+    {
+        <a href="/messages">Messages @if (MessageCount > 0) { <span>@MessageCount</span> }</a>
+    }
+    else
+    {
+        <a href="@($"/users/{UserId}")">My profile</a>
+    }
+    <a href="/connections">Connections</a>
+    <a href="/support" data-testid="support-nav-link">Support @if (SupportCount > 0) { <span>@SupportCount</span> }</a>
+    <a href="/account/sign-in-methods" data-testid="sign-in-methods-nav-link">Sign-in methods</a>
+    <AuthorizeView Roles="Moderator,Admin">
+        <strong>Moderation</strong>
+        <a href="/admin/inbox" data-testid="admin-nav-inbox">Inbox @if (InboxCount > 0) { <span>@InboxCount</span> }</a>
+        <a href="/admin/dashboard" data-testid="admin-nav-dashboard">Dashboard</a>
+        <a href="/admin/audit" data-testid="admin-nav-audit">Audit log</a>
+    </AuthorizeView>
+    <AuthorizeView Roles="Admin">
+        <strong>Admin</strong>
+        <a href="/admin/support" data-testid="admin-nav-support">Support requests</a>
+        <a href="/admin/controls" data-testid="admin-nav-controls">Site controls</a>
+        <a href="/admin/news/new" data-testid="admin-nav-news">Write an announcement</a>
+    </AuthorizeView>
+    <button type="button" data-testid="nav-logout" @onclick="OnLogout">Sign out</button>
+</nav>
+
+@code {
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public int MessageCount { get; set; }
+    [Parameter] public string? UserId { get; set; }
+    [Parameter] public int SupportCount { get; set; }
+    [Parameter] public int InboxCount { get; set; }
+    [Parameter] public EventCallback OnLogout { get; set; }
+}

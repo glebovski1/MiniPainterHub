@@ -1,0 +1,37 @@
+@implements IDisposable
+@inject IConversationSummaryService Messages
+@inject ISupportTicketService Support
+@inject IProfileService Profiles
+
+<NavLink href="/me" aria-label="@(Unread > 0 ? $"Me, {Unread} unread" : "Me")">
+    <UserAvatar Name="@_name" ImageUrl="@_photo" Size="32" />
+    @if (Unread > 0)
+    {
+        <span class="unread">@Unread</span>
+    }
+    Me
+</NavLink>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = default!;
+    private string? _photo;
+    private string? _name;
+    private int Unread => Messages.UnreadConversationCount + Support.UnreadCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Support.UnreadCountChanged += Refresh;
+        Messages.OnChange += Refresh;
+        var profile = await Profiles.GetMineAsync();
+        _photo = profile?.AvatarUrl;
+        _name = profile?.DisplayName ?? (await Authentication).User.Identity?.Name;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Support.UnreadCountChanged -= Refresh;
+        Messages.OnChange -= Refresh;
+    }
+}

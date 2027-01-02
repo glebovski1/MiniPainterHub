@@ -2,26 +2,31 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject ISupportTicketService SupportTickets
 
-<PageTitle>Admin Support</PageTitle>
+<PageTitle>Support requests | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-support-page">
+<div class="staff content-stack admin-support-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Admin tools</p>
-                <h1 class="page-hero__title">Support queue</h1>
-                <p class="page-hero__description">Read private support requests, reply as the admin team, and close conversations when the user has what they need.</p>
+                <h1>Support requests</h1>
             </div>
 
             <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Loaded</span>
-                    <span class="metric-chip__value">@_tickets.Count</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Awaiting admin</span>
-                    <span class="metric-chip__value">@_tickets.Count(ticket => ticket.Status is SupportTicketStatuses.New or SupportTicketStatuses.WaitingForAdmin)</span>
-                </div>
+                @if (_tickets.Count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Loaded</span>
+                        <span class="metric-chip__value">@_tickets.Count</span>
+                    </div>
+                }
+                @{ var count = _tickets.Count(ticket => ticket.Status is SupportTicketStatuses.New or SupportTicketStatuses.WaitingForAdmin); }
+                @if (count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Awaiting admin</span>
+                        <span class="metric-chip__value">@count</span>
+                    </div>
+                }
                 <div class="metric-chip">
                     <span class="metric-chip__label">Page</span>
                     <span class="metric-chip__value">@_query.PageNumber / @_totalPages</span>
@@ -64,21 +69,14 @@
             <label class="form-label" for="admin-support-search">Search</label>
             <input id="admin-support-search" class="form-control form-control-sm" data-testid="admin-support-search" placeholder="Subject, message, or user" @bind="_query.Search" />
         </div>
-        <button class="btn btn-primary btn-sm" type="button" data-testid="admin-support-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
+        <button class="btn btn-outline-secondary" type="button" data-testid="admin-support-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
             @(_loading ? "Loading..." : "Apply")
         </button>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_queueError))
+    @if (_queueLoadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="admin-support-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Support queue unavailable</div>
-                <p class="status-panel__text mb-0">@_queueError</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadQueueAsync">Retry</button>
-        </div>
+        <LoadError Part="Support queue" TestId="admin-support-error" OnRetry="LoadQueueAsync" />
     }
 
     <div class="admin-support-layout">
@@ -95,10 +93,8 @@
             }
             else if (_tickets.Count == 0)
             {
-                <EmptyState IconClass="bi bi-inbox"
-                            Title="No matching requests"
+                <EmptyState Title="No matching requests"
                             Description="Try another status, category, or search term."
-                            TitleClass="empty-state__title h4"
                             TestId="admin-support-empty" />
             }
             else
@@ -118,19 +114,19 @@
                             @foreach (var ticket in _tickets)
                             {
                                 <tr class="@(ticket.Id == _selectedTicket?.Id ? "is-selected" : string.Empty)" data-testid="admin-support-row">
-                                    <td class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
-                                    <td>
+                                    <td data-label="Updated" class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                    <td data-label="Requester">
                                         <div class="admin-support-cell-main">@ticket.RequesterDisplayName</div>
                                         <div class="admin-support-cell-muted">@@@ticket.RequesterUserName</div>
                                     </td>
-                                    <td>
+                                    <td data-label="Request">
                                         <button class="admin-support-select-link" type="button" @onclick="() => SelectTicketAsync(ticket.Id)">
                                             @ticket.Subject
                                         </button>
                                         <div class="admin-support-cell-muted">@FormatCategory(ticket.Category) - @ticket.LatestMessagePreview</div>
                                     </td>
-                                    <td><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
-                                    <td class="text-end">
+                                    <td data-label="Status"><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
+                                    <td data-label="" class="text-end">
                                         <button class="btn btn-outline-secondary btn-sm" type="button" data-testid="admin-support-select" @onclick="() => SelectTicketAsync(ticket.Id)">Inspect</button>
                                     </td>
                                 </tr>
@@ -254,7 +250,7 @@
     private bool _loading = true;
     private bool _detailLoading;
     private bool _actionBusy;
-    private string? _queueError;
+    private bool _queueLoadFailed;
     private string? _actionError;
 
     protected override Task OnInitializedAsync() => LoadQueueAsync();
@@ -262,7 +258,7 @@
     private async Task LoadQueueAsync()
     {
         _loading = true;
-        _queueError = null;
+        _queueLoadFailed = false;
         try
         {
             var result = await SupportTickets.GetAdminQueueAsync(_query);
@@ -270,7 +266,7 @@
             {
                 _tickets = Array.Empty<SupportTicketSummaryDto>();
                 _selectedTicket = null;
-                _queueError = "We couldn't load the support queue. Please try again.";
+                _queueLoadFailed = true;
                 return;
             }
 
@@ -291,7 +287,7 @@
         {
             _tickets = Array.Empty<SupportTicketSummaryDto>();
             _selectedTicket = null;
-            _queueError = "We couldn't load the support queue. Please try again.";
+            _queueLoadFailed = true;
         }
         finally
         {

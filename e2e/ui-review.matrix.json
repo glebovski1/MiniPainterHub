@@ -22,7 +22,13 @@
     "MiniPainterHub.WebApp/Layout/**",
     "MiniPainterHub.WebApp/App.razor",
     "MiniPainterHub.WebApp/Shared/PageHero.razor",
+    "MiniPainterHub.WebApp/Shared/Account*.razor*",
+    "MiniPainterHub.WebApp/Shared/Workbench.razor*",
+    "MiniPainterHub.WebApp/Shared/VisitorWelcome.razor*",
+    "MiniPainterHub.WebApp/Shared/FeedHeading.razor*",
     "MiniPainterHub.WebApp/Shared/EmptyState.razor",
+    "MiniPainterHub.WebApp/Shared/LoadError.razor",
+    "MiniPainterHub.WebApp/Shared/LoadingShapes.razor*",
     "MiniPainterHub.WebApp/Shared/SectionHeader.razor",
     "MiniPainterHub.WebApp/Shared/UserPanel*.razor",
     "MiniPainterHub.WebApp/Shared/SidebarNavItem.razor",
@@ -50,8 +56,8 @@
         "MiniPainterHub.WebApp/Pages/ConfirmEmail.razor",
         "MiniPainterHub.WebApp/Pages/ResendEmailConfirmation.razor",
         "MiniPainterHub.WebApp/Pages/ExternalAuth*.razor",
-        "MiniPainterHub.WebApp/Pages/SignInMethods.razor",
-        "MiniPainterHub.WebApp/Shared/ExternalSignInActions.razor"
+        "MiniPainterHub.WebApp/Pages/SignInMethods.razor*",
+        "MiniPainterHub.WebApp/Shared/ExternalSignInActions.razor*"
       ]
     },
     "legal": {
@@ -59,16 +65,21 @@
       "patterns": [
         "MiniPainterHub.WebApp/Pages/Privacy.razor",
         "MiniPainterHub.WebApp/Pages/Terms.razor",
-        "MiniPainterHub.WebApp/Shared/LegalDocument.razor"
+        "MiniPainterHub.WebApp/Shared/LegalDocument.razor*"
+      ]
+    },
+    "reading": {
+      "description": "Guide and news lists and guide writing.",
+      "patterns": [
+        "MiniPainterHub.WebApp/Pages/Guides/**",
+        "MiniPainterHub.WebApp/Pages/News/**"
       ]
     },
     "community": {
-      "description": "Home feed, archive, top posts, and shared feed cards.",
+      "description": "Home feed and shared feed cards.",
       "patterns": [
         "MiniPainterHub.WebApp/Pages/Index.razor",
-        "MiniPainterHub.WebApp/Pages/Home.razor",
-        "MiniPainterHub.WebApp/Pages/Posts/AllPosts.razor",
-        "MiniPainterHub.WebApp/Pages/Posts/TopPosts.razor",
+        "MiniPainterHub.WebApp/Pages/RetiredFeedRedirect.razor",
         "MiniPainterHub.WebApp/Shared/PostCard.razor",
         "MiniPainterHub.WebApp/Shared/PostCard.razor.css",
         "MiniPainterHub.WebApp/Shared/CardList.razor",
@@ -103,11 +114,27 @@
       "description": "Composer, post details, authored posts, comments, likes, and report controls.",
       "patterns": [
         "MiniPainterHub.WebApp/Pages/Posts/Create.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.razor.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.razor.css",
+        "MiniPainterHub.WebApp/Pages/Posts/Create.Tags.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor.css",
+        "MiniPainterHub.WebApp/Pages/Posts/ComposerPhotos.razor.cs",
+        "MiniPainterHub.WebApp/Pages/Posts/Edit.razor",
         "MiniPainterHub.WebApp/Pages/Posts/PostDetails.razor",
         "MiniPainterHub.WebApp/Pages/Posts/PostDetails.razor.css",
-        "MiniPainterHub.WebApp/Pages/Posts/MyPosts.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/MyPosts.razor*",
+        "MiniPainterHub.WebApp/Shared/MyPostsEmpty.razor",
+        "MiniPainterHub.WebApp/Pages/Posts/UsersPost.razor",
         "MiniPainterHub.WebApp/Shared/Viewer/**",
         "MiniPainterHub.WebApp/Shared/CommentForm.razor",
+        "MiniPainterHub.WebApp/Shared/CommentForm.razor.css",
+        "MiniPainterHub.WebApp/Shared/ActionMenu.razor",
+        "MiniPainterHub.WebApp/Shared/ActionDialog.razor",
+        "MiniPainterHub.WebApp/Shared/ActionDialog.razor.js",
+        "MiniPainterHub.WebApp/Shared/ConfirmDeleteDialog.razor",
+        "MiniPainterHub.WebApp/Shared/ReportAction.razor",
+        "MiniPainterHub.WebApp/Shared/LikeButton.razor",
         "MiniPainterHub.WebApp/Shared/CommentItem.razor",
         "MiniPainterHub.WebApp/Shared/CommentList.razor",
         "MiniPainterHub.WebApp/Shared/LikeButton.razor",
@@ -126,9 +153,9 @@
       "patterns": [
         "MiniPainterHub.WebApp/Pages/ProfilePanel.razor",
         "MiniPainterHub.WebApp/Pages/ProfilePanel.razor.css",
-        "MiniPainterHub.WebApp/Pages/UserProfile.razor",
-        "MiniPainterHub.WebApp/Pages/PublicProfile.razor",
-        "MiniPainterHub.WebApp/Pages/Users/PublicProfile.razor",
+        "MiniPainterHub.WebApp/Pages/UserProfile.razor*",
+        "MiniPainterHub.WebApp/Pages/PublicProfile.razor*",
+        "MiniPainterHub.WebApp/Pages/Users/PublicProfile.razor*",
         "MiniPainterHub.WebApp/Shared/UserAvatar.razor",
         "MiniPainterHub.WebApp/Shared/UserAvatar.razor.css"
       ]
@@ -154,7 +181,7 @@
     "connections": {
       "description": "Followers and following lists.",
       "patterns": [
-        "MiniPainterHub.WebApp/Pages/Connections.razor"
+        "MiniPainterHub.WebApp/Pages/Connections.razor*"
       ]
     },
     "admin": {

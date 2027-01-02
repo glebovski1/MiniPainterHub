@@ -179,6 +179,7 @@ public class AuthenticationTests
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, RegistrationOutcome.ValidationFailure)]
+    [InlineData(HttpStatusCode.Forbidden, RegistrationOutcome.Paused)]
     [InlineData(HttpStatusCode.TooManyRequests, RegistrationOutcome.RateLimited)]
     [InlineData(HttpStatusCode.ServiceUnavailable, RegistrationOutcome.Unavailable)]
     public async Task AuthService_RegisterAsync_MapsFailureOutcomes(HttpStatusCode status, RegistrationOutcome expected)

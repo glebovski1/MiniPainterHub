@@ -54,19 +54,7 @@
         <!--RP:APP-FALLBACK-START-->
         <div class="loading-progress-shell boot-shell" aria-busy="true" aria-label="Loading Roll &amp; Paint">
             <div class="boot-shell__page">
-                <header class="boot-shell__hero">
-                    <div class="boot-shell__eyebrow"></div>
-                    <div class="boot-shell__title"></div>
-                    <div class="boot-shell__copy"></div>
-                    <div class="boot-shell__actions">
-                        <span></span>
-                        <span></span>
-                    </div>
-                </header>
-                <section class="boot-shell__surface" aria-hidden="true">
-                    <div class="boot-shell__section-kicker"></div>
-                    <div class="boot-shell__section-title"></div>
-                    <div class="boot-shell__section-copy"></div>
+                <div class="boot-shell__title"></div>
                     <div class="boot-shell__grid">
                         <article class="boot-shell__card">
                             <div class="boot-shell__media"></div>
@@ -81,7 +69,6 @@
                             <div class="boot-shell__line boot-shell__line--short"></div>
                         </article>
                     </div>
-                </section>
             </div>
         </div>
         <!--RP:APP-FALLBACK-END-->
@@ -89,16 +76,21 @@
 
     <div id="toast-container" class="toast-container app-toast-container position-fixed end-0 p-3"></div>
 
-    <div id="blazor-error-ui">
-        An unhandled error has occurred.
-        <a href="" class="reload">Reload</a>
-        <button type="button" class="dismiss" aria-label="Dismiss error">x</button>
+    <div id="blazor-error-ui" role="alert">
+        <div class="status-panel status-panel--error">
+            <i class="bi bi-exclamation-triangle status-panel__icon" aria-hidden="true"></i>
+            <div>
+                <strong>Something went wrong</strong>
+                <p class="mb-2">Reload the page to carry on.</p>
+                <a href="" class="btn btn-outline-secondary reload">Reload</a>
+            </div>
+            <button type="button" class="dismiss" aria-label="Dismiss error">×</button>
+        </div>
     </div>
     <script>
         window.miniPainterHubPerf = window.miniPainterHubPerf || { bootStart: performance.now() };
     </script>
     <script src="js/bootstrap.bundle.min.js"></script>
-    <script src="JSHelpers/navigationInterop.js"></script>
     <script src="JSHelpers/seoInterop.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="JSHelpers/domHelpers.js" defer></script>
@@ -135,20 +127,20 @@
                 const toastElement = document.createElement('div');
                 const variant = type || 'primary';
                 const isAssertive = variant === 'danger' || variant === 'warning';
-                toastElement.className = `toast align-items-center text-bg-${variant} border-0 shadow`;
+                toastElement.className = 'toast border-0';
                 toastElement.setAttribute('role', isAssertive ? 'alert' : 'status');
                 toastElement.setAttribute('aria-live', isAssertive ? 'assertive' : 'polite');
                 toastElement.setAttribute('aria-atomic', 'true');
 
                 toastElement.innerHTML = `
-                    <div class="toast-header bg-transparent border-0">
-                        <strong class="me-auto"></strong>
-                        <button type="button" class="btn-close" aria-label="Close"></button>
-                    </div>
-                    <div class="toast-body"></div>`;
-
-                toastElement.querySelector('.me-auto').textContent = header || 'Notice';
-                toastElement.querySelector('.toast-body').innerHTML = message || '';
+                    <div class="toast-body">
+                        <i class="bi" aria-hidden="true"></i>
+                        <span></span>
+                        <button type="button" class="btn-close btn-close-white" aria-label="Close"></button>
+                    </div>`;
+                const icon = variant === 'success' ? 'check2' : isAssertive ? 'exclamation-triangle' : 'info-circle';
+                toastElement.querySelector('i').classList.add('bi-' + icon);
+                toastElement.querySelector('span').textContent = message || header;
                 container.appendChild(toastElement);
 
                 const removeToast = () => {
@@ -158,7 +150,9 @@
 
                 toastElement.querySelector('.btn-close')?.addEventListener('click', removeToast, { once: true });
                 window.requestAnimationFrame(() => toastElement.classList.add('show'));
-                window.setTimeout(removeToast, 4000);
+                if (variant === 'success') {
+                    window.setTimeout(removeToast, 6000);
+                }
             }
         };
     </script>

@@ -308,12 +308,12 @@ async function clearAuth(page) {
   await page.evaluate(() => localStorage.removeItem("authToken"));
 }
 
-async function loginAsSeedUser(page) {
-  await page.goto("/login");
+async function loginAsSeedUser(page, loginUrl = "/login") {
+  await page.goto(loginUrl);
   await page.getByTestId("login-username").fill("user");
   await page.getByTestId("login-password").fill(USER_PASSWORD);
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 }
 
 async function loginAsAdmin(page) {
@@ -321,7 +321,7 @@ async function loginAsAdmin(page) {
   await page.getByTestId("login-username").fill("admin");
   await page.getByTestId("login-password").fill(ADMIN_PASSWORD);
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 }
 
 async function loginViaApi(request, userName, password) {
@@ -380,6 +380,7 @@ async function createPost(page, suffix, options = {}) {
   await page.getByTestId("create-post-title").fill(title);
   await page.getByTestId("create-post-content").fill(content);
   if (tags) {
+    await page.getByTestId("create-post-tags-toggle").click();
     await page.getByTestId("create-post-tags").fill(tags);
   }
   if (options.imagePath) {
@@ -468,6 +469,20 @@ test("public shell exposes canonical SEO metadata, robots, sitemap, and real 404
   expect(await missing.text()).toContain('<meta name="robots" content="noindex,nofollow"');
 });
 
+test("retired community addresses open the latest feed", async ({ page }) => {
+  for (const path of ["/posts/top", "/home", "/posts/all"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL("/");
+    await expect(page.locator(".feed-surface")).toBeVisible();
+  }
+});
+
+test("signing in with a retired return address opens the latest feed", async ({ page }) => {
+  await loginAsSeedUser(page, "/login?returnUrl=%2Fposts%2Ftop");
+  await expect(page).toHaveURL("/");
+  await expect(page.locator(".feed-surface")).toBeVisible();
+});
+
 test("login with seeded user succeeds", async ({ page }) => {
   await loginAsSeedUser(page);
   await expect(page).toHaveURL(/\/$/);
@@ -490,13 +505,14 @@ test("new and returning Google user completes the full fake-provider flow", asyn
     throw new Error(`External registration failed with HTTP ${registrationResponse.status()}: ${responseBody}`);
   }
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/api/auth/google/start?returnUrl=https%3A%2F%2Fevil.example%2Fphish");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("new and returning Discord user completes the full fake-provider flow", async ({ page }) => {
@@ -505,31 +521,32 @@ test("new and returning Discord user completes the full fake-provider flow", asy
   await page.getByTestId("discord-signin-link").click();
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await expect(page.getByText("discord-user@example.test")).toBeVisible();
-  await expect(page.getByText(/Discord verified/)).toBeVisible();
+  await expect(page.getByText(/Discord confirmed/)).toBeVisible();
 
   await page.getByTestId("external-registration-username").fill("discordpainter");
   await page.getByTestId("external-registration-submit").click();
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/discord/start?returnUrl=https%3A%2F%2Fevil.example%2Fphish");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Discord rejects identities without a verified usable email", async ({ page }) => {
   for (const scenario of ["unverified", "missing-email", "bot", "system"]) {
     await page.goto(`/api/auth/discord/start?fake=${scenario}`);
-    await expect(page.getByTestId("external-auth-result-title")).toContainText("Discord could not verify");
+    await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
     await expect(page.getByTestId("nav-login")).toBeVisible();
   }
 });
 
 test("Google email conflict never merges and can be linked after password sign-in", async ({ page }) => {
   await page.goto("/api/auth/google/start?fake=conflict");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Sign in before connecting Google");
-  await expect(page.getByTestId("external-auth-result-message")).toContainText("never merged automatically");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You already have an account");
+  await expect(page.getByTestId("external-auth-result-message")).toContainText("Then connect Google under Sign-in methods.");
 
   await loginAsSeedUser(page);
   await page.goto("/account/sign-in-methods");
@@ -544,10 +561,11 @@ test("Google email conflict never merges and can be linked after password sign-i
   await expect(page).toHaveURL(/\/account\/sign-in-methods\?linked=true&provider=Google$/);
   await expect(page.getByTestId("google-link-success")).toContainText("Google is connected");
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/google/start?fake=conflict");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Google and Discord can be linked to the same password account", async ({ page }) => {
@@ -573,38 +591,39 @@ test("Google-only user can set a password, disconnect Google, and retain local a
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await page.getByTestId("external-registration-username").fill("googleonly");
   await page.getByTestId("external-registration-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
   await page.goto("/account/sign-in-methods");
   await expect(page.getByTestId("google-disconnect-blocked")).toBeVisible();
   await page.getByTestId("set-password-new").fill("GoogleLocal123!");
   await page.getByTestId("set-password-confirm").fill("GoogleLocal123!");
   await page.getByTestId("set-password-submit").click();
-  await expect(page.getByTestId("sign-in-methods-status")).toContainText("local password is ready");
+  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Your password is set");
 
   await page.getByTestId("disconnect-google").click();
   await page.getByTestId("disconnect-google-confirm").click();
-  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Google was disconnected");
+  await expect(page.getByTestId("sign-in-methods-status")).toContainText("Google is disconnected");
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/google/start");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Sign in before connecting Google");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You already have an account");
 
   await page.goto("/login");
   await page.getByTestId("login-username").fill("googleonly");
   await page.getByTestId("login-password").fill("GoogleLocal123!");
   await page.getByTestId("login-submit").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Google callback exposes cancellation and expiry without changing authentication", async ({ page }) => {
   await page.goto("/api/auth/google/start?fake=cancel");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("No changes were made");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 
   await page.goto("/api/auth/google/start?fake=expired");
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("Start Google sign-in again");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("You're not signed in yet");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -639,7 +658,7 @@ test("Google registration respects the registration control", async ({ page, req
   await page.getByTestId("external-registration-username").fill("blockedgoogle");
   await page.getByTestId("external-registration-submit").click();
 
-  await expect(page.getByTestId("external-registration-error")).toContainText("registrations are not available");
+  await expect(page.getByTestId("external-registration-error")).toContainText("Joining is paused");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -649,7 +668,7 @@ test("a suspended Google account cannot create a new application session", async
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await page.getByTestId("external-registration-username").fill("suspendedgoogle");
   await page.getByTestId("external-registration-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
   const googleToken = await page.evaluate(() => localStorage.getItem("authToken"));
   const googleClaims = JSON.parse(Buffer.from(googleToken.split(".")[1], "base64url").toString("utf8"));
@@ -665,9 +684,10 @@ test("a suspended Google account cannot create a new application session", async
     },
   );
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto(`/api/auth/google/start?${fakeIdentity}`);
-  await expect(page.getByTestId("external-auth-result-title")).toContainText("cannot sign in right now");
+  await expect(page.getByTestId("external-auth-result-title")).toContainText("can't sign in right now");
   await expect(page.getByTestId("nav-login")).toBeVisible();
 });
 
@@ -677,7 +697,7 @@ test("invalid login shows user-facing error", async ({ page }) => {
   await page.getByTestId("login-password").fill("wrong-password");
   await page.getByTestId("login-submit").click();
 
-  await expect(page.getByTestId("login-error")).toContainText("Invalid username or password.");
+  await expect(page.getByTestId("login-error")).toContainText("That username and password don't match");
   await expect(page.locator("#toast-container .toast")).toHaveCount(0);
   await expect(page.getByTestId("login-error")).toBeFocused();
 });
@@ -700,8 +720,8 @@ test("empty login is validated locally with one announcement", async ({ page }) 
 
 test("login reports rate limiting and service outages inline", async ({ page }) => {
   for (const scenario of [
-    { status: 429, message: "Too many sign-in attempts" },
-    { status: 503, message: "Sign-in is unavailable" },
+    { status: 429, message: "Too many tries" },
+    { status: 503, message: "That didn't work" },
   ]) {
     await page.route("**/api/auth/login", async (route) => {
       await route.fulfill({
@@ -721,32 +741,22 @@ test("login reports rate limiting and service outages inline", async ({ page }) 
   }
 });
 
-test("mobile navigation, More menu, and personal panel work", async ({ page }) => {
+test("phone tabs lead to Explore, reading, personal tools and the post form", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.setViewportSize({ width: 390, height: 844 });
-
-  const toggle = page.getByTestId("nav-toggle");
-  const collapse = page.locator("#navbarNav");
-  await toggle.focus();
-  await toggle.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await expect(collapse).toHaveClass(/show/);
-
-  await page.getByTestId("nav-more").click();
-  await expect(page.getByTestId("nav-more-highlights")).toBeVisible();
-  await expect(page.getByTestId("nav-more-about")).toBeVisible();
-
-  await page.getByTestId("nav-search-link").click();
+  const tabs = page.getByRole("navigation", { name: "Main tabs" });
+  await expect(tabs.locator("a")).toHaveCount(5);
+  await tabs.getByText("Explore").click();
   await expect(page).toHaveURL(/\/search$/);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(collapse).not.toHaveClass(/show/);
-  await expect(toggle).toBeFocused();
-
-  await page.goto("/");
-  const panelToggle = page.getByRole("button", { name: "Toggle personal panel" });
-  await panelToggle.click();
-  await expect(page.locator("#userPanelOffcanvas")).toHaveClass(/show/);
-  await expect(page.locator("#userPanelOffcanvas")).toBeVisible();
+  await expect(page.locator("main a[href='/guides']")).toBeVisible();
+  await expect(page.locator("main a[href='/news']")).toBeVisible();
+  await tabs.locator("a[href='/me']").click();
+  await expect(page.locator("main a[href='/messages']")).toBeVisible();
+  await expect(page.locator("main a[href='/projects/mine']")).toBeVisible();
+  await expect(page.getByTestId("site-footer").locator("a[href='/about']")).toBeVisible();
+  await tabs.locator("a[href='/posts/new']").click();
+  await expect(page.getByTestId("create-post-title")).toBeVisible();
+  await expect(tabs).toHaveCount(0);
 });
 
 test("anonymous header stays collision-free at desktop widths", async ({ page }) => {
@@ -760,7 +770,7 @@ test("anonymous header stays collision-free at desktop widths", async ({ page })
         bodyScrollWidth: document.body.scrollWidth,
         viewportWidth: window.innerWidth,
         brand: rect(".atelier-brand"),
-        search: rect(".atelier-nav__search-link"),
+        search: rect(".header-search"),
         links: rect(".atelier-nav__links"),
         session: rect(".atelier-nav__session"),
       };
@@ -771,9 +781,9 @@ test("anonymous header stays collision-free at desktop widths", async ({ page })
     expect(layout.search).toBeTruthy();
     expect(layout.links).toBeTruthy();
     expect(layout.session).toBeTruthy();
-    expect(layout.brand.right).toBeLessThanOrEqual(layout.search.left + 1);
-    expect(layout.search.right).toBeLessThanOrEqual(layout.links.left + 1);
-    expect(layout.links.right).toBeLessThanOrEqual(layout.session.left + 1);
+    expect(layout.brand.right).toBeLessThanOrEqual(layout.links.left + 1);
+    expect(layout.links.right).toBeLessThanOrEqual(layout.search.left + 1);
+    expect(layout.search.right).toBeLessThanOrEqual(layout.session.left + 1);
   }
 });
 
@@ -792,8 +802,7 @@ test("seeded post with image and tags renders on feed and details", async ({ pag
   await expect(weatheringCard).toBeVisible();
   await expect(seededCard.getByTestId("post-card-image")).toBeVisible();
   await expect(seededCard.getByTestId("post-card-image")).toHaveAttribute("alt", /Seeded: glazing check by /);
-  await expect(seededCard.getByTestId("post-card-tags")).toContainText("#glazing");
-  await expect(seededCard.getByTestId("post-card-tags")).toContainText("#nmm");
+  await expect(seededCard.getByTestId("post-card-tags")).toHaveCount(0);
   await expect(weatheringCard.getByTestId("post-card-image")).toBeVisible();
   await expect(weatheringCard.getByTestId("post-card-image")).toHaveAttribute("alt", /Seeded: weathering notes by /);
   const seededImageSource = await seededCard.getByTestId("post-card-image").getAttribute("src");
@@ -802,8 +811,7 @@ test("seeded post with image and tags renders on feed and details", async ({ pag
   const firstCardBox = await page.locator(".post-card").first().boundingBox();
   expect(firstCardBox).toBeTruthy();
   expect(firstCardBox.y).toBeLessThanOrEqual(430);
-  await expect(weatheringCard.getByTestId("post-card-tags")).toContainText("#weathering");
-  await expect(weatheringCard.getByTestId("post-card-tags")).toContainText("#battle-damage");
+  await expect(weatheringCard.getByTestId("post-card-tags")).toHaveCount(0);
 
   await seededCard.getByRole("link", { name: "Seeded: glazing check", exact: true }).click();
 
@@ -893,6 +901,7 @@ test("composer drafts stay with their author across sign-out and tab switches", 
     localStorage.getItem("unrelated"),
   ])).toEqual([null, null, "keep"]);
   await edit("/projects/new", project, "", "First painter project");
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await expect(page).toHaveURL(/\/login$/);
   await loginAsAdmin(page);
@@ -944,7 +953,7 @@ test("photo previews follow the cover, survive a failed upload and publish once"
   await page.getByTestId("create-post-content").fill("Glazing the cloak and highlighting the edges.");
   const input = page.getByTestId("create-post-images");
   const cards = page.getByTestId("create-post-image-card");
-  const cover = page.getByAltText("Post preview image", { exact: true });
+  const cover = page.getByTestId("create-post-photo-stage").locator("img");
   const loaded = async (locator) => {
     await expect(locator).toBeVisible();
     await expect.poll(() => locator.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -960,7 +969,9 @@ test("photo previews follow the cover, survive a failed upload and publish once"
   expect(firstUrl).toMatch(/^blob:/);
   expect(secondUrl).not.toBe(firstUrl);
   await expect(cover).toHaveAttribute("src", firstUrl);
-  await cards.first().getByTestId("create-post-image-move-down").click();
+  await page.getByTestId("create-post-image-move-down").click();
+  await expect(first).toHaveAttribute("src", secondUrl);
+  await cards.first().click();
   await expect(cover).toHaveAttribute("src", secondUrl);
   await loaded(cover);
   for (const width of [1440, 390]) {
@@ -971,12 +982,13 @@ test("photo previews follow the cover, survive a failed upload and publish once"
       await page.screenshot({ path: `../output/playwright/photo-${width}.png`, fullPage: true });
     }
   }
-  await cards.last().getByTestId("create-post-image-remove").click();
+  await cards.last().click();
+  await page.getByTestId("create-post-image-remove").click();
   await expect(cards).toHaveCount(1);
   await expect(first).toHaveAttribute("src", secondUrl);
   await page.route("**/api/posts/with-image", route => route.abort(), { times: 1 });
   await page.getByTestId("create-post-submit").click();
-  await expect(page.getByTestId("create-post-error")).toContainText("still selected");
+  await expect(page.getByTestId("create-post-error")).toContainText("Your words and photos are still here.");
   await loaded(first);
   await expect(cover).toHaveAttribute("src", secondUrl);
   await page.getByTestId("create-post-submit").click();
@@ -1004,8 +1016,7 @@ test("create post with image and tags renders on details and latest feed", async
   const createdCard = page.locator(".post-card", { hasText: title }).first();
   await expect(createdCard).toBeVisible();
   await expect(createdCard.getByTestId("post-card-image")).toBeVisible();
-  await expect(createdCard.getByTestId("post-card-tags")).toContainText("#glazing");
-  await expect(createdCard.getByTestId("post-card-tags")).toContainText("#showcase");
+  await expect(createdCard.getByTestId("post-card-tags")).toHaveCount(0);
 });
 
 test("comment and like flow works on post details", async ({ page }) => {
@@ -1020,16 +1031,36 @@ test("comment and like flow works on post details", async ({ page }) => {
   await page.getByTestId("comment-submit").click();
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
 
+  const comment = page.getByTestId("comment-item").first();
+  await expect(comment).toBeFocused();
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-edit").click();
+  await comment.getByTestId("comment-edit-input").fill("Updated comment");
+  await comment.getByTestId("comment-edit-save").click();
+  await expect(comment).toContainText("Updated comment");
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-delete").click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete this comment?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(comment).toContainText("Updated comment");
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-delete").click();
+  await comment.getByTestId("comment-delete-confirm").click();
+  await expect(comment).toHaveCount(0);
+  await expect(page.getByText("No comments yet. Yours would be the first.")).toBeVisible();
+
   const likeButton = page.getByTestId("post-like-toggle");
   const likeCount = page.getByTestId("post-like-toggle-count");
 
-  const initial = Number.parseInt((await likeCount.innerText()).trim(), 10);
+  const initial = Number.parseInt((await likeCount.innerText()).trim(), 10) || 0;
 
   await likeButton.click();
-  await expect(likeCount).toHaveText(String(initial + 1));
+  await expect(likeCount).toHaveText(initial ? (initial + 1) + " likes" : "1 like");
 
   await likeButton.click();
-  await expect(likeCount).toHaveText(String(initial));
+  await expect(likeCount).toHaveText(initial ? initial + (initial === 1 ? " like" : " likes") : "Like");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(180);
@@ -1482,8 +1513,13 @@ test("rich viewer mobile layout plus loading and error states work", async ({ pa
   expectWithinTolerance(stageBox.width, panelBox.width, 6);
 });
 
-test("search by title and tag works, and public profiles open from search", async ({ page }) => {
+test("search by title and tag works, and public profiles open from search", async ({ page, request }) => {
   await loginAsSeedUser(page);
+  const token = await page.evaluate(() => localStorage.getItem("authToken"));
+  const profile = await ensureProfileForToken(request, token, {
+    displayName: "User Painter",
+    bio: "Paints with glazes.",
+  });
   const { title } = await createPost(page, "search", { tags: "glazing" });
 
   await page.getByTestId("nav-search-link").click();
@@ -1528,7 +1564,8 @@ test("search by title and tag works, and public profiles open from search", asyn
   await page.getByTestId("search-tab-users").click();
   await expect(page.getByTestId("search-user-result").first()).toBeVisible();
   await page.getByTestId("search-user-result").first().click();
-  await expect(page).toHaveURL(/\/users\//);
+  await expect(page).toHaveURL(new RegExp("/users/" + profile.userId + "$"));
+  await expect(page.getByTestId("profile-edit")).toBeVisible();
 });
 
 test("profile create and update flow persists values", async ({ page }) => {
@@ -1537,7 +1574,7 @@ test("profile create and update flow persists values", async ({ page }) => {
 
   await expect
     .poll(async () => {
-      if (await page.getByTestId("profile-edit").isVisible()) {
+      if (await page.getByTestId("profile-save").isVisible()) {
         return "edit";
       }
 
@@ -1554,10 +1591,8 @@ test("profile create and update flow persists values", async ({ page }) => {
     await page.getByTestId("profile-create-display-name").fill("Smoke User");
     await page.getByTestId("profile-create-bio").fill("Created by smoke suite.");
     await createButton.click();
+    await page.getByTestId("profile-edit").click();
   }
-
-  await expect(page.getByTestId("profile-edit")).toBeVisible();
-  await page.getByTestId("profile-edit").click();
 
   const updatedName = "Smoke Updated";
   const updatedBio = "Updated profile by Playwright smoke.";
@@ -1566,7 +1601,9 @@ test("profile create and update flow persists values", async ({ page }) => {
   await page.getByTestId("profile-bio").fill(updatedBio);
   await page.getByTestId("profile-save").click();
 
+  await expect(page.getByRole("heading", { name: updatedName })).toBeVisible();
   await page.reload();
+  await page.getByTestId("profile-edit").click();
   await expect(page.getByTestId("profile-display-name")).toHaveValue(updatedName);
   await expect(page.getByTestId("profile-bio")).toHaveValue(updatedBio);
 });
@@ -1579,13 +1616,52 @@ test("unauthenticated user cannot access create-post form", async ({ page }) => 
   await expect(page.getByTestId("create-post-form")).toHaveCount(0);
 });
 
+for (const withPhoto of [false, true]) {
+  test("feedback and credit survive drafts, publishing and edits " + (withPhoto ? "with a photo" : "as a note"), async ({ page }) => {
+    await loginAsSeedUser(page);
+    await page.goto("/posts/new");
+    await page.locator("#post-title").fill("Lighting study");
+    await page.locator("#post-content").fill("Finishing touches");
+    await page.locator("#post-question").fill("Does the light read?");
+    await page.locator("#post-inspiration").fill("Evening skies");
+    await page.locator("#post-inspiration").blur();
+    await expect(page.getByTestId("create-post-draft-saved")).toBeVisible();
+    await page.reload();
+    await expect(page.locator("#post-question")).toHaveValue("Does the light read?");
+    await expect(page.locator("#post-inspiration")).toHaveValue("Evening skies");
+    if (withPhoto) await page.getByTestId("create-post-images").setInputFiles(SAMPLE_IMAGE_PATH);
+    await page.getByTestId("create-post-submit").click();
+    await expect(page.getByTestId("post-feedback-question")).toContainText("Does the light read?");
+    await expect(page.getByTestId("post-inspiration")).toContainText("Evening skies");
+    await page.getByTestId("post-details-edit").click();
+    await expect(page.locator("#post-question")).toHaveValue("Does the light read?");
+    await page.locator("#post-question").fill("How about the base?");
+    await page.getByTestId("create-post-submit").click();
+    await expect(page.getByTestId("post-feedback-question")).toContainText("How about the base?");
+    await expect(page.getByTestId("post-inspiration")).toContainText("Evening skies");
+  });
+}
+
+test("owner can add a recipe without replacing photos", async ({ page }) => {
+  await loginAsSeedUser(page);
+  await createPost(page, "recipe", { imagePath: SAMPLE_IMAGE_PATH });
+  const photo = page.getByTestId("post-details-image");
+  const original = await photo.getAttribute("src");
+  await page.getByTestId("post-details-add-recipe").click();
+  await expect(page.getByTestId("create-post-paints-used")).toBeFocused();
+  await page.getByTestId("create-post-paints-used").fill("Burnt umber");
+  await page.getByTestId("create-post-submit").click();
+  await expect(page.getByTestId("post-details-recipe")).toContainText("Burnt umber");
+  await expect(photo).toHaveAttribute("src", original);
+});
+
 test("create post form shows validation messages when required fields are empty", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.goto("/posts/new");
   await page.getByTestId("create-post-submit").click();
 
-  await expect(page.getByText(/title field is required/i)).toBeVisible();
-  await expect(page.getByText(/content field is required/i)).toBeVisible();
+  await expect(page.getByText(/Give the post a title/i)).toBeVisible();
+  await expect(page.getByText(/Add a sentence about what you did/i)).toBeVisible();
 });
 
 test("post details prompt sign-in for comments when session is cleared", async ({ page }) => {
@@ -1596,7 +1672,7 @@ test("post details prompt sign-in for comments when session is cleared", async (
   await clearAuth(page);
   await page.goto(detailsUrl);
 
-  await expect(page.getByText("Sign in to join the conversation.")).toBeVisible();
+  await expect(page.getByText("Sign in to answer, or join if you're new here.")).toBeVisible();
 });
 
 test("messages thread loads and sending works", async ({ page, request }) => {
@@ -1625,7 +1701,7 @@ test("messages thread loads and sending works", async ({ page, request }) => {
   await expect(page.getByRole("heading", { name: "Admin Painter" })).toBeVisible();
 
   const messageBody = `Smoke DM from Playwright ${"unbroken-message-content-".repeat(18)}`;
-  await page.getByPlaceholder("Write a message...").fill(messageBody);
+  await page.getByLabel("Write to Admin Painter").fill(messageBody);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.locator(".message-thread .message-bubble").filter({ hasText: messageBody }).last()).toBeVisible();
 
@@ -1655,6 +1731,15 @@ test("messages thread loads and sending works", async ({ page, request }) => {
       && item.getBoundingClientRect().right <= panel.getBoundingClientRect().right + 1;
   });
   expect(mobileContainment, "Expected long previews to remain inside the mobile inbox.").toBeTruthy();
+  await page.locator(".message-conversation-list a").first().click();
+  await expect(page.locator(".phone-tabs")).toBeHidden();
+  await expect(page.locator(".message-inbox-panel")).toBeHidden();
+  await expect(page.getByLabel("Write to Admin Painter")).toBeInViewport();
+  await page.getByLabel("Write to Admin Painter").fill("Phone response");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".message-bubble").filter({ hasText: "Phone response" })).toBeInViewport();
+  await page.getByLabel("Back to messages").click();
+  await expect(page.locator(".phone-tabs")).toBeVisible();
 });
 
 test("support request flows from user to admin and can be reopened", async ({ page }) => {
@@ -1696,7 +1781,7 @@ test("support request flows from user to admin and can be reopened", async ({ pa
   await expect(page.getByTestId("support-thread")).toContainText(adminReply);
   await page.getByTestId("support-reply-input").fill(reopenReply);
   await page.getByTestId("support-reply-submit").click();
-  await expect(page.getByTestId("support-ticket-detail")).toContainText("Waiting for admin");
+  await expect(page.getByTestId("support-ticket-detail")).toContainText("Waiting for us");
   await expect(page.getByTestId("support-resolved-state")).toHaveCount(0);
 });
 
@@ -1756,14 +1841,20 @@ test("admin can hide and restore comment using comment visibility filter", async
     expect(bounds.childBottom).toBeLessThanOrEqual(bounds.parentBottom + 1);
   }).toPass({ timeout: 3_000 });
 
+  const hideResponse = page.waitForResponse(response =>
+    response.request().method() === "POST" && /\/api\/moderation\/comments\/\d+\/hide$/.test(response.url()));
   await page.getByTestId("comment-inline-hide").first().click();
+  expect((await hideResponse).ok()).toBeTruthy();
   await page.getByTestId("comment-visibility-select").selectOption("hidden");
 
   const hiddenComment = page.getByTestId("comment-item").first();
   await expect(hiddenComment).toContainText(commentText);
   await expect(hiddenComment.getByTestId("comment-hidden-badge")).toBeVisible();
   await checkPublicCounts(0);
+  const restoreResponse = page.waitForResponse(response =>
+    response.request().method() === "POST" && /\/api\/moderation\/comments\/\d+\/restore$/.test(response.url()));
   await hiddenComment.getByTestId("comment-inline-restore").click();
+  expect((await restoreResponse).ok()).toBeTruthy();
 
   await page.getByTestId("comment-visibility-select").selectOption("active");
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
@@ -1779,9 +1870,10 @@ test("user can submit a report and admin can resolve it", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.goto(postUrl);
 
+  await page.getByTestId("post-report-menu").click();
   await page.getByTestId("post-report-toggle").click();
   await page.getByTestId("post-report-submit").click();
-  await expect(page.getByTestId("post-report-result")).toContainText("Report submitted");
+  await expect(page.getByTestId("post-report-result")).toContainText("Thank you");
 
   await clearAuth(page);
   await loginAsAdmin(page);
@@ -1843,6 +1935,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   await page.getByTestId("project-create-title").fill(projectTitle);
   await page.getByTestId("project-create-description").fill("A winter army diary moving from first basecoat to a curated finished showcase.");
   await page.getByTestId("project-create-kind").selectOption("Army");
+  await page.getByText("More about it", { exact: false }).first().click();
   await page.getByTestId("project-create-game-system").fill("Smokehammer");
   await page.getByTestId("project-create-faction-theme").fill("Alpine expedition");
   await page.getByTestId("project-create-goal").fill("Finish and document two image-backed checkpoints");
@@ -1871,6 +1964,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   await expect(page.getByTestId("create-post-project")).toHaveValue(String(projectId));
   await page.getByTestId("create-post-title").fill("Alpine command checkpoint");
   await page.getByTestId("create-post-content").fill("The command group now has its final winter palette and snow texture.");
+  await page.getByTestId("create-post-project-toggle").click();
   await page.getByTestId("create-post-milestone").fill("Command group complete");
   await page.getByTestId("create-post-images").setInputFiles(SAMPLE_IMAGE_PATH);
   const publishResponsePromise = page.waitForResponse((response) =>
@@ -1970,7 +2064,8 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
     await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     const link = page.getByTestId("post-details-project-link");
     if (visible) {
-      await expect(link).toHaveText(`Part of ${projectTitle}`);
+      await expect(link).toContainText(`Part of ${projectTitle}`);
+      await expect(link).toContainText("Command group complete");
     } else {
       await expect(link).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(projectTitle);

@@ -86,6 +86,8 @@ namespace MiniPainterHub.Server.Services
                 Techniques = NormalizeRecipeField(dto.Techniques),
                 Difficulty = NormalizeRecipeField(dto.Difficulty),
                 TimeSpent = NormalizeRecipeField(dto.TimeSpent),
+                FeedbackQuestion = NormalizeRecipeField(dto.FeedbackQuestion),
+                InspiredBy = NormalizeRecipeField(dto.InspiredBy),
                 Images = new List<PostImage>()
             };
 
@@ -245,6 +247,8 @@ namespace MiniPainterHub.Server.Services
             post.Techniques = NormalizeRecipeField(dto.Techniques);
             post.Difficulty = NormalizeRecipeField(dto.Difficulty);
             post.TimeSpent = NormalizeRecipeField(dto.TimeSpent);
+            post.FeedbackQuestion = NormalizeRecipeField(dto.FeedbackQuestion);
+            post.InspiredBy = NormalizeRecipeField(dto.InspiredBy);
             post.UpdatedUtc = DateTime.UtcNow;
 
             await SyncTagsAsync(post, dto.Tags);
@@ -266,6 +270,8 @@ namespace MiniPainterHub.Server.Services
                 Techniques = dto.Techniques,
                 Difficulty = dto.Difficulty,
                 TimeSpent = dto.TimeSpent,
+                FeedbackQuestion = dto.FeedbackQuestion,
+                InspiredBy = dto.InspiredBy,
                 Tags = dto.Tags,
                 ProjectId = dto.ProjectId,
                 MilestoneLabel = dto.MilestoneLabel

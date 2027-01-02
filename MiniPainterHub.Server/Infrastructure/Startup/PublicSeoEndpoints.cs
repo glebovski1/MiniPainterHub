@@ -38,6 +38,11 @@ public partial class Program
 
     private static void MapPublicSeoEndpoints(WebApplication app)
     {
+        foreach (var path in new[] { "/posts/top", "/home", "/posts/all" })
+        {
+            app.MapMethods(path, [HttpMethods.Get, HttpMethods.Head], () => Results.Redirect("/", permanent: false));
+        }
+
         app.MapGet("/robots.txt", (PublicSeoDocumentService seo) =>
             Results.Text(seo.GetRobotsText(), "text/plain", Encoding.UTF8));
 

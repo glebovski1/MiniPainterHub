@@ -1,331 +1,213 @@
 @page "/search"
-@using Microsoft.AspNetCore.Components
 @using MiniPainterHub.Common.DTOs
 @inject NavigationManager Nav
-@inject MiniPainterHub.WebApp.Services.Interfaces.ISearchService SearchService
+@inject ISearchService SearchService
+@inject IHobbyProjectService ProjectService
 
-<PageTitle>Search</PageTitle>
+<PageTitle>Explore | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Discovery"
-              Title="Search"
-              Description="Find hobby projects, painters, paint recipes, techniques, and finished miniatures."
-              ClassName="search-page-hero page-hero--compact"
-              FrameName="Search Header">
-        <Actions>
-            <form class="atelier-nav__search search-hero-form" @onsubmit="SubmitAsync">
-                <label class="visually-hidden" for="search-query-input">Search projects, posts, users, and tags</label>
-                <input class="form-control"
-                       id="search-query-input"
-                       type="search"
-                       placeholder="Search projects, posts, users, tags"
-                       data-testid="search-query-input"
-                       @bind="_draftQuery" />
-                <button class="btn btn-primary"
-                        type="submit"
-                        data-testid="search-query-submit">
-                    Search
-                </button>
-            </form>
-        </Actions>
-    </PageHero>
+<div class="explore">
+    <h1>Explore</h1>
+    <form role="search" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" aria-label="Search posts, painters, projects and tags"
+                   placeholder="A technique, a painter or a project" data-testid="search-query-input"
+                   @bind="_draftQuery" @bind:event="oninput" />
+        </label>
+        <button class="btn btn-primary" type="submit" data-testid="search-query-submit">Search</button>
+    </form>
 
-    @if (!HasRunnableQuery)
+    @if (HasRunnableQuery)
     {
-        <EmptyState IconClass="bi bi-search"
-                    Title="Start with at least two characters"
-                    Description="Search across projects, posts, users, and tags from one place."
-                    TitleClass="empty-state__title h4"
-                    TestId="search-empty-query" />
+        @if (ActiveTag is not null)
+        {
+            <a class="clear-tag" href="/search" aria-label="Clear tag">#@ActiveTag <i class="bi bi-x-lg" aria-hidden="true"></i></a>
+        }
+        else
+        {
+            <nav class="result-tabs" aria-label="Search results" data-testid="search-tabs">
+                @foreach (var tab in Tabs)
+                {
+                    <button type="button" class="@GetTabClass(tab.Key)" data-testid="search-tab-@tab.Key"
+                            aria-pressed="@(CurrentTab == tab.Key ? "true" : "false")"
+                            @onclick="() => NavigateToTab(tab.Key)">@tab.Label</button>
+                }
+            </nav>
+        }
+    }
+
+    @if (_loading)
+    {
+        <p role="status" data-testid="search-loading">Loading…</p>
+    }
+    else if (_loadFailed)
+    {
+        <LoadError Part="Search results" OnRetry="LoadAsync" TestId="search-error" FocusOnShow="true" />
+    }
+    else if (!HasRunnableQuery)
+    {
+        <div class="discover" data-testid="search-empty-query">
+            @if (_popularTags.Length > 0)
+            {
+                <section>
+                    <h2>Start from a tag</h2>
+                    <TagBadgeList Tags="_popularTags" />
+                </section>
+            }
+            @if (_projectResults.Items.Any())
+            {
+                <section>
+                    <div class="result-heading">
+                        <h2>Projects taking shape</h2>
+                        <a href="/projects">All projects</a>
+                    </div>
+                    <div class="explore-grid">
+                        @foreach (var project in _projectResults.Items.Take(3))
+                        {
+                            <HobbyProjectCard Project="project" />
+                        }
+                    </div>
+                </section>
+            }
+            <nav class="phone-reading" aria-label="Reading">
+                <a href="/guides">Guides <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                <a href="/news">News <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            </nav>
+        </div>
     }
     else
     {
-        <section class="surface-card search-results-card">
-            <SectionHeader Eyebrow="Results"
-                           Title="@($"Search results for \"{NormalizedQuery}\"")"
-                           SectionName="Search Results" />
-
-            <ul class="nav nav-pills segmented-tabs mb-4" data-testid="search-tabs">
-                <li class="nav-item">
-                    <button class="@GetTabClass("all")" type="button" data-testid="search-tab-all" @onclick='() => NavigateToTab("all")'>All</button>
-                </li>
-                <li class="nav-item">
-                    <button class="@GetTabClass("posts")" type="button" data-testid="search-tab-posts" @onclick='() => NavigateToTab("posts")'>Posts</button>
-                </li>
-                <li class="nav-item">
-                    <button class="@GetTabClass("projects")" type="button" data-testid="search-tab-projects" @onclick='() => NavigateToTab("projects")'>Projects</button>
-                </li>
-                <li class="nav-item">
-                    <button class="@GetTabClass("users")" type="button" data-testid="search-tab-users" @onclick='() => NavigateToTab("users")'>Users</button>
-                </li>
-                <li class="nav-item">
-                    <button class="@GetTabClass("tags")" type="button" data-testid="search-tab-tags" @onclick='() => NavigateToTab("tags")'>Tags</button>
-                </li>
-            </ul>
-
-            @if (_loading)
+        var all = CurrentTab == "all";
+        <div class="results" data-testid="@(all ? "search-overview-results" : $"search-{CurrentTab}-results")">
+            @if (Posts.Count + Projects.Count + Users.Count + Tags.Count == 0)
             {
-                <div class="status-panel status-panel--info"
-                     role="status"
-                     aria-live="polite"
-                     data-testid="search-loading">
-                    <div class="status-panel__icon"><i class="bi bi-search" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Searching...</div>
-                        <p class="status-panel__text mb-0">Scanning projects, painters, posts, and tags.</p>
-                    </div>
-                </div>
+                @NoResults(all ? "search-overview-empty" : $"search-{CurrentTab}-empty")
             }
-            else if (!string.IsNullOrWhiteSpace(_error))
+            @if (Posts.Count > 0)
             {
-                <div class="status-panel status-panel--error"
-                     role="alert"
-                     tabindex="-1"
-                     @ref="_errorPanel"
-                     data-testid="search-error">
-                    <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Search unavailable</div>
-                        <p class="status-panel__text mb-0">@_error</p>
-                    </div>
-                </div>
-            }
-            else if (CurrentTab == "all")
-            {
-                <div class="search-overview-results" data-testid="search-overview-results">
-                    <section class="search-overview-section search-overview-section--projects">
-                        <SectionHeader Eyebrow="Projects"
-                                       Title="Hobby projects"
-                                       TitleTag="h3"
-                                       TitleClass="section-heading__title h3 mb-0"
-                                       SectionName="Search Overview Projects">
-                            <Actions>
-                                <button class="btn btn-link p-0" type="button" data-testid="search-overview-view-projects" @onclick='() => NavigateToTab("projects")'>View all</button>
-                            </Actions>
-                        </SectionHeader>
-
-                        @if (_overview.Projects.Count == 0)
-                        {
-                            <p class="text-muted mb-0" data-testid="search-overview-projects-empty">No projects matched.</p>
-                        }
-                        else
-                        {
-                            <div class="search-project-grid" data-testid="search-overview-projects">
-                                @foreach (var project in _overview.Projects)
-                                {
-                                    <HobbyProjectCard Project="project" />
-                                }
-                            </div>
-                        }
-                    </section>
-
-                    <section class="search-overview-section search-overview-section--posts">
-                        <SectionHeader Eyebrow="Posts"
-                                       Title="Posts"
-                                       TitleTag="h3"
-                                       TitleClass="section-heading__title h3 mb-0"
-                                       SectionName="Search Overview Posts">
-                            <Actions>
-                                <button class="btn btn-link p-0" type="button" data-testid="search-overview-view-posts" @onclick='() => NavigateToTab("posts")'>View all</button>
-                            </Actions>
-                        </SectionHeader>
-
-                        @if (_overview.Posts.Count == 0)
-                        {
-                            <p class="text-muted mb-0" data-testid="search-overview-posts-empty">No posts matched.</p>
-                        }
-                        else
-                        {
-                            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
-                                @foreach (var post in _overview.Posts)
-                                {
-                                    <div class="col" data-testid="search-post-result">
-                                        <PostCard Post="post" />
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </section>
-
-                    <div class="results-grid">
-                        <section class="search-overview-section">
-                            <SectionHeader Eyebrow="Users"
-                                           Title="Users"
-                                           TitleTag="h3"
-                                           TitleClass="section-heading__title h3 mb-0"
-                                           SectionName="Search Overview Users">
-                                <Actions>
-                                    <button class="btn btn-link p-0" type="button" data-testid="search-overview-view-users" @onclick='() => NavigateToTab("users")'>View all</button>
-                                </Actions>
-                            </SectionHeader>
-
-                            @if (_overview.Users.Count == 0)
-                            {
-                                <p class="text-muted mb-0" data-testid="search-overview-users-empty">No users matched.</p>
-                            }
-                            else
-                            {
-                                <div class="entity-list" data-testid="search-overview-users">
-                                    @foreach (var user in _overview.Users)
-                                    {
-                                        <NavLink class="entity-row text-decoration-none" data-testid="search-user-result" href="@($"/users/{user.UserId}")">
-                                            <UserAvatar ImageUrl="@user.AvatarUrl" Name="@user.DisplayName" Size="56" />
-                                            <div class="entity-row__content">
-                                                <div class="entity-row__title">@user.DisplayName</div>
-                                                <div class="entity-row__meta">@("@")@user.UserName</div>
-                                            </div>
-                                            <div class="entity-row__actions">
-                                                <span class="btn btn-outline-secondary btn-sm">View profile</span>
-                                            </div>
-                                        </NavLink>
-                                    }
-                                </div>
-                            }
-                        </section>
-
-                        <section class="search-overview-section">
-                            <SectionHeader Eyebrow="Tags"
-                                           Title="Tags"
-                                           TitleTag="h3"
-                                           TitleClass="section-heading__title h3 mb-0"
-                                           SectionName="Search Overview Tags">
-                                <Actions>
-                                    <button class="btn btn-link p-0" type="button" data-testid="search-overview-view-tags" @onclick='() => NavigateToTab("tags")'>View all</button>
-                                </Actions>
-                            </SectionHeader>
-
-                            @if (_overview.Tags.Count == 0)
-                            {
-                                <p class="text-muted mb-0" data-testid="search-overview-tags-empty">No tags matched.</p>
-                            }
-                            else
-                            {
-                                <div class="entity-list" data-testid="search-overview-tags">
-                                    @foreach (var tag in _overview.Tags)
-                                    {
-                                        <button class="entity-row text-start" type="button" @onclick="@(() => NavigateToTag(tag))">
-                                            <div class="entity-row__content">
-                                                <div class="entity-row__title">#@tag.Name</div>
-                                                <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? string.Empty : "s")</div>
-                                            </div>
-                                            <span class="badge text-bg-secondary">@tag.PostCount</span>
-                                        </button>
-                                    }
-                                </div>
-                            }
-                        </section>
-                    </div>
-                </div>
-            }
-            else if (CurrentTab == "posts")
-            {
-                <div data-testid="search-posts-results">
-                    @if (!string.IsNullOrWhiteSpace(ActiveTag))
+                <section>
+                    @if (all || ActiveTag is not null)
                     {
-                        <div class="mini-stat-bar mb-3">
-                            <span class="badge text-bg-secondary">Tag filter: @ActiveTag</span>
-                            <button class="btn btn-link btn-sm p-0" type="button" @onclick="ClearTagFilterAsync">Clear</button>
-                        </div>
-                    }
-
-                    @if (!_postResults.Items.Any())
-                    {
-                        <p class="text-muted mb-0" data-testid="search-posts-empty">No posts matched.</p>
-                    }
-                    else
-                    {
-                        <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
-                            @foreach (var post in _postResults.Items)
+                        <div class="result-heading">
+                            <h2>@(ActiveTag is null ? "Posts" : $"{_postResults.TotalCount} {(_postResults.TotalCount == 1 ? "post" : "posts")}")</h2>
+                            @if (all && Posts.Count == 5)
                             {
-                                <div class="col" data-testid="search-post-result">
-                                    <PostCard Post="post" />
-                                </div>
+                                <a href="@BuildUri(NormalizedQuery, "posts", 1, null)" data-testid="search-overview-view-posts">All posts</a>
                             }
                         </div>
                     }
-
+                    <div class="explore-grid" data-testid="@(all ? "search-overview-posts" : null)">
+                        @foreach (var item in Posts)
+                        {
+                            <div data-testid="search-post-result"><PostCard Post="item" /></div>
+                        }
+                    </div>
+                </section>
+            }
+            else if (all)
+            {
+                <div hidden data-testid="search-overview-posts-empty"></div>
+            }
+            @if (Projects.Count > 0)
+            {
+                <section>
+                    @if (all || ActiveTag is not null)
+                    {
+                        <div class="result-heading">
+                            <h2>Projects</h2>
+                            @if (all && Projects.Count == 5)
+                            {
+                                <a href="@BuildUri(NormalizedQuery, "projects", 1, null)" data-testid="search-overview-view-projects">All projects</a>
+                            }
+                        </div>
+                    }
+                    <div class="explore-grid" data-testid="@(all ? "search-overview-projects" : null)">
+                        @foreach (var item in Projects)
+                        {
+                            <HobbyProjectCard Project="item" />
+                        }
+                    </div>
+                </section>
+            }
+            else if (all)
+            {
+                <div hidden data-testid="search-overview-projects-empty"></div>
+            }
+            @if (Users.Count > 0)
+            {
+                <section>
+                    @if (all || ActiveTag is not null)
+                    {
+                        <div class="result-heading">
+                            <h2>Painters</h2>
+                            @if (all && Users.Count == 5)
+                            {
+                                <a href="@BuildUri(NormalizedQuery, "users", 1, null)" data-testid="search-overview-view-users">All painters</a>
+                            }
+                        </div>
+                    }
+                    <div class="result-rows" data-testid="@(all ? "search-overview-users" : null)">
+                        @foreach (var item in Users)
+                        {
+                            <a class="result-row" data-testid="search-user-result" href="@($"/users/{item.UserId}")">
+                                <UserAvatar ImageUrl="@item.AvatarUrl" Name="@item.DisplayName" Size="44" />
+                                <span>@item.DisplayName<small>@($"@{item.UserName}")</small></span>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+            else if (all)
+            {
+                <div hidden data-testid="search-overview-users-empty"></div>
+            }
+            @if (Tags.Count > 0)
+            {
+                <section>
+                    @if (all || ActiveTag is not null)
+                    {
+                        <div class="result-heading">
+                            <h2>Tags</h2>
+                            @if (all && Tags.Count == 5)
+                            {
+                                <a href="@BuildUri(NormalizedQuery, "tags", 1, null)" data-testid="search-overview-view-tags">All tags</a>
+                            }
+                        </div>
+                    }
+                    <div class="result-rows" data-testid="@(all ? "search-overview-tags" : null)">
+                        @foreach (var item in Tags)
+                        {
+                            <a class="result-row" data-testid="search-tag-result" href="@BuildUri(item.Name, "posts", 1, item.Slug)">
+                                #@item.Name
+                                <small>@item.PostCount @(item.PostCount == 1 ? "post" : "posts")</small>
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+            else if (all)
+            {
+                <div hidden data-testid="search-overview-tags-empty"></div>
+            }
+            @switch (CurrentTab)
+            {
+                case "posts":
                     @RenderPager(_postResults.TotalCount, _postResults.HasPreviousPage, _postResults.HasNextPage)
-                </div>
-            }
-            else if (CurrentTab == "projects")
-            {
-                <div data-testid="search-projects-results">
-                    @if (!_projectResults.Items.Any())
-                    {
-                        <p class="text-muted mb-0" data-testid="search-projects-empty">No projects matched.</p>
-                    }
-                    else
-                    {
-                        <div class="search-project-grid">
-                            @foreach (var project in _projectResults.Items)
-                            {
-                                <HobbyProjectCard Project="project" />
-                            }
-                        </div>
-                    }
-
+                    break;
+                case "projects":
                     @RenderPager(_projectResults.TotalCount, _projectResults.HasPreviousPage, _projectResults.HasNextPage)
-                </div>
-            }
-            else if (CurrentTab == "users")
-            {
-                <div data-testid="search-users-results">
-                    @if (!_userResults.Items.Any())
-                    {
-                        <p class="text-muted mb-0" data-testid="search-users-empty">No users matched.</p>
-                    }
-                    else
-                    {
-                        <div class="entity-list">
-                            @foreach (var user in _userResults.Items)
-                            {
-                                <NavLink class="entity-row text-decoration-none" data-testid="search-user-result" href="@($"/users/{user.UserId}")">
-                                    <UserAvatar ImageUrl="@user.AvatarUrl" Name="@user.DisplayName" Size="56" />
-                                    <div class="entity-row__content">
-                                        <div class="entity-row__title">@user.DisplayName</div>
-                                        <div class="entity-row__meta">@("@")@user.UserName</div>
-                                    </div>
-                                    <div class="entity-row__actions">
-                                        <span class="btn btn-outline-secondary btn-sm">View profile</span>
-                                    </div>
-                                </NavLink>
-                            }
-                        </div>
-                    }
-
+                    break;
+                case "users":
                     @RenderPager(_userResults.TotalCount, _userResults.HasPreviousPage, _userResults.HasNextPage)
-                </div>
-            }
-            else
-            {
-                <div data-testid="search-tags-results">
-                    @if (!_tagResults.Items.Any())
-                    {
-                        <p class="text-muted mb-0" data-testid="search-tags-empty">No tags matched.</p>
-                    }
-                    else
-                    {
-                        <div class="entity-list">
-                            @foreach (var tag in _tagResults.Items)
-                            {
-                                <button class="entity-row text-start"
-                                        type="button"
-                                        data-testid="search-tag-result"
-                                        @onclick="@(() => NavigateToTag(tag))">
-                                    <div class="entity-row__content">
-                                        <div class="entity-row__title">#@tag.Name</div>
-                                        <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? string.Empty : "s")</div>
-                                    </div>
-                                    <span class="badge text-bg-secondary">@tag.PostCount</span>
-                                </button>
-                            }
-                        </div>
-                    }
-
+                    break;
+                case "tags":
                     @RenderPager(_tagResults.TotalCount, _tagResults.HasPreviousPage, _tagResults.HasNextPage)
-                </div>
+                    break;
             }
-        </section>
+        </div>
     }
 </div>
 
@@ -350,9 +232,7 @@
 
     private string _draftQuery = string.Empty;
     private bool _loading;
-    private string? _error;
-    private ElementReference _errorPanel;
-    private bool _focusError;
+    private bool _loadFailed;
     private SearchOverviewDto _overview = new();
     private PagedResult<PostSummaryDto> _postResults = EmptyPage<PostSummaryDto>();
     private PagedResult<HobbyProjectSummaryDto> _projectResults = EmptyPage<HobbyProjectSummaryDto>();
@@ -360,7 +240,7 @@
     private PagedResult<SearchTagResultDto> _tagResults = EmptyPage<SearchTagResultDto>();
 
     private string NormalizedQuery => string.IsNullOrWhiteSpace(Query) ? string.Empty : Query.Trim();
-    private string CurrentTab => Tab?.Trim().ToLowerInvariant() switch
+    private string CurrentTab => ActiveTag is not null ? "posts" : Tab?.Trim().ToLowerInvariant() switch
     {
         "posts" => "posts",
         "projects" => "projects",
@@ -370,7 +250,15 @@
     };
     private int CurrentPage => Page.GetValueOrDefault() > 0 ? Page!.Value : 1;
     private string? ActiveTag => string.IsNullOrWhiteSpace(Tag) ? null : Tag.Trim();
-    private bool HasRunnableQuery => NormalizedQuery.Length >= 2;
+    private bool HasRunnableQuery => NormalizedQuery.Length >= 2 || (CurrentTab == "posts" && ActiveTag is not null);
+    private static readonly (string Key, string Label)[] Tabs =
+        [("all", "All"), ("posts", "Posts"), ("projects", "Projects"), ("users", "Painters"), ("tags", "Tags")];
+    private TagDto[] _popularTags = [];
+    private int _request;
+    private IReadOnlyList<PostSummaryDto> Posts => CurrentTab == "all" ? _overview.Posts : _postResults.Items.ToArray();
+    private IReadOnlyList<HobbyProjectSummaryDto> Projects => CurrentTab == "all" ? _overview.Projects : _projectResults.Items.ToArray();
+    private IReadOnlyList<UserListItemDto> Users => CurrentTab == "all" ? _overview.Users : _userResults.Items.ToArray();
+    private IReadOnlyList<SearchTagResultDto> Tags => CurrentTab == "all" ? _overview.Tags : _tagResults.Items.ToArray();
 
     protected override async Task OnParametersSetAsync()
     {
@@ -378,41 +266,53 @@
         await LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_focusError)
-        {
-            return;
-        }
-
-        _focusError = false;
-        await _errorPanel.FocusAsync();
-    }
+    private RenderFragment NoResults(string testId) =>
+        @<EmptyState Title="@($"Nothing matches \"{NormalizedQuery}\"")"
+                     Description="Check the spelling, or try a tag, a painter's name or a project title."
+                     TestId="@testId">
+            <NavLink class="btn btn-outline-primary" href="/search">Clear search</NavLink>
+        </EmptyState>;
 
     private async Task LoadAsync()
     {
-        _loading = false;
-        _error = null;
+        var request = ++_request;
+        _loading = true;
+        _loadFailed = false;
         _overview = new SearchOverviewDto();
         _postResults = EmptyPage<PostSummaryDto>();
         _projectResults = EmptyPage<HobbyProjectSummaryDto>();
         _userResults = EmptyPage<UserListItemDto>();
         _tagResults = EmptyPage<SearchTagResultDto>();
 
-        if (!HasRunnableQuery)
-        {
-            return;
-        }
-
-        _loading = true;
         try
         {
+            if (!HasRunnableQuery)
+            {
+                var popular = SearchService.GetPopularTagsAsync();
+                var recent = ProjectService.GetAllAsync(new HobbyProjectQueryDto { PageSize = 3 });
+                await Task.WhenAll(popular, recent);
+                if (request != _request)
+                {
+                    return;
+                }
+
+                _popularTags = (await popular).Value?.Select(t => new TagDto { Name = t.Name, Slug = t.Slug }).ToArray() ?? [];
+                _projectResults = (await recent).Value ?? EmptyPage<HobbyProjectSummaryDto>();
+                _loadFailed = !(await recent).Success;
+                return;
+            }
+
             if (CurrentTab == "all")
             {
                 var result = await SearchService.GetOverviewAsync(NormalizedQuery);
+                if (request != _request)
+                {
+                    return;
+                }
+
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -423,9 +323,14 @@
             if (CurrentTab == "posts")
             {
                 var result = await SearchService.SearchPostsAsync(NormalizedQuery, ActiveTag, CurrentPage, SearchPageSize);
+                if (request != _request)
+                {
+                    return;
+                }
+
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Post search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -436,9 +341,14 @@
             if (CurrentTab == "projects")
             {
                 var result = await SearchService.SearchProjectsAsync(NormalizedQuery, CurrentPage, SearchPageSize);
+                if (request != _request)
+                {
+                    return;
+                }
+
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Project search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -449,9 +359,14 @@
             if (CurrentTab == "users")
             {
                 var result = await SearchService.SearchUsersAsync(NormalizedQuery, CurrentPage, SearchPageSize);
+                if (request != _request)
+                {
+                    return;
+                }
+
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("User search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -460,9 +375,14 @@
             }
 
             var tagResult = await SearchService.SearchTagsAsync(NormalizedQuery, CurrentPage, SearchPageSize);
+            if (request != _request)
+            {
+                return;
+            }
+
             if (!tagResult.Success || tagResult.Value is null)
             {
-                SetError("Tag search failed. Please try again.");
+                _loadFailed = true;
                 return;
             }
 
@@ -470,20 +390,17 @@
         }
         finally
         {
-            _loading = false;
+            if (request == _request)
+            {
+                _loading = false;
+            }
         }
-    }
-
-    private void SetError(string message)
-    {
-        _error = message;
-        _focusError = true;
     }
 
     private Task SubmitAsync()
     {
         var nextQuery = string.IsNullOrWhiteSpace(_draftQuery) ? null : _draftQuery.Trim();
-        Nav.NavigateTo(BuildUri(nextQuery, CurrentTab, 1, CurrentTab == "posts" ? ActiveTag : null));
+        Nav.NavigateTo(BuildUri(nextQuery, CurrentTab, 1, null));
         return Task.CompletedTask;
     }
 
@@ -491,17 +408,6 @@
     {
         var nextTag = string.Equals(tab, "posts", StringComparison.Ordinal) ? ActiveTag : null;
         Nav.NavigateTo(BuildUri(NormalizedQuery, tab, 1, nextTag));
-    }
-
-    private void NavigateToTag(SearchTagResultDto tag)
-    {
-        Nav.NavigateTo(BuildUri(tag.Name, "posts", 1, tag.Slug));
-    }
-
-    private Task ClearTagFilterAsync()
-    {
-        Nav.NavigateTo(BuildUri(NormalizedQuery, "posts", 1, null));
-        return Task.CompletedTask;
     }
 
     private void ChangePage(int page)
@@ -520,7 +426,7 @@
             ? "nav-link active"
             : "nav-link";
 
-    private string BuildUri(string? query, string tab, int page, string? tag)
+    private static string BuildUri(string? query, string tab, int page, string? tag)
     {
         var values = new Dictionary<string, string?>();
         if (!string.IsNullOrWhiteSpace(query))

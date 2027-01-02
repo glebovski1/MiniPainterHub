@@ -4,100 +4,91 @@
 @inject MiniPainterHub.WebApp.Services.Interfaces.IReportService ReportService
 @inject MiniPainterHub.WebApp.Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Reports</PageTitle>
+<PageTitle>Reports | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     <div class="visually-hidden"
          aria-live="polite"
          aria-atomic="true"
          data-testid="report-project-live">@_projectAnnouncement</div>
 
-    <PageHero Eyebrow="Community safety"
-              Title="Reports queue"
-              Description="Filter incoming reports, review context quickly, and resolve each item with a clear note and moderation outcome."
-              FrameName="Reports Header">
-        <Metrics>
-            <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Current page</span>
-                    <span class="metric-chip__value">@_page of @_totalPages</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Items loaded</span>
-                    <span class="metric-chip__value">@_items.Count</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Filter status</span>
-                    <span class="metric-chip__value">@(!string.IsNullOrWhiteSpace(_status) ? _status : "All")</span>
-                </div>
+    <h1>Reports</h1>
+    <div class="metric-grid">
+        <div class="metric-chip">
+            <span class="metric-chip__label">Current page</span>
+            <span class="metric-chip__value">@_page of @_totalPages</span>
+        </div>
+        @if (_items.Count > 0)
+        {
+            <div class="metric-chip">
+                <span class="metric-chip__label">Items loaded</span>
+                <span class="metric-chip__value">@_items.Count</span>
             </div>
-        </Metrics>
-    </PageHero>
+        }
+        <div class="metric-chip">
+            <span class="metric-chip__label">Filter status</span>
+            <span class="metric-chip__value">@(!string.IsNullOrWhiteSpace(_status) ? _status : "All")</span>
+        </div>
+    </div>
 
-    <section class="surface-card">
-        <SectionHeader Eyebrow="Filters"
-                       Title="Refine the queue"
-                       Description="Narrow by status, target type, reason, or page size without leaving the current moderation context."
-                       TitleClass="surface-card__title"
-                       ClassName="surface-card__header"
-                       SectionName="Report Filters" />
-
-        <div class="row g-3">
-            <div class="col-12 col-md-3">
-                <label class="form-label" for="reports-status">Status</label>
-                <select id="reports-status" class="form-select" data-testid="reports-filter-status" @bind="_status">
-                    <option value="">All</option>
-                    <option value="@ReportStatuses.Open">Open</option>
-                    <option value="@ReportStatuses.Reviewed">Reviewed</option>
-                    <option value="@ReportStatuses.Actioned">Actioned</option>
-                    <option value="@ReportStatuses.Dismissed">Dismissed</option>
-                </select>
-            </div>
-
-            <div class="col-12 col-md-3">
-                <label class="form-label" for="reports-target-type">Target type</label>
-                <select id="reports-target-type" class="form-select" data-testid="reports-filter-target-type" @bind="_targetType">
-                    <option value="">All</option>
-                    <option value="@ReportTargetTypes.Post">Post</option>
-                    <option value="@ReportTargetTypes.Comment">Comment</option>
-                    <option value="@ReportTargetTypes.User">User</option>
-                    <option value="@ReportTargetTypes.HobbyProject">Hobby project</option>
-                </select>
-            </div>
-
-            <div class="col-12 col-md-3">
-                <label class="form-label" for="reports-reason">Reason</label>
-                <select id="reports-reason" class="form-select" data-testid="reports-filter-reason" @bind="_reasonCode">
-                    <option value="">All</option>
-                    @foreach (var reason in ReportReasonCodes.All)
-                    {
-                        <option value="@reason">@reason</option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-12 col-md-3">
-                <label class="form-label" for="reports-page-size">Page size</label>
-                <select id="reports-page-size" class="form-select" data-testid="reports-filter-page-size" @bind="_pageSize">
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                </select>
-            </div>
+    <section class="report-filters">
+        <div class="filter">
+            <label class="form-label" for="reports-status">Status</label>
+            <select id="reports-status" class="form-select" data-testid="reports-filter-status" @bind="_status">
+                <option value="">All</option>
+                <option value="@ReportStatuses.Open">Open</option>
+                <option value="@ReportStatuses.Reviewed">Reviewed</option>
+                <option value="@ReportStatuses.Actioned">Actioned</option>
+                <option value="@ReportStatuses.Dismissed">Dismissed</option>
+            </select>
         </div>
 
-        <div class="page-toolbar mt-4">
+        <div class="filter">
+            <label class="form-label" for="reports-target-type">Target type</label>
+            <select id="reports-target-type" class="form-select" data-testid="reports-filter-target-type" @bind="_targetType">
+                <option value="">All</option>
+                <option value="@ReportTargetTypes.Post">Post</option>
+                <option value="@ReportTargetTypes.Comment">Comment</option>
+                <option value="@ReportTargetTypes.User">User</option>
+                <option value="@ReportTargetTypes.HobbyProject">Hobby project</option>
+            </select>
+        </div>
+
+        <div class="filter">
+            <label class="form-label" for="reports-reason">Reason</label>
+            <select id="reports-reason" class="form-select" data-testid="reports-filter-reason" @bind="_reasonCode">
+                <option value="">All</option>
+                @foreach (var reason in ReportReasonCodes.All)
+                {
+                    <option value="@reason">@reason</option>
+                }
+            </select>
+        </div>
+
+        <div class="filter">
+            <label class="form-label" for="reports-page-size">Page size</label>
+            <select id="reports-page-size" class="form-select" data-testid="reports-filter-page-size" @bind="_pageSize">
+                <option value="10">10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+            </select>
+        </div>
+        <div class="apply">
             <button class="btn btn-primary"
                     type="button"
                     data-testid="reports-apply-filters"
                     @onclick="ApplyFiltersAsync"
                     disabled="@_loading">
-                @(_loading ? "Loading..." : "Apply filters")
+                @(_loading ? "Loading..." : "Apply")
             </button>
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
+    {
+        <LoadError Part="Reports" TestId="reports-error" OnRetry="LoadAsync" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="status-panel status-panel--error" data-testid="reports-error">
             <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
@@ -119,10 +110,8 @@
     }
     else if (_items.Count == 0)
     {
-        <EmptyState IconClass="bi bi-inbox"
-                    Title="No matching reports"
+        <EmptyState Title="No matching reports"
                     Description="Try a broader filter set or switch back to open items."
-                    TitleClass="empty-state__title h4"
                     TestId="reports-empty" />
     }
     else
@@ -131,7 +120,7 @@
         <section class="content-stack">
             @foreach (var item in _items)
             {
-                <article class="surface-card report-queue-item" data-testid="reports-row">
+                <article class="report-queue-item" data-testid="reports-row">
                     <div class="section-heading">
                         <div>
                             <p class="section-label">Report #@item.Id</p>
@@ -192,7 +181,7 @@
 
                         @if (string.Equals(item.Status, ReportStatuses.Open, StringComparison.Ordinal))
                         {
-                            <div class="surface-card report-queue-item__resolution">
+                            <div class="report-queue-item__resolution">
                                 <div class="surface-card__header">
                                     <div>
                                         <p class="section-label">Resolve</p>
@@ -294,14 +283,14 @@
                          data-testid="report-project-preview-error">
                         <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
                         <div>
-                            <div class="status-panel__title">Project inspector unavailable</div>
+                            <div class="status-panel__title">Project preview didn't load</div>
                             <p class="status-panel__text mb-0">@_projectInspectorError</p>
                         </div>
                         <button class="btn btn-link btn-sm ms-auto"
                                 type="button"
                                 data-testid="report-project-preview-retry"
                                 @onclick="() => LoadProjectPreviewAsync(_inspectedProjectId.Value)">
-                            Retry
+                            Try again
                         </button>
                     </div>
                 }
@@ -419,6 +408,7 @@
 
     private bool _loading;
     private bool _resolving;
+    private bool _loadFailed;
     private string? _error;
     private int _page = 1;
     private int _pageSize = 10;
@@ -466,6 +456,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadFailed = false;
         _error = null;
 
         try
@@ -483,7 +474,7 @@
             {
                 _items.Clear();
                 _totalPages = 1;
-                _error = "Could not load reports. Please try again.";
+                _loadFailed = true;
                 return;
             }
 

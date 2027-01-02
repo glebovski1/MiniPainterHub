@@ -5,40 +5,24 @@
 
 <PageTitle>Connections</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Community ties"
-              Title="Connections"
-              Description="Track who follows your work, who you follow back, and where your conversations can deepen next."
-              FrameName="Connections Header" />
-
+<div class="connections">
+    <h1>Connections</h1>
     @if (_loading)
     {
-        <div class="status-panel status-panel--info">
-            <div class="status-panel__icon"><i class="bi bi-people" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading connections</div>
-                <p class="status-panel__text mb-0">Gathering your followers and followed painters...</p>
-            </div>
-        </div>
+        <LoadingShapes Part="connections" Rows="true" />
+    }
+    else if (_followers.Count == 0 && _following.Count == 0)
+    {
+        <EmptyState Title="You don't follow anyone yet"
+                    Description="Painters you follow, and painters who follow you, are listed here.">
+            <NavLink class="btn btn-outline-primary" href="/search">Find painters</NavLink>
+        </EmptyState>
     }
     else
     {
-        <div class="results-grid">
-            <section class="surface-card">
-                <SectionHeader Eyebrow="Followers"
-                               Title="Followers"
-                               Description="Painters who are following your work."
-                               SectionName="Followers" />
-                @RenderUsers(_followers, "No followers yet.")
-            </section>
-
-            <section class="surface-card">
-                <SectionHeader Eyebrow="Following"
-                               Title="Following"
-                               Description="The creators you've chosen to keep up with."
-                               SectionName="Following" />
-                @RenderUsers(_following, "You are not following anyone yet.")
-            </section>
+        <div class="lists">
+            <section><h2>Following</h2>@RenderUsers(_following)</section>
+            <section><h2>Followers</h2>@RenderUsers(_followers)</section>
         </div>
     }
 </div>
@@ -55,54 +39,17 @@
         _loading = false;
     }
 
-    private RenderFragment RenderUsers(IReadOnlyList<UserListItemDto> users, string emptyText) => builder =>
-    {
-        if (users.Count == 0)
+    private RenderFragment RenderUsers(IReadOnlyList<UserListItemDto> users) => @<div>
+        @if (users.Count == 0)
         {
-            builder.OpenComponent<EmptyState>(0);
-            builder.AddAttribute(1, "IconClass", "bi bi-person-plus");
-            builder.AddAttribute(2, "Title", emptyText);
-            builder.AddAttribute(3, "TitleTag", "h3");
-            builder.AddAttribute(4, "TitleClass", "empty-state__title h5");
-            builder.CloseComponent();
-            return;
+            <p>No one yet.</p>
         }
-
-        var seq = 10;
-        builder.OpenElement(seq++, "div");
-        builder.AddAttribute(seq++, "class", "entity-list");
-        foreach (var user in users)
+        @foreach (var user in users)
         {
-            builder.OpenComponent<NavLink>(seq++);
-            builder.AddAttribute(seq++, "class", "entity-row text-decoration-none");
-            builder.AddAttribute(seq++, "href", $"/users/{user.UserId}");
-            builder.AddAttribute(seq++, "ChildContent", (RenderFragment)(contentBuilder =>
-            {
-                var childSeq = 0;
-                contentBuilder.OpenComponent<UserAvatar>(childSeq++);
-                contentBuilder.AddAttribute(childSeq++, "ImageUrl", user.AvatarUrl);
-                contentBuilder.AddAttribute(childSeq++, "Name", user.DisplayName);
-                contentBuilder.AddAttribute(childSeq++, "Size", 56);
-                contentBuilder.CloseComponent();
-
-                contentBuilder.OpenElement(childSeq++, "div");
-                contentBuilder.AddAttribute(childSeq++, "class", "entity-row__content");
-
-                contentBuilder.OpenElement(childSeq++, "div");
-                contentBuilder.AddAttribute(childSeq++, "class", "entity-row__title");
-                contentBuilder.AddContent(childSeq++, user.DisplayName);
-                contentBuilder.CloseElement();
-
-                contentBuilder.OpenElement(childSeq++, "div");
-                contentBuilder.AddAttribute(childSeq++, "class", "entity-row__meta");
-                contentBuilder.AddContent(childSeq++, "@" + user.UserName);
-                contentBuilder.CloseElement();
-
-                contentBuilder.CloseElement();
-            }));
-            builder.CloseComponent();
+            <a href="@($"/users/{user.UserId}")">
+                <UserAvatar ImageUrl="@user.AvatarUrl" Name="@user.DisplayName" Size="48" />
+                <span><strong>@user.DisplayName</strong>@@@user.UserName</span>
+            </a>
         }
-
-        builder.CloseElement();
-    };
+    </div>;
 }

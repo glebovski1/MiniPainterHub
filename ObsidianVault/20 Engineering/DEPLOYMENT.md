@@ -191,9 +191,60 @@ Check the configured sender quota before increasing registration volume. [Traffi
 
 For a first rollout to an existing database, verify delivery to a controlled mailbox, then pause **Registrations** while applying the separately reviewed `GrandfatherExistingEmailConfirmations` migration. It marks existing accounts confirmed and is intentionally one-way. Check migration history first. Deploy the compatible code and verify existing sign-in. Re-enable registrations before testing a new signup. Confirm login is blocked until confirmation succeeds, then test login and the generic resend response.
 
+## Blazor startup and Cloudflare
+
+The [static asset policy](../../MiniPainterHub.Server/Infrastructure/Startup/StaticAssetPipeline.cs) keeps the loader and styles in sync with the deployed files. In .NET 10, `/_framework/dotnet.js` lists runtime files by their build-specific names. A stale copy can request files already removed by the next release.
+
+| Asset | Cache-Control |
+| --- | --- |
+| `/_framework/` filenames ending in the case-sensitive pattern `\.[a-z0-9]{10}\.[a-z0-9]+$` | `public, max-age=31536000, immutable` |
+| Other framework files, including `dotnet.js` and `blazor.webassembly.js` | `private, no-cache` |
+| `/`, `/index.html`, `/css/`, `/JSHelpers/`, `MiniPainterHub.WebApp.styles.css`, `manifest.webmanifest`, `service-worker.js` and `service-worker-assets.js` | `private, no-cache` |
+| Managed images (including the favicon), fonts, uploads and `/_content/` | Fingerprinted names retain one year with `immutable`. Other images retain one week and remaining files one day, all public. Rename changed images and fonts. |
+| Managed asset errors (4xx and 5xx) | `no-store`. A 304 keeps the normal policy. |
+
+Keep the **Don't store the app's start files** Cloudflare Cache Rule for `rollandpaint.com` set to **Bypass cache**. The owner must confirm it is deployed before the first release of this fix. Use the following expression, then custom-purge just the two matching HTTPS URLs on the apex host once.
+
+```text
+(http.request.uri.path in {"/_framework/dotnet.js" "/_framework/blazor.webassembly.js"})
+```
+
+### Check the startup cache
+
+Before and after a release, request the home page to get a cookie, then request the loader twice with that cookie. A response that sets a cookie can hide a cached copy. Inspect the second loader response.
+
+**PowerShell**
+
+```powershell
+$cookie = New-TemporaryFile
+try {
+    curl.exe -fsS -c $cookie.FullName -o NUL https://rollandpaint.com/
+    curl.exe -fsS -b $cookie.FullName -o NUL https://rollandpaint.com/_framework/dotnet.js
+    curl.exe -fsS -b $cookie.FullName -o NUL -D - https://rollandpaint.com/_framework/dotnet.js |
+        Select-String '^(HTTP/|cache-control:|cf-cache-status:|age:)'
+} finally {
+    Remove-Item -LiteralPath $cookie.FullName
+}
+```
+
+**Bash**
+
+```bash
+(
+  cookie=$(mktemp) || exit 1
+  trap 'rm -f "$cookie"' EXIT
+  curl -fsS -c "$cookie" -o /dev/null https://rollandpaint.com/ &&
+  curl -fsS -b "$cookie" -o /dev/null https://rollandpaint.com/_framework/dotnet.js &&
+  curl -fsS -b "$cookie" -o /dev/null -D - https://rollandpaint.com/_framework/dotnet.js |
+    grep -iE '^(HTTP/|cache-control:|cf-cache-status:|age:)'
+)
+```
+
+Expect HTTP 200 and `cf-cache-status: BYPASS` or `DYNAMIC`. **Stop on HIT** and ask the owner to verify the rule and purge before release. A stale loader can fail the hosted smoke check and trigger a rollback. After release also require `Cache-Control: private, no-cache` and confirm the feed opens in a private window. Browsers that cached the previous loader may keep it for up to a week. A hard reload refreshes it.
+
 ## Deploy a release
 
-1. Check schema compatibility, the current healthy release and the [rollback options](#rollback). Keep the production reviewer and the existing `LINUX_PRODUCTION_ENABLED` gate.
+1. [Check the startup cache](#check-the-startup-cache), schema compatibility, the current healthy release and the [rollback options](#rollback). Keep the production reviewer and the existing `LINUX_PRODUCTION_ENABLED` gate.
 2. Use the successful push CI run for the current `master`. For a manual run select Actions > Deploy > Run workflow, choose `master` and enter `ci_run_id`. Leave `allow_manual_recovery` off for ordinary deployments.
 3. Review the run and recovery plan before approving the protected `production` job. Decline if the release or recovery point is uncertain. Review the job summary for the verified rollback package or the pre-deployment backup time.
 4. After all [integrity and health checks](#linux-package-integrity) succeed, verify the new tag and perform [post-deploy checks](#post-deploy-checks).
@@ -256,7 +307,7 @@ curl.exe --fail --show-error https://rollandpaint.com/healthz/ready
 
 After deployment:
 
-1. Open `https://rollandpaint.com` and confirm the Blazor app loads.
+1. Repeat the [startup cache check](#check-the-startup-cache) and confirm the feed loads at `https://rollandpaint.com` in a private window.
 2. Confirm `/healthz` returns `200 OK`.
 3. Confirm `/healthz/ready` returns `200 OK`.
 4. Confirm a new password registration receives email, remains blocked before confirmation, and can log in after following the link.

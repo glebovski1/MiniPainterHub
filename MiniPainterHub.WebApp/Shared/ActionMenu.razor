@@ -1,0 +1,19 @@
+<div class="dropdown action-menu">
+    <button @ref="_trigger" type="button" class="action-menu__trigger" aria-label="@Label"
+            data-bs-toggle="dropdown" aria-expanded="false" data-testid="@TestId">
+        <i class="bi bi-three-dots" aria-hidden="true"></i>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+    [Parameter] public string? TestId { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    private ElementReference _trigger;
+
+    public ValueTask FocusAsync() => _trigger.FocusAsync(preventScroll: true);
+}

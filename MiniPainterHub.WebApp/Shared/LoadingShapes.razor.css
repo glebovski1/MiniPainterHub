@@ -1,0 +1,4 @@
+.loading-shapes { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.card-shape, .row-shape { border-radius: 14px; background: var(--sunken); }
+.card-shape { aspect-ratio: 4/3; }
+.row-shape { height: 72px; grid-column: 1/-1; }

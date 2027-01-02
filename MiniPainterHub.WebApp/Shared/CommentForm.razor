@@ -1,204 +1,184 @@
 @using System.Net
-@using MiniPainterHub.Common.DTOs
-@using MiniPainterHub.WebApp.Services
 @inject ICommentService CommentService
 
-@if (!string.IsNullOrEmpty(_submitError))
-{
-    <div class="status-panel status-panel--warning mb-3" role="alert" data-testid="comment-error">
-        <div class="status-panel__icon"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></div>
-        <div>
-            <div class="status-panel__title">Couldn’t post comment</div>
-            <p class="status-panel__text mb-0">
-                @_submitError
-                @if (_submitStatus.HasValue)
-                {
-                    <span class="small">(Status: @((int)_submitStatus.Value))</span>
-                }
-            </p>
-        </div>
+<form class="@(IsViewerCompact ? "form-grid form-grid--compact" : "comment-form")"
+      @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault>
+    <div class="comment-form__field">
+        <label for="@_inputId" class="@(IsViewerCompact ? "visually-hidden" : null)">Your comment</label>
+        @if (!IsViewerCompact && !IsEditing)
+        {
+            <p id="@HintId">@(IsOwnPost
+                ? "Answer someone, or add what you tried since."
+                : "Say what's working, then offer one practical next step.")</p>
+        }
+
+        <textarea @ref="_input" id="@_inputId" value="@_text" @oninput="HandleTextChanged" @onchange="HandleTextChanged"
+                  class="form-control" rows="@(IsViewerCompact ? 2 : 3)" aria-describedby="@HintId"
+                  readonly="@_isSubmitting" data-testid="@(IsEditing ? "comment-edit-input" : "comment-input")"></textarea>
+
+        @if (!string.IsNullOrWhiteSpace(_validationError))
+        {
+            <div class="comment-form__validation" role="alert" data-testid="comment-validation">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i> @_validationError
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(_submitError))
+        {
+            <div class="comment-form__error" role="alert" data-testid="comment-error">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                <div>
+                    <strong>@(IsEditing ? "Your changes weren't saved" : "Your comment wasn't posted")</strong>
+                    @_submitError
+                </div>
+            </div>
+        }
     </div>
-}
 
-<form class="@FormClass" @onsubmit="HandleSubmit" @onsubmit:preventDefault="true">
-    @if (!string.IsNullOrWhiteSpace(_validationError))
-    {
-        <div class="text-danger small mb-0" role="alert" data-testid="comment-validation">
-            @_validationError
-        </div>
-    }
-
-    <textarea value="@_model.Text"
-              @onchange="HandleTextChanged"
-              class="form-control"
-              placeholder="Write your comment..."
-              data-testid="comment-input"
-              rows="@(IsViewerCompact ? 2 : 3)"></textarea>
-
-    @if (IsViewerCompact)
-    {
-        <div class="comment-form__actions comment-form__actions--viewer" data-testid="comment-actions">
+    <div class="comment-form__actions @(IsViewerCompact ? "comment-form__actions--viewer" : "comment-form__actions--page")"
+         data-testid="comment-actions">
+        @if (IsEditing)
+        {
+            <button type="submit" class="btn btn-primary" data-testid="comment-edit-save" disabled="@_isSubmitting">
+                @(_isSubmitting ? "Saving…" : "Save")
+            </button>
+            <button type="button" class="btn btn-outline-secondary" data-testid="comment-edit-cancel"
+                    disabled="@_isSubmitting" @onclick="OnCancel">Cancel</button>
+        }
+        else
+        {
             @if (CanAttachViewerMark)
             {
-                <div class="comment-form__mark-controls d-flex flex-wrap align-items-center gap-2" data-testid="comment-mark-controls">
-                    <button type="button"
-                            class="btn btn-outline-light btn-sm"
-                            data-testid="comment-attach-mark"
-                            disabled="@(_isSubmitting || ViewerPlacementActive)"
-                            @onclick="RequestAttachMarkAsync">
-                        @(ViewerPlacementActive ? "Place mark" : DraftMark is null ? "Attach mark" : "Move mark")
-                    </button>
-
-                    @if (DraftMark is not null)
+                <div class="comment-form__mark-controls" data-testid="comment-mark-controls">
+                    @if (DraftMark is null)
                     {
-                        <span class="badge text-bg-light border" data-testid="comment-mark-chip">
-                            Image @AttachedImageNumber point
-                        </span>
-
-                        <button type="button"
-                                class="btn btn-link btn-sm p-0"
-                                data-testid="comment-remove-mark"
-                                disabled="@_isSubmitting"
-                                @onclick="RemoveAttachedMarkAsync">
-                            Remove
+                        <button type="button" class="@(IsViewerCompact ? "btn btn-outline-light btn-sm" : "btn btn-outline-secondary")"
+                                data-testid="comment-attach-mark" disabled="@(_isSubmitting || ViewerPlacementActive)"
+                                @onclick="OnRequestAttachMark">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            Pin to the photo
                         </button>
+                    }
+                    else
+                    {
+                        <span class="comment-form__pin" data-testid="comment-mark-chip">
+                            <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                            @(ImageCount > 1 && AttachedImageNumber.HasValue ? $"Pinned to photo {AttachedImageNumber}" : "Pinned")
+                        </span>
+                        <button type="button" class="btn btn-link" data-testid="comment-remove-mark"
+                                disabled="@_isSubmitting" @onclick="OnRemoveAttachedMark">Remove</button>
                     }
                 </div>
             }
 
-            <button type="submit"
-                    class="btn btn-primary btn-sm"
-                    data-testid="comment-submit"
-                    disabled="@_isSubmitting">
-                @(_isSubmitting ? "Posting..." : "Post")
+            <button type="submit" class="btn btn-primary @(IsViewerCompact ? "btn-sm" : null)" data-testid="comment-submit" disabled="@_isSubmitting">
+                @(_isSubmitting ? "Posting…" : IsViewerCompact ? "Post" : "Post comment")
             </button>
-        </div>
-    }
-    else
-    {
-        <div class="comment-form__actions comment-form__actions--page" data-testid="comment-actions">
-            @if (CanAttachViewerMark)
-            {
-                <div class="comment-form__mark-controls d-flex flex-wrap align-items-center gap-2" data-testid="comment-mark-controls">
-                    <button type="button"
-                            class="btn btn-outline-secondary"
-                            data-testid="comment-attach-mark"
-                            disabled="@(_isSubmitting || ViewerPlacementActive)"
-                            @onclick="RequestAttachMarkAsync">
-                        @(ViewerPlacementActive ? "Place mark" : DraftMark is null ? "Attach point" : "Reposition point")
-                    </button>
-
-                    @if (DraftMark is not null)
-                    {
-                        <span class="badge text-bg-light border" data-testid="comment-mark-chip">
-                            Image @AttachedImageNumber point
-                        </span>
-
-                        <button type="button"
-                                class="btn btn-link btn-sm p-0"
-                                data-testid="comment-remove-mark"
-                                disabled="@_isSubmitting"
-                                @onclick="RemoveAttachedMarkAsync">
-                            Remove
-                        </button>
-                    }
-                </div>
-            }
-
-            <button type="submit"
-                    class="btn btn-primary"
-                    data-testid="comment-submit"
-                    disabled="@_isSubmitting">
-                @(_isSubmitting ? "Posting..." : "Post Comment")
-            </button>
-        </div>
-    }
+        }
+    </div>
 </form>
 
 @code {
-    [Parameter]
-    public int PostId { get; set; }
+    [Parameter] public int PostId { get; set; }
+    [Parameter] public EventCallback<CommentDto> OnCommentAdded { get; set; }
+    [Parameter] public bool CanAttachViewerMark { get; set; }
+    [Parameter] public bool ViewerPlacementActive { get; set; }
+    [Parameter] public ViewerMarkDraftDto? DraftMark { get; set; }
+    [Parameter] public int? AttachedImageNumber { get; set; }
+    [Parameter] public int ImageCount { get; set; }
+    [Parameter] public EventCallback OnRequestAttachMark { get; set; }
+    [Parameter] public EventCallback OnRemoveAttachedMark { get; set; }
+    [Parameter] public bool IsViewerCompact { get; set; }
+    [Parameter] public bool IsOwnPost { get; set; }
+    [Parameter] public CommentDto? EditComment { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
 
-    [Parameter]
-    public EventCallback<CommentDto> OnCommentAdded { get; set; }
-
-    [Parameter]
-    public bool CanAttachViewerMark { get; set; }
-
-    [Parameter]
-    public bool ViewerPlacementActive { get; set; }
-
-    [Parameter]
-    public ViewerMarkDraftDto? DraftMark { get; set; }
-
-    [Parameter]
-    public int? AttachedImageNumber { get; set; }
-
-    [Parameter]
-    public EventCallback OnRequestAttachMark { get; set; }
-
-    [Parameter]
-    public EventCallback OnRemoveAttachedMark { get; set; }
-
-    [Parameter]
-    public bool IsViewerCompact { get; set; }
-
-    private string FormClass => IsViewerCompact ? "form-grid form-grid--compact" : "form-grid";
-
-    private CreateCommentDto _model = new();
+    private readonly string _inputId = $"comment-input-{Guid.NewGuid():N}";
+    private string? HintId => IsEditing || IsViewerCompact ? null : $"{_inputId}-hint";
+    private bool IsEditing => EditComment is not null;
+    private ElementReference _input;
+    private string _text = string.Empty;
     private bool _isSubmitting;
     private string? _submitError;
     private string? _validationError;
-    private HttpStatusCode? _submitStatus;
+
+    protected override void OnInitialized() => _text = EditComment?.Content ?? string.Empty;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && IsEditing)
+        {
+            await _input.FocusAsync();
+        }
+    }
 
     private void HandleTextChanged(ChangeEventArgs args)
     {
-        _model.Text = args.Value?.ToString() ?? string.Empty;
+        _text = args.Value?.ToString() ?? string.Empty;
         _validationError = null;
+        _submitError = null;
     }
 
-    private async Task HandleSubmit()
+    private async Task HandleSubmitAsync()
     {
-        _submitError = null;
-        _submitStatus = null;
-        _validationError = null;
-
-        if (string.IsNullOrWhiteSpace(_model.Text))
+        if (_isSubmitting)
         {
-            _validationError = "Add a comment before posting.";
+            return;
+        }
+
+        _submitError = null;
+        var text = _text.Trim();
+        _validationError = text.Length switch
+        {
+            0 => "Add a comment first.",
+            > 4000 => "Use 4,000 characters or fewer.",
+            _ => null
+        };
+        if (_validationError is not null)
+        {
             return;
         }
 
         _isSubmitting = true;
-        _model.PostId = PostId;
-        _model.Mark = DraftMark;
-
-        var response = await CommentService.CreateAsync(PostId, _model);
-
-        if (response.Success && response.Value is not null)
+        try
         {
-            _model.Text = string.Empty;
-            _model.Mark = null;
-
-            if (OnCommentAdded.HasDelegate)
+            if (EditComment is not null)
             {
-                await OnCommentAdded.InvokeAsync(response.Value);
+                var update = await CommentService.UpdateAsync(EditComment.Id, new UpdateCommentDto { Content = text });
+                if (update.Success)
+                {
+                    await OnSaved.InvokeAsync(text);
+                }
+                else
+                {
+                    _submitError = FailureMessage(update.StatusCode, update.ErrorMessage);
+                }
+                return;
             }
-        }
-        else
-        {
-            _submitStatus = response.StatusCode;
-            _submitError = response.StatusCode == HttpStatusCode.Unauthorized
-                ? "Please sign in to add a comment."
-                : "We couldn't post your comment. Please try again.";
-        }
 
-        _isSubmitting = false;
+            var response = await CommentService.CreateAsync(PostId, new CreateCommentDto
+            {
+                Text = text,
+                PostId = PostId,
+                Mark = DraftMark
+            });
+            if (!response.Success || response.Value is null)
+            {
+                _submitError = FailureMessage(response.StatusCode, response.ErrorMessage);
+                return;
+            }
+
+            _text = string.Empty;
+            await OnCommentAdded.InvokeAsync(response.Value);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
     }
 
-    private Task RequestAttachMarkAsync() =>
-        OnRequestAttachMark.HasDelegate ? OnRequestAttachMark.InvokeAsync() : Task.CompletedTask;
-
-    private Task RemoveAttachedMarkAsync() =>
-        OnRemoveAttachedMark.HasDelegate ? OnRemoveAttachedMark.InvokeAsync() : Task.CompletedTask;
+    private static string FailureMessage(HttpStatusCode? status, string? detail) =>
+        status == HttpStatusCode.Unauthorized
+            ? "Please sign in to add a comment."
+            : string.IsNullOrWhiteSpace(detail) ? "The connection dropped. Try again." : detail;
 }

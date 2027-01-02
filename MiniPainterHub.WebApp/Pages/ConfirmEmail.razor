@@ -5,56 +5,31 @@
 
 <PageTitle>Confirm email</PageTitle>
 
-<div class="page-shell">
-    <section class="surface-card auth-card mx-auto">
-        <SectionHeader Eyebrow="Account security"
-                       Title="Confirm your email"
-                       Description="Finish setting up your Roll &amp; Paint account."
-                       TitleTag="h1"
-                       TitleClass="auth-card__title"
-                       ClassName="section-heading section-heading--auth"
-                       SectionName="Email Confirmation" />
-
-        @if (_loading)
-        {
-            <div class="status-panel status-panel--info mt-4" role="status" data-testid="confirm-email-loading">
-                <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
-                <div><div class="status-panel__title">Confirming your email</div></div>
-            </div>
-        }
-        else if (_outcome == EmailConfirmationOutcome.Success)
-        {
-            <div class="status-panel status-panel--success mt-4" role="status" data-testid="confirm-email-success">
-                <div class="status-panel__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Email confirmed</div>
-                    <p class="status-panel__text mb-0">Your account is ready to use.</p>
-                </div>
-            </div>
-            <NavLink class="btn btn-primary w-100 mt-4" href="@LoginUrl">Sign in</NavLink>
-        }
-        else if (_outcome == EmailConfirmationOutcome.InvalidOrExpired)
-        {
-            <div class="status-panel status-panel--error mt-4" role="alert" data-testid="confirm-email-invalid">
-                <div class="status-panel__icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">This link is invalid or expired</div>
-                    <p class="status-panel__text mb-0">Request a fresh confirmation email and try again.</p>
-                </div>
-            </div>
-            <NavLink class="btn btn-primary w-100 mt-4" href="/resend-confirmation">Resend confirmation</NavLink>
-        }
-        else
-        {
-            <div class="status-panel status-panel--error mt-4" role="alert" data-testid="confirm-email-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Confirmation unavailable</div>
-                    <p class="status-panel__text mb-0">@ErrorMessage</p>
-                </div>
-            </div>
-        }
-    </section>
+<div class="account-page">
+    @if (_loading)
+    {
+        <LoadingShapes Part="email confirmation" TestId="confirm-email-loading" Rows="true" />
+    }
+    else if (_outcome == EmailConfirmationOutcome.Success)
+    {
+        <div data-testid="confirm-email-success">
+            <h1>Email confirmed</h1>
+            <p>Your account is ready.</p>
+            <a class="btn btn-primary" href="@LoginUrl">Sign in</a>
+        </div>
+    }
+    else if (_outcome == EmailConfirmationOutcome.InvalidOrExpired)
+    {
+        <div data-testid="confirm-email-invalid">
+            <h1>This link no longer works</h1>
+            <p>Ask for a new one. It takes a moment.</p>
+            <a class="btn btn-primary" href="/resend-confirmation">Send a new link</a>
+        </div>
+    }
+    else
+    {
+        <div role="alert" data-testid="confirm-email-error"><h1>That didn't work</h1>@ErrorMessage</div>
+    }
 </div>
 
 @code {

@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Moderator,Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Moderation Dashboard</PageTitle>
+<PageTitle>Look up a post or comment | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
+<div class="staff content-stack">
     <section class="page-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Moderator workspace</p>
-                <h1 class="page-hero__title">Moderation dashboard</h1>
-                <p class="page-hero__description">Review a post or comment by id, load a live preview, and apply hide or restore actions without leaving the moderation queue.</p>
+                <h1>Look up a post or comment</h1>
             </div>
 
             <div class="metric-grid">
@@ -34,7 +32,6 @@
         <section class="surface-card">
             <div class="surface-card__header">
                 <div>
-                    <p class="section-label">Post moderation</p>
                     <h2 class="surface-card__title">Review a post</h2>
                     <p class="surface-card__subtitle">Use the post id from the URL, preview the content, then apply the moderation action and note.</p>
                 </div>
@@ -73,7 +70,6 @@
                     <div class="surface-card" data-testid="mod-post-preview">
                         <div class="section-heading">
                             <div>
-                                <p class="section-label">Preview</p>
                                 <h3 class="section-heading__title h4 mb-0">@_postPreview.Title</h3>
                             </div>
                         </div>
@@ -130,7 +126,6 @@
         <section class="surface-card">
             <div class="surface-card__header">
                 <div>
-                    <p class="section-label">Comment moderation</p>
                     <h2 class="surface-card__title">Review a comment</h2>
                     <p class="surface-card__subtitle">Preview the comment in context, then choose the moderation action and resolution note.</p>
                 </div>
@@ -169,7 +164,6 @@
                     <div class="surface-card" data-testid="mod-comment-preview">
                         <div class="section-heading">
                             <div>
-                                <p class="section-label">Preview</p>
                                 <h3 class="section-heading__title h4 mb-0">Comment #@_commentId</h3>
                             </div>
                         </div>
@@ -217,7 +211,7 @@
                 }
 
                 <div class="page-toolbar">
-                    <button class="btn btn-primary" type="button" data-testid="mod-comment-submit" @onclick="SubmitCommentAsync" disabled="@_commentBusy">
+                    <button class="btn btn-outline-primary" type="button" data-testid="mod-comment-submit" @onclick="SubmitCommentAsync" disabled="@_commentBusy">
                         @(_commentBusy ? "Working..." : "Apply to comment")
                     </button>
                 </div>

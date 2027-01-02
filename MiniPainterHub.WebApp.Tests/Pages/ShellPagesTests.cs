@@ -1,14 +1,14 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MiniPainterHub.Common.DTOs;
 using MiniPainterHub.WebApp.Pages;
-using MiniPainterHub.WebApp.Pages.Posts;
 using MiniPainterHub.WebApp.Tests.Infrastructure;
 using Xunit;
 
@@ -21,77 +21,55 @@ public class ShellPagesTests : BunitContext
     {
         var cut = Render<About>();
 
-        cut.Markup.Should().Contain("A shared workbench.");
+        cut.FindAll(".page-hero__eyebrow").Should().BeEmpty();
         cut.Markup.Should().Contain("Miniature painting is better when the process is shared.");
-        cut.Markup.Should().Contain("Built around the craft");
+        cut.Find("header img").GetAttribute("src").Should().Be("images/painting-desk.jpg");
         cut.Markup.Should().Contain("What belongs here");
         cut.Markup.Should().Contain("Our community promise");
         cut.Markup.Should().Contain("Curiosity over gatekeeping");
         cut.Markup.Should().NotContain("Portfolio Update");
         cut.Markup.Should().NotContain("Build:");
-        cut.FindAll("a").Select(link => link.GetAttribute("href")).Should().Contain("/posts/all");
+        cut.Find("header a[href='/']").TextContent.Should().Be("See the latest posts");
         cut.FindAll("a").Select(link => link.GetAttribute("href")).Should().Contain("/posts/new");
     }
 
-    [Fact]
-    public void Home_RendersTopPostsSection()
+    [Theory]
+    [InlineData("/posts/top")]
+    [InlineData("/home")]
+    [InlineData("/posts/all")]
+    public void RetiredFeedRoute_ReplacesCurrentHistoryEntryWithFeed(string path)
     {
-        Services.AddSingleton<MiniPainterHub.WebApp.Services.Interfaces.IPostService>(
-            new StubPostService
-            {
-                GetTopPostsHandler = (_, _) => Task.FromResult<IEnumerable<PostSummaryDto>>(
-                    new[]
-                    {
-                        new PostSummaryDto
-                        {
-                            Id = 55,
-                            Title = "Featured dragon",
-                            ImageUrl = "/images/dragon.webp"
-                        }
-                    })
-            });
+        typeof(RetiredFeedRedirect).GetCustomAttributes<RouteAttribute>()
+            .Select(route => route.Template).Should().Contain(path);
+        var nav = Services.GetRequiredService<BunitNavigationManager>();
+        nav.NavigateTo(path);
 
-        var cut = Render<Home>();
+        Render<RetiredFeedRedirect>();
 
-        cut.WaitForAssertion(() =>
-        {
-            cut.Markup.Should().Contain("Discover the Community's Favourites");
-            cut.Markup.Should().Contain("Top Posts");
-            cut.Markup.Should().Contain("30 days");
-            cut.Markup.Should().Contain("Featured dragon");
-            cut.Markup.Should().Contain("Open ranked showcase");
-            cut.Find(".page-hero").ClassList.Should().Contain("page-hero--compact");
-            cut.Markup.Should().NotContain("same routes and data");
-        });
+        nav.Uri.Should().Be(nav.BaseUri);
+        nav.History.First().Options.ReplaceHistoryEntry.Should().BeTrue();
     }
 
-    [Fact]
-    public void TopPosts_RendersRankedShowcaseAndSlides()
+    [Theory]
+    [InlineData(false, "Join", "/register")]
+    [InlineData(true, "New post", "/posts/new")]
+    public void EmptyFeed_OffersOneActionForTheCurrentVisitor(bool signedIn, string text, string href)
     {
-        Services.AddSingleton<MiniPainterHub.WebApp.Services.Interfaces.IPostService>(
-            new StubPostService
-            {
-                GetTopPostsHandler = (_, _) => Task.FromResult<IEnumerable<PostSummaryDto>>(
-                    new[]
-                    {
-                        new PostSummaryDto
-                        {
-                            Id = 77,
-                            Title = "Golden knight",
-                            ImageUrl = "/images/golden-knight.webp"
-                        }
-                    })
-            });
+        var auth = this.AddAuthorization();
+        if (signedIn)
+        {
+            auth.SetAuthorized("painter");
+        }
+        this.AddPostStub();
 
-        var cut = Render<TopPosts>();
+        var cut = Render<MiniPainterHub.WebApp.Pages.Index>();
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Top posts");
-            cut.Markup.Should().Contain("Ranked community work");
-            cut.Markup.Should().Contain("Golden knight");
-            cut.Markup.Should().NotContain("Ways to keep exploring");
-            cut.Markup.Should().NotContain("Top Posts Route Coverage");
+            cut.Find(".empty-state__title").TextContent.Should().Be("No posts yet");
+            var link = cut.FindAll(".empty-state a").Should().ContainSingle().Subject;
+            link.TextContent.Should().Be(text);
+            link.GetAttribute("href").Should().Be(href);
         });
     }
 
@@ -129,57 +107,10 @@ public class ShellPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Latest Posts");
+            cut.Markup.Should().Contain("Latest posts");
             cut.Markup.Should().Contain("Latest post");
-            cut.Find(".page-hero").ClassList.Should().Contain("page-hero--compact");
-        });
-    }
-
-    [Fact]
-    public void AllPosts_AppliesDescendingCreatedAtOrdering()
-    {
-        this.AddAuthorization();
-        this.AddModerationStub();
-        this.AddPostStub(new StubPostService
-        {
-            GetAllHandler = (_, _) => Task.FromResult(new MiniPainterHub.WebApp.Services.Http.ApiResult<PagedResult<PostSummaryDto>>(
-                true,
-                System.Net.HttpStatusCode.OK,
-                new PagedResult<PostSummaryDto>
-                {
-                    Items = new[]
-                    {
-                        new PostSummaryDto
-                        {
-                            Id = 1,
-                            Title = "Older post",
-                            Snippet = "Older",
-                            AuthorId = "artist-1",
-                            AuthorName = "Artist One",
-                            CreatedAt = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc)
-                        },
-                        new PostSummaryDto
-                        {
-                            Id = 2,
-                            Title = "Newer post",
-                            Snippet = "Newer",
-                            AuthorId = "artist-2",
-                            AuthorName = "Artist Two",
-                            CreatedAt = new DateTime(2026, 3, 2, 12, 0, 0, DateTimeKind.Utc)
-                        }
-                    },
-                    PageNumber = 1,
-                    PageSize = 9,
-                    TotalCount = 2
-                }))
-        });
-
-        var cut = Render<AllPosts>();
-
-        cut.WaitForAssertion(() =>
-        {
-            cut.Markup.Should().Contain("Explore posts");
-            cut.FindAll(".post-card__title").Select(node => node.TextContent).Should().ContainInOrder("Newer post", "Older post");
+            cut.Find(".feed-heading h1").TextContent.Should().Be("Latest posts");
+            cut.FindAll(".page-hero__actions").Should().BeEmpty();
         });
     }
 }

@@ -3,7 +3,8 @@
 @inject ILikeService LikeService
 
 
-<button class="btn btn-sm btn-outline-secondary like-button"
+<button class="btn btn-outline-secondary like-button"
+        type="button" aria-pressed="@_state.UserHasLiked"
         data-testid="@ResolvedTestId"
         @onclick="ToggleLike"
         disabled="@_isLoading">
@@ -15,7 +16,7 @@
     {
         <i class="bi bi-heart"></i>
     }
-    <span class="ms-1" data-testid="@($"{ResolvedTestId}-count")">@_state.Count</span>
+    <span class="ms-1" data-testid="@($"{ResolvedTestId}-count")">@(_state.Count == 0 ? "Like" : _state.Count == 1 ? "1 like" : $"{_state.Count} likes")</span>
 </button>
 
 @if (!string.IsNullOrWhiteSpace(_error))

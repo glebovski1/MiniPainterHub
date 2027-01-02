@@ -14,6 +14,8 @@ namespace MiniPainterHub.Server.Entities
         public string? Techniques { get; set; }
         public string? Difficulty { get; set; }
         public string? TimeSpent { get; set; }
+        public string? FeedbackQuestion { get; set; }
+        public string? InspiredBy { get; set; }
         public string CreatedById { get; set; } = string.Empty;    // FK to ApplicationUser
         public DateTime CreatedUtc { get; set; }
         public DateTime UpdatedUtc { get; set; }

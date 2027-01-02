@@ -3,12 +3,10 @@
 <div class="support-thread" data-testid="support-thread">
     @if (Ticket.Messages.Count == 0)
     {
-        <EmptyState IconClass="bi bi-chat-square-text"
-                    Title="No messages yet"
+        <EmptyState Title="No messages yet"
                     Description="The conversation will appear here."
                     TitleTag="h3"
-                    TitleClass="empty-state__title h5"
-                    ClassName="empty-state empty-state--compact" />
+                    ClassName="empty-state--compact" />
     }
     else
     {

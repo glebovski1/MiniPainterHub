@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -29,6 +28,7 @@ public class MiscComponentTests : BunitContext
                 builder.AddMarkupContent(0, "<div class=\"metric-chip\">3 posts</div>");
             })));
 
+        cut.FindAll(".page-hero__eyebrow").Should().BeEmpty();
         cut.Find(".page-hero").Should().NotBeNull();
         cut.Find(".page-hero__header--with-actions").Should().NotBeNull();
         cut.Find(".page-hero__actions .btn").TextContent.Should().Contain("Create");
@@ -47,6 +47,7 @@ public class MiscComponentTests : BunitContext
                 builder.AddMarkupContent(0, "<a class=\"btn btn-outline-secondary\" href=\"/posts/all\">View all</a>");
             })));
 
+        cut.FindAll(".section-label").Should().BeEmpty();
         cut.Find(".section-heading__content").TextContent.Should().Contain("Latest work");
         cut.Find(".section-heading__actions .btn").TextContent.Should().Contain("View all");
     }
@@ -55,38 +56,13 @@ public class MiscComponentTests : BunitContext
     public void EmptyState_RendersConfiguredStructureAndTestId()
     {
         var cut = Render<EmptyState>(parameters => parameters
-            .Add(component => component.IconClass, "bi bi-brush")
             .Add(component => component.Title, "No work yet")
             .Add(component => component.Description, "Start with a first post.")
             .Add(component => component.TestId, "empty-work"));
 
         cut.Find("[data-testid='empty-work']").ClassList.Should().Contain("empty-state");
-        cut.Find(".empty-state__icon i").ClassList.Should().Contain("bi-brush");
+        cut.FindAll(".empty-state__icon, i").Should().BeEmpty();
         cut.Find(".empty-state__title").TextContent.Should().Be("No work yet");
-    }
-
-    [Fact]
-    public void ImageCarousel_WhenSlidesAreMissing_RendersEmptyState()
-    {
-        var cut = Render<ImageCarousel>();
-
-        cut.Markup.Should().Contain("No slides.");
-    }
-
-    [Fact]
-    public void ImageCarousel_WhenSingleSlide_RendersCaptionAndLinkTarget()
-    {
-        var cut = Render<ImageCarousel>(parameters => parameters
-            .Add(component => component.Slides, new List<ImageCarousel.Slide>
-            {
-                new("/images/post.webp", "/posts/42", "Spotlight")
-            })
-            .Add(component => component.OpenInNewTab, true));
-
-        cut.Find("img").GetAttribute("src").Should().Be("/images/post.webp");
-        cut.Find("img").GetAttribute("alt").Should().Be("Spotlight");
-        cut.Find("a").GetAttribute("target").Should().Be("_blank");
-        cut.Markup.Should().Contain("Spotlight");
     }
 
     [Fact]
@@ -105,24 +81,26 @@ public class MiscComponentTests : BunitContext
     }
 
     [Fact]
-    public void UserPanelOverlay_WhenAuthorized_RendersOffcanvasPanel()
+    public void PhoneTabs_UseSignInForVisitors()
     {
-        this.SetAuthenticatedUser("viewer-user", "viewer");
-        this.AddConversationStub();
+        this.AddAuthorization();
+        var cut = Render<MiniPainterHub.WebApp.Layout.PhoneTabs>();
 
-        var cut = Render<UserPanelOverlay>();
-
-        cut.Markup.Should().Contain("userPanelOffcanvas");
-        cut.Markup.Should().Contain("My panel");
+        cut.FindAll("a").Should().HaveCount(5);
+        cut.Find("a[href='/login']").TextContent.Should().Contain("Sign in");
+        cut.FindAll("a[href='/me']").Should().BeEmpty();
     }
 
     [Fact]
-    public void UserPanelOverlay_WhenAnonymous_DoesNotRenderOffcanvasPanel()
+    public void PhoneTabs_IncludeMeWhenSignedIn()
     {
-        this.AddAuthorization();
+        this.SetAuthenticatedUser("viewer-user", "viewer");
+        this.AddConversationStub();
+        this.AddProfileStub();
+        var cut = Render<MiniPainterHub.WebApp.Layout.PhoneTabs>();
 
-        var cut = Render<UserPanelOverlay>();
-
-        cut.Markup.Should().NotContain("userPanelOffcanvas");
+        cut.FindAll("a").Should().HaveCount(5);
+        cut.Find("a[href='/me']").TextContent.Should().Contain("Me");
+        cut.FindAll("a[href='/login']").Should().BeEmpty();
     }
 }
