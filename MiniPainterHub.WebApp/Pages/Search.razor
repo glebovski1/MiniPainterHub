@@ -270,7 +270,7 @@
         @<EmptyState Title="@($"Nothing matches \"{NormalizedQuery}\"")"
                      Description="Check the spelling, or try a tag, a painter's name or a project title."
                      TestId="@testId">
-            <NavLink class="btn btn-outline-primary" href="/search">Clear search</NavLink>
+            <a class="btn btn-primary" href="/search">Clear search</a>
         </EmptyState>;
 
     private async Task LoadAsync()

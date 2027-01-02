@@ -38,5 +38,7 @@ dd { font-weight: 700; margin: 0; }
     .cover { margin-inline: -16px; width: calc(100% + 32px); border-radius: 0; }
     .project-view-tabs { justify-self: stretch; }
     .project-view-tab, .project-actions > a { flex: 1; min-height: 44px; }
+    .project-actions > a { padding-inline: 8px; }
+    .project-actions > a:first-child { min-width: max-content; }
     .date { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 }

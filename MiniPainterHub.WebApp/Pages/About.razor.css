@@ -1,7 +1,7 @@
 header, .about-belief-grid, .about-value-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:48px; }
 header { align-items:center; padding:24px 0 48px; }
 img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:16px; }
-h1, .about-invitation h2 { font:400 clamp(38px,4.5vw,64px)/1.04 var(--font-display); }
+h1 { font: 800 clamp(1.625rem, 3.2vw, 3rem)/1.18 var(--font-ui); text-wrap: balance; }
 header p { font-size:18px; margin-block:20px; }
 .about-page > :not(header) { padding:40px 0; border-top:1px solid var(--border-soft); }
 h2 { font:800 24px/1.25 var(--font-ui); }
@@ -13,5 +13,5 @@ li { padding:4px 0 4px 24px; position:relative; }
 li::before { content:"✓"; position:absolute; left:0; color:var(--primary-700); }
 .about-invitation, .about-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
 .about-invitation { justify-content:space-between; }
-.about-invitation h2 { font-size:40px; }
+.about-invitation h2 { font: 400 40px/1.04 var(--font-display); }
 @media(max-width:800px) { header, .about-belief-grid, .about-value-grid { grid-template-columns:1fr; gap:16px; } }
