@@ -40,6 +40,24 @@ public class PostsControllerTests
     }
 
     [Fact]
+    public async Task GetAll_ReturnsNewestPostsFirst()
+    {
+        using var factory = new IntegrationTestApplicationFactory();
+        await factory.ResetDatabaseAsync();
+        await SeedUserAsync(factory, "post-user", "post-user");
+        var now = DateTime.UtcNow;
+        await SeedPostAsync(factory, 311, "post-user", "Base coat", "First layer", createdUtc: now.AddDays(-2));
+        await SeedPostAsync(factory, 310, "post-user", "Highlights", "Last layer", createdUtc: now);
+        await SeedPostAsync(factory, 312, "post-user", "Shading", "Middle layer", createdUtc: now.AddDays(-1));
+        using var client = factory.CreateClient();
+
+        var body = await client.GetFromJsonAsync<PagedResult<PostSummaryDto>>("/api/posts");
+
+        body.Should().NotBeNull();
+        body!.Items.Select(post => post.Id).Should().Equal(310, 312, 311);
+    }
+
+    [Fact]
     public async Task GetAll_WhenAnonymousRequestsHiddenPosts_ReturnsForbidden()
     {
         using var factory = new IntegrationTestApplicationFactory();

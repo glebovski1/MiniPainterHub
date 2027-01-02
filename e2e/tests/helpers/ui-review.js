@@ -836,28 +836,6 @@ const scenarioGroups = {
       authState: "seed-user",
       stateTags: ["community", "desktop", "populated"]
     });
-
-    await page.goto("/posts/all");
-    await capture(page, manifest, {
-      name: "community-archive-desktop",
-      group: "community",
-      viewport: VIEWPORTS.desktop,
-      authState: "seed-user",
-      stateTags: ["community", "desktop", "archive"]
-    });
-
-    await page.goto("/posts/top");
-    await page
-      .locator("[data-testid='top-posts-carousel'], [data-testid='top-posts-error']")
-      .first()
-      .waitFor({ state: "visible", timeout: 10_000 });
-    await capture(page, manifest, {
-      name: "community-top-posts-desktop",
-      group: "community",
-      viewport: VIEWPORTS.desktop,
-      authState: "seed-user",
-      stateTags: ["community", "desktop", "showcase"]
-    });
   },
 
   async projects({ page, request, manifest }) {

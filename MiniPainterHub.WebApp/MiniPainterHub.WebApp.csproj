@@ -46,9 +46,6 @@
                 <Content Update="wwwroot\JSHelpers\domHelpers.js">
                         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
                 </Content>
-                <Content Update="wwwroot\JSHelpers\carouselInterop.js">
-                        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-                </Content>
 	</ItemGroup>
 
 	<ItemGroup>

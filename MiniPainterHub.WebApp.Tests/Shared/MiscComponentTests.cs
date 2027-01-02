@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
@@ -63,30 +62,6 @@ public class MiscComponentTests : BunitContext
         cut.Find("[data-testid='empty-work']").ClassList.Should().Contain("empty-state");
         cut.Find(".empty-state__icon i").ClassList.Should().Contain("bi-brush");
         cut.Find(".empty-state__title").TextContent.Should().Be("No work yet");
-    }
-
-    [Fact]
-    public void ImageCarousel_WhenSlidesAreMissing_RendersEmptyState()
-    {
-        var cut = Render<ImageCarousel>();
-
-        cut.Markup.Should().Contain("No slides.");
-    }
-
-    [Fact]
-    public void ImageCarousel_WhenSingleSlide_RendersCaptionAndLinkTarget()
-    {
-        var cut = Render<ImageCarousel>(parameters => parameters
-            .Add(component => component.Slides, new List<ImageCarousel.Slide>
-            {
-                new("/images/post.webp", "/posts/42", "Spotlight")
-            })
-            .Add(component => component.OpenInNewTab, true));
-
-        cut.Find("img").GetAttribute("src").Should().Be("/images/post.webp");
-        cut.Find("img").GetAttribute("alt").Should().Be("Spotlight");
-        cut.Find("a").GetAttribute("target").Should().Be("_blank");
-        cut.Markup.Should().Contain("Spotlight");
     }
 
     [Fact]

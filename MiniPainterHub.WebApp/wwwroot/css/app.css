@@ -1791,51 +1791,6 @@ button.entity-row {
     font-size: 0.85rem;
 }
 
-.carousel-stage {
-    overflow: hidden;
-    border: 1px solid rgba(217, 208, 194, 0.92);
-    border-radius: var(--radius-lg);
-    background: rgba(255, 252, 247, 0.94);
-    box-shadow: var(--shadow-soft);
-}
-
-.carousel-stage .carousel-item {
-    background: linear-gradient(180deg, rgba(247, 242, 232, 0.8), rgba(255, 252, 247, 0.92));
-}
-
-.carousel-stage .carousel-caption {
-    left: var(--space-3);
-    right: var(--space-3);
-    bottom: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: linear-gradient(180deg, rgba(23, 33, 39, 0.08), rgba(23, 33, 39, 0.74));
-}
-
-.carousel-stage .carousel-caption h5 {
-    margin: 0;
-    color: #fff7ef;
-    font-family: var(--font-display);
-    font-size: clamp(1.375rem, 2vw, 2rem);
-    line-height: 1.2;
-}
-
-.carousel-stage .carousel-indicators {
-    margin-bottom: var(--space-2);
-}
-
-.carousel-stage .carousel-indicators [data-bs-target] {
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 999px;
-    border: 0;
-    background-color: rgba(255, 247, 239, 0.48);
-}
-
-.carousel-stage .carousel-indicators .active {
-    background-color: rgba(255, 247, 239, 0.96);
-}
-
 .filter-card {
     padding: var(--space-3);
 }

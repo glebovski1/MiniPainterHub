@@ -275,9 +275,6 @@ internal sealed class StubPostService : IPostService
     public Func<MultipartFormDataContent, Task<PostDto>> CreateWithImageHandler { get; set; } = _ =>
         Task.FromResult(new PostDto { Id = 43, Title = "Uploaded", Content = "Uploaded content", CreatedById = "stub-user" });
 
-    public Func<int, TimeSpan, Task<IEnumerable<PostSummaryDto>>> GetTopPostsHandler { get; set; } = (_, _) =>
-        Task.FromResult<IEnumerable<PostSummaryDto>>(Array.Empty<PostSummaryDto>());
-
     public StubPostService()
     {
         GetAllWithVisibilityHandler = (page, pageSize, _, _) => GetAllHandler(page, pageSize);
@@ -287,7 +284,6 @@ internal sealed class StubPostService : IPostService
         GetAllWithVisibilityHandler(page, pageSize, includeDeleted, deletedOnly);
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetByAuthorAsync(string userId, int page, int pageSize) => GetByAuthorHandler(userId, page, pageSize);
     public Task<ApiResult<PagedResult<PostSummaryDto>>> GetFollowingFeedAsync(int page, int pageSize) => GetFollowingFeedHandler(page, pageSize);
-    public Task<IEnumerable<PostSummaryDto>> GetTopPosts(int count, TimeSpan timeOffcet) => GetTopPostsHandler(count, timeOffcet);
     public Task<PostDto> GetByIdAsync(int id) => GetByIdHandler(id);
     public Task<PostDto> CreateAsync(CreatePostDto dto, string draftOwner) => CreateHandler(dto);
     public Task<PostDto> CreateWithImageAsync(MultipartFormDataContent content, string draftOwner) => CreateWithImageHandler(content);

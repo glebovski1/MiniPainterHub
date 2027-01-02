@@ -34,24 +34,6 @@ public class PostServiceQueryTests
         query.Should().Contain("deletedOnly=True");
     }
 
-    [Fact]
-    public async Task GetTopPosts_UsesDedicatedTopPostsEndpoint()
-    {
-        var handler = new CapturingHttpMessageHandler("""[]""");
-        var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://example.test/") };
-        var apiClient = new ApiClient(httpClient, new NoOpNotificationService());
-        var service = new PostService(apiClient);
-
-        await service.GetTopPosts(5, TimeSpan.FromDays(30));
-
-        handler.LastRequestUri.Should().NotBeNull();
-        handler.LastRequestUri!.AbsolutePath.Should().Be("/api/posts/top");
-        handler.LastRequestUri.Query.Should().Contain("count=5");
-        handler.LastRequestUri.Query.Should().Contain("lookbackDays=30");
-        handler.LastRequestUri.Query.Should().NotContain("pageSize=1000");
-        handler.LastRequestUri.Query.Should().NotContain("pagesize=1000");
-    }
-
     private sealed class CapturingHttpMessageHandler : HttpMessageHandler
     {
         private readonly string _responseJson;
