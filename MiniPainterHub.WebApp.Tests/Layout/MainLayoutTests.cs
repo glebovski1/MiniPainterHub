@@ -16,6 +16,8 @@ public class MainLayoutTests : BunitContext
         var auth = this.AddAuthorization();
         auth.SetNotAuthorized();
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddAdminStub();
         Services.AddSingleton(new UserPanelState());
         JSInterop.Mode = JSRuntimeMode.Loose;
 
@@ -30,6 +32,8 @@ public class MainLayoutTests : BunitContext
     {
         this.SetAuthenticatedUser("viewer-user", "viewer");
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddAdminStub();
         this.AddConversationStub();
         Services.AddSingleton(new UserPanelState());
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -51,12 +55,14 @@ public class MainLayoutTests : BunitContext
     }
 
     [Fact]
-    public void WhenAdminCollapsesDesktopPanel_KeepsAdminLinksInCollapsedSidebarMarkup()
+    public void WhenAdminCollapsesDesktopPanel_KeepsAdminLinksInAccountMenu()
     {
         var auth = this.AddAuthorization();
         auth.SetAuthorized("admin");
         auth.SetRoles("Admin");
         this.AddAuthStub();
+        this.AddProfileStub();
+        this.AddAdminStub();
         this.AddConversationStub();
         Services.AddSingleton(new UserPanelState());
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -65,9 +71,9 @@ public class MainLayoutTests : BunitContext
         var cut = Render<MainLayout>(parameters => parameters
             .Add(layout => layout.Body, builder => builder.AddMarkupContent(0, "<p>Admin body</p>")));
 
-        cut.Find("aside.dashboard-sidebar-column [data-testid='admin-nav-inbox']").Should().NotBeNull();
-        cut.Find("aside.dashboard-sidebar-column [data-testid='admin-nav-controls']").Should().NotBeNull();
-        cut.Find("aside.dashboard-sidebar-column [data-testid='admin-nav-dashboard']").Should().NotBeNull();
+        cut.Find(".account-links [data-testid='admin-nav-inbox']").Should().NotBeNull();
+        cut.Find(".account-links [data-testid='admin-nav-controls']").Should().NotBeNull();
+        cut.Find(".account-links [data-testid='admin-nav-dashboard']").Should().NotBeNull();
 
         state.ToggleDesktopCollapsed();
 
@@ -75,9 +81,9 @@ public class MainLayoutTests : BunitContext
         {
             var sidebar = cut.Find("aside.dashboard-sidebar-column");
             sidebar.ClassList.Should().Contain("is-collapsed");
-            sidebar.QuerySelectorAll("[data-testid='admin-nav-inbox']").Should().HaveCount(1);
-            sidebar.QuerySelectorAll("[data-testid='admin-nav-controls']").Should().HaveCount(1);
-            sidebar.QuerySelectorAll("[data-testid='admin-nav-dashboard']").Should().HaveCount(1);
+            sidebar.QuerySelectorAll("[data-testid='admin-nav-inbox']").Should().BeEmpty();
+            sidebar.QuerySelectorAll("[data-testid='admin-nav-controls']").Should().BeEmpty();
+            sidebar.QuerySelectorAll("[data-testid='admin-nav-dashboard']").Should().BeEmpty();
             sidebar.HasAttribute("inert").Should().BeTrue();
         });
     }

@@ -314,7 +314,7 @@ async function authenticateViaApi(page, request, userName, password) {
   await page.reload();
   await expect.poll(async () => page.evaluate(() => localStorage.getItem("authToken"))).toBeTruthy();
 
-  const logoutLink = page.getByTestId("nav-logout");
+  const logoutLink = page.getByTestId("nav-account");
   if (!(await logoutLink.isVisible().catch(() => false))) {
     const navToggle = page.getByRole("button", { name: /toggle navigation/i });
     if (await navToggle.isVisible().catch(() => false)) {
@@ -393,13 +393,13 @@ async function capture(page, manifest, options) {
 async function setDesktopPanelCollapsed(page, collapsed) {
   await page.goto("/");
   await settle(page, 600);
-  const toggle = page.locator('button[aria-label="Toggle desktop panel"]');
-  await expect(toggle).toBeVisible();
-  const label = await toggle.textContent();
-  const currentlyCollapsed = (label || "").includes("Show panel");
-
-  if (currentlyCollapsed !== collapsed) {
-    await clickReliably(toggle);
+  const hide = page.getByRole("button", { name: "Hide workbench" });
+  const show = page.getByRole("button", { name: "Show workbench" });
+  await expect(hide.or(show)).toBeVisible();
+  const target = collapsed ? hide : show;
+  if (await target.isVisible()) {
+    await clickReliably(target);
+    await expect(collapsed ? show : hide).toBeVisible();
     await settle(page, 500);
   }
 }

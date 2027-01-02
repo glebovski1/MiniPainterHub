@@ -240,7 +240,7 @@ function renderExpectationFor(route) {
       const app = document.querySelector("#app");
       const text = app?.textContent || "";
       return !app?.querySelector(".loading-progress-shell")
-        && text.includes("Latest community posts")
+        && text.includes("Latest posts")
         && Boolean(document.querySelector(".post-card"));
     };
   }
@@ -572,7 +572,7 @@ async function measureViewer(browser, token) {
       localStorage.setItem("authToken", authToken);
     }, token);
     await page.reload({ waitUntil: "domcontentloaded", timeout: 60_000 });
-    await page.getByTestId("nav-logout").waitFor({ state: "visible", timeout: 30_000 });
+    await page.getByTestId("nav-account").waitFor({ state: "visible", timeout: 30_000 });
     const viewerPost = await createRichViewerPost(page, context.request, "runtime", { extraPlainCommentsCount: 2 });
     const viewerRoute = `/posts/${viewerPost.postId}`;
     await navigateAndMeasure(page, viewerRoute, "viewer-source");

@@ -1,0 +1,44 @@
+.account-tools, .account-name, .message-link, .picture {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.account-tools { white-space: nowrap; }
+.account-tools .dashboard-create-btn { width: auto; margin: 0; }
+.message-link, .picture {
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--ink-900);
+    position: relative;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.message-link { border: 1px solid var(--border-soft); border-radius: 8px; background: var(--surface); }
+.count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    font-size: 12px;
+    border-radius: 20px;
+    padding: 1px 6px;
+    background: var(--clay-text);
+    color: white;
+    font-weight: 800;
+}
+
+.dropdown-menu {
+    width: 282px;
+    max-height: calc(100dvh - var(--app-header-bottom, 80px) - 12px);
+    overflow: auto;
+    padding: 0;
+    background: var(--surface);
+    border-radius: 14px;
+    box-shadow: var(--shadow-raised);
+}
+
+.account-name { padding: 16px 20px; font-weight: 800; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--border-soft); }

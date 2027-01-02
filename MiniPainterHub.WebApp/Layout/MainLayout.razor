@@ -8,7 +8,7 @@
 <div class="app-layout @(IsPostDetail ? "app-layout--post" : null)">
     <header id="appHeader" class="app-header sticky-top">
         <div class="page-shell page-shell--wide">
-            <NavMenu ShowWorkbench="@(!IsPostComposer && !IsPostDetail)" />
+            <NavMenu ShowWorkbench="@(!IsPostComposer)" />
         </div>
     </header>
 
@@ -17,7 +17,7 @@
     <main class="app-main">
         <div class="page-shell page-shell--wide">
             <div class="dashboard-main d-flex align-items-start @(UserPanel.IsDesktopCollapsed ? "sidebar-collapsed" : string.Empty)">
-                @if (!IsPostComposer && !IsPostDetail)
+                @if (HasWorkbench)
                 {
                     <AuthorizeView>
                         <Authorized>
@@ -25,15 +25,29 @@
                                    aria-hidden="@DesktopPanelAriaHidden"
                                    inert="@DesktopPanelInert">
                                 <div class="dashboard-sidebar-shell">
-                                    <UserPanelContent ShowPanelTitle="true" />
+                                    <Workbench @key="@Nav.Uri" />
                                 </div>
                             </aside>
                         </Authorized>
+                        <NotAuthorized>
+                            @if (IsFeed)
+                            {
+                                <div class="dashboard-sidebar-column d-none d-lg-block"><VisitorWelcome /></div>
+                            }
+                        </NotAuthorized>
                     </AuthorizeView>
                 }
 
                 <section class="dashboard-content flex-grow-1">
                     <div class="dashboard-content-shell">
+                        @if (HasWorkbench && UserPanel.IsDesktopCollapsed)
+                        {
+                            <AuthorizeView>
+                                <button type="button" class="btn btn-outline-secondary d-none d-lg-inline-flex align-self-start" @onclick="UserPanel.ToggleDesktopCollapsed">
+                                    <i class="bi bi-layout-sidebar-inset-reverse" aria-hidden="true"></i> Show workbench
+                                </button>
+                            </AuthorizeView>
+                        }
                         @Body
                     </div>
                 </section>
@@ -77,6 +91,10 @@
         _seoUpdatePending = true;
         _ = InvokeAsync(StateHasChanged);
     }
+
+    private string Path => new Uri(Nav.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant();
+    private bool IsFeed => Path is "" or "/feed/following";
+    private bool HasWorkbench => IsFeed || Path is "/search" or "/projects" or "/projects/mine" or "/posts/mine" or "/guides" or "/news";
 
     private bool IsPostDetail => new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
         is ["posts", var id] && int.TryParse(id, out _);

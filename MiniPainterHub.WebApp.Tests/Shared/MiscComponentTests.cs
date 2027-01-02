@@ -87,7 +87,7 @@ public class MiscComponentTests : BunitContext
         var cut = Render<UserPanelOverlay>();
 
         cut.Markup.Should().Contain("userPanelOffcanvas");
-        cut.Markup.Should().Contain("My panel");
+        cut.Markup.Should().Contain("Your workbench");
     }
 
     [Fact]

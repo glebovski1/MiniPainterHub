@@ -5,39 +5,11 @@
 @inject IPostService PostService
 @inject IFollowService Follows
 
-<PageTitle>Following feed</PageTitle>
+<PageTitle>Latest posts | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Your circle"
-              Title="Following feed"
-              Description="Catch the newest posts from painters you already follow, with the broader account controls kept in the left personal hub."
-              FrameName="Following Feed Header">
-        <Metrics>
-            <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Scope</span>
-                    <strong class="metric-chip__value">Painters you follow</strong>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Updates</span>
-                    <strong class="metric-chip__value">Newest first</strong>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Controls</span>
-                    <strong class="metric-chip__value">Studio hub</strong>
-                </div>
-            </div>
-        </Metrics>
-    </PageHero>
-
-    <section class="surface-card">
-        <div class="section-heading">
-            <div>
-                <p class="section-label">Filtered feed</p>
-                <h2 class="section-heading__title">Posts from painters you follow</h2>
-                <p class="section-heading__subtitle">Stay current with the painters you care about most.</p>
-            </div>
-        </div>
+<div class="content-stack">
+    <FeedHeading />
+    <section class="feed-surface">
         <CardList LoadPostsHandler="LoadPosts">
             <EmptyContent>
                 @if (_followsPainters)

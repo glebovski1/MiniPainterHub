@@ -39,7 +39,7 @@ async function loginAsSeedUser(page, request) {
     localStorage.setItem("authToken", token);
   }, payload.token);
   await page.reload();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 }
 
 async function waitForDecodedViewerImage(page) {

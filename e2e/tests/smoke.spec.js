@@ -313,7 +313,7 @@ async function loginAsSeedUser(page, loginUrl = "/login") {
   await page.getByTestId("login-username").fill("user");
   await page.getByTestId("login-password").fill(USER_PASSWORD);
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 }
 
 async function loginAsAdmin(page) {
@@ -321,7 +321,7 @@ async function loginAsAdmin(page) {
   await page.getByTestId("login-username").fill("admin");
   await page.getByTestId("login-password").fill(ADMIN_PASSWORD);
   await page.getByTestId("login-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 }
 
 async function loginViaApi(request, userName, password) {
@@ -505,13 +505,14 @@ test("new and returning Google user completes the full fake-provider flow", asyn
     throw new Error(`External registration failed with HTTP ${registrationResponse.status()}: ${responseBody}`);
   }
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/api/auth/google/start?returnUrl=https%3A%2F%2Fevil.example%2Fphish");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("new and returning Discord user completes the full fake-provider flow", async ({ page }) => {
@@ -525,12 +526,13 @@ test("new and returning Discord user completes the full fake-provider flow", asy
   await page.getByTestId("external-registration-username").fill("discordpainter");
   await page.getByTestId("external-registration-submit").click();
   await expect(page).toHaveURL(/\/profile$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/discord/start?returnUrl=https%3A%2F%2Fevil.example%2Fphish");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Discord rejects identities without a verified usable email", async ({ page }) => {
@@ -559,10 +561,11 @@ test("Google email conflict never merges and can be linked after password sign-i
   await expect(page).toHaveURL(/\/account\/sign-in-methods\?linked=true&provider=Google$/);
   await expect(page.getByTestId("google-link-success")).toContainText("Google is connected");
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/google/start?fake=conflict");
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Google and Discord can be linked to the same password account", async ({ page }) => {
@@ -588,7 +591,7 @@ test("Google-only user can set a password, disconnect Google, and retain local a
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await page.getByTestId("external-registration-username").fill("googleonly");
   await page.getByTestId("external-registration-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
   await page.goto("/account/sign-in-methods");
   await expect(page.getByTestId("google-disconnect-blocked")).toBeVisible();
@@ -601,6 +604,7 @@ test("Google-only user can set a password, disconnect Google, and retain local a
   await page.getByTestId("disconnect-google-confirm").click();
   await expect(page.getByTestId("sign-in-methods-status")).toContainText("Google was disconnected");
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto("/api/auth/google/start");
   await expect(page.getByTestId("external-auth-result-title")).toContainText("Sign in before connecting Google");
@@ -610,7 +614,7 @@ test("Google-only user can set a password, disconnect Google, and retain local a
   await page.getByTestId("login-password").fill("GoogleLocal123!");
   await page.getByTestId("login-submit").click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 });
 
 test("Google callback exposes cancellation and expiry without changing authentication", async ({ page }) => {
@@ -664,7 +668,7 @@ test("a suspended Google account cannot create a new application session", async
   await expect(page).toHaveURL(/\/auth\/external\/complete-registration$/);
   await page.getByTestId("external-registration-username").fill("suspendedgoogle");
   await page.getByTestId("external-registration-submit").click();
-  await expect(page.getByTestId("nav-logout")).toBeVisible();
+  await expect(page.getByTestId("nav-account")).toBeVisible();
 
   const googleToken = await page.evaluate(() => localStorage.getItem("authToken"));
   const googleClaims = JSON.parse(Buffer.from(googleToken.split(".")[1], "base64url").toString("utf8"));
@@ -680,6 +684,7 @@ test("a suspended Google account cannot create a new application session", async
     },
   );
 
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await page.goto(`/api/auth/google/start?${fakeIdentity}`);
   await expect(page.getByTestId("external-auth-result-title")).toContainText("cannot sign in right now");
@@ -907,6 +912,7 @@ test("composer drafts stay with their author across sign-out and tab switches", 
     localStorage.getItem("unrelated"),
   ])).toEqual([null, null, "keep"]);
   await edit("/projects/new", project, "", "First painter project");
+  await page.getByTestId("nav-account").click();
   await page.getByTestId("nav-logout").click();
   await expect(page).toHaveURL(/\/login$/);
   await loginAsAdmin(page);

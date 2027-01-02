@@ -23,22 +23,13 @@
                 <AuthorizeView>
                     <Authorized>
                         <button type="button"
-                                class="btn btn-sm btn-outline-secondary atelier-nav__utility d-none d-lg-inline-flex"
-                                @onclick="ToggleDesktopPanel"
-                                aria-label="Toggle desktop panel"
-                                aria-pressed="@UserPanel.IsDesktopCollapsed">
-                            <i class="bi @(UserPanel.IsDesktopCollapsed ? "bi-layout-sidebar-inset-reverse" : "bi-layout-sidebar-inset")" aria-hidden="true"></i>
-                            <span>@(UserPanel.IsDesktopCollapsed ? "Show panel" : "Hide panel")</span>
-                        </button>
-
-                        <button type="button"
                                 class="btn btn-sm btn-outline-secondary atelier-nav__utility d-inline-flex d-lg-none"
                                 data-bs-toggle="offcanvas"
                                 data-bs-target="#userPanelOffcanvas"
                                 aria-controls="userPanelOffcanvas"
                                 aria-label="Toggle personal panel">
                             <i class="bi bi-person-badge" aria-hidden="true"></i>
-                            <span>Studio hub</span>
+                            <span>Your workbench</span>
                         </button>
                     </Authorized>
                 </AuthorizeView>
@@ -143,10 +134,11 @@
         <ul class="navbar-nav atelier-nav__session ms-auto mb-2 mb-xl-0">
             <AuthorizeView>
                 <Authorized>
-                    <li class="nav-item">
-                        <button type="button" class="btn btn-link nav-link atelier-nav__logout" data-testid="nav-logout" @onclick="Logout">
+                    <li class="nav-item d-none d-lg-block"><AccountMenu OnLogout="Logout" ShowNewPost="@ShowWorkbench" /></li>
+                    <li class="nav-item d-lg-none">
+                        <button type="button" class="btn btn-link nav-link atelier-nav__logout" @onclick="Logout">
                             <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-                            <span>Logout</span>
+                            <span>Sign out</span>
                         </button>
                     </li>
                 </Authorized>
@@ -154,13 +146,13 @@
                     <li class="nav-item">
                         <NavLink class="nav-link atelier-nav__link" href="/login" data-testid="nav-login" @onclick="CloseNavigationAsync">
                             <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
-                            <span>Login</span>
+                            <span>Sign in</span>
                         </NavLink>
                     </li>
                     <li class="nav-item">
                         <NavLink class="nav-link atelier-nav__link atelier-nav__register" href="/register" @onclick="CloseNavigationAsync">
                             <i class="bi bi-person-plus" aria-hidden="true"></i>
-                            <span>Register</span>
+                            <span>Join</span>
                         </NavLink>
                     </li>
                 </NotAuthorized>
@@ -171,11 +163,6 @@
 
 @code {
     [Parameter] public bool ShowWorkbench { get; set; } = true;
-
-    private void ToggleDesktopPanel()
-    {
-        UserPanel.ToggleDesktopCollapsed();
-    }
 
     private async Task CloseNavigationAsync()
     {

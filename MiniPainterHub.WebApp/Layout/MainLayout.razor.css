@@ -98,8 +98,8 @@
 
 .dashboard-sidebar-shell {
     width: 18rem;
-    min-height: calc(100vh - 7.8rem);
-    border-radius: var(--radius-lg);
+
+    border-radius: var(--radius-md);
     overflow: hidden;
     transition: transform 220ms ease, opacity 180ms ease;
 }
