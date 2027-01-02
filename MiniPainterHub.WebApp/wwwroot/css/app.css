@@ -1927,3 +1927,17 @@ button.entity-row {
 .reading-list a:not(.btn) { text-decoration:none; color:var(--ink-900); }
 .reading-list a:hover h2 { text-decoration:underline; }
 .reading-back { display:inline-flex; gap:8px; align-items:center; min-height:44px; font-weight:800; text-decoration:none; }
+
+.account-page { width:min(400px,100%); margin:clamp(6px,3vw,48px) auto; overflow-wrap:anywhere; }
+.account-page h1, .help-page h1 { font:400 clamp(36px,5vw,48px)/1.04 var(--font-display); margin:0 0 16px; }
+.account-page form { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
+.account-page .status-panel { margin:0; }
+.account-page .form-label { display:block; margin-bottom:6px; }
+.account-page small { display:block; font-weight:500; font-size:14px; color:var(--ink-soft); margin:4px 0 8px; }
+.account-page a { font-weight:800; }
+.account-page .form-control { min-height:48px; }
+.account-page .btn { min-height:48px; }
+.account-links { margin-top:24px; font-size:15px; line-height:1.8; }
+@media(max-width:991.98px) {
+    .app-layout:has(.account-page) .atelier-nav > :not(.atelier-nav__bar) { display:none; }
+}

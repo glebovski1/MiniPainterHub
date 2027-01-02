@@ -13,6 +13,8 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 
 public class RegistrationTests : BunitContext
 {
+    public RegistrationTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+
     [Fact]
     public void RendersRegistrationForm()
     {
@@ -23,7 +25,7 @@ public class RegistrationTests : BunitContext
         cut.Find("#reg-username").Should().NotBeNull();
         cut.Find("#reg-email").Should().NotBeNull();
         cut.Find("#reg-password").Should().NotBeNull();
-        cut.Find("button[type='submit']").TextContent.Should().Contain("Create Account");
+        cut.Find("button[type='submit']").TextContent.Should().Contain("Join");
     }
 
     [Fact]
@@ -156,7 +158,7 @@ public class RegistrationTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='register-confirmation-pending']").TextContent.Should().Contain("Account created");
+            cut.Find("[data-testid='register-confirmation-pending']").TextContent.Should().Contain("Your account is ready");
             cut.Markup.Should().Contain("/resend-confirmation");
         });
     }

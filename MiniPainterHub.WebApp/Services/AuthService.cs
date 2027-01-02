@@ -65,6 +65,7 @@ namespace MiniPainterHub.WebApp.Services
                 return result.StatusCode switch
                 {
                     HttpStatusCode.BadRequest => RegistrationOutcome.ValidationFailure,
+                    HttpStatusCode.Forbidden => RegistrationOutcome.Paused,
                     HttpStatusCode.TooManyRequests => RegistrationOutcome.RateLimited,
                     _ => RegistrationOutcome.Unavailable
                 };

@@ -13,6 +13,8 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 
 public class ExternalAuthenticationPagesTests : BunitContext
 {
+    public ExternalAuthenticationPagesTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+
     [Fact]
     public void Callback_WhenRegistrationIsRequired_PreservesFlowInMemoryAndNavigates()
     {
@@ -51,8 +53,8 @@ public class ExternalAuthenticationPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("Sign in before connecting Google");
-            cut.Find("[data-testid='external-auth-result-message']").TextContent.Should().Contain("never merged automatically");
+            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("You already have an account");
+            cut.Find("[data-testid='external-auth-result-message']").TextContent.Should().Contain("Then connect Google under Sign-in methods.");
         });
     }
 
@@ -71,8 +73,8 @@ public class ExternalAuthenticationPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("connecting Discord");
-            cut.Find("[data-testid='external-auth-result-message']").TextContent.Should().Contain("verified Discord email");
+            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("You already have an account");
+            cut.Find("[data-testid='external-auth-result-message']").TextContent.Should().Contain("Then connect Discord");
         });
     }
 
@@ -96,7 +98,7 @@ public class ExternalAuthenticationPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("Discord could not verify");
+            cut.Find("[data-testid='external-auth-result-title']").TextContent.Should().Contain("You're not signed in yet");
             exchangeCalls.Should().Be(0);
         });
     }
@@ -150,7 +152,7 @@ public class ExternalAuthenticationPagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Find("[data-testid='set-password-form']").Should().NotBeNull();
-            cut.Find("[data-testid='google-disconnect-blocked']").TextContent.Should().Contain("only sign-in method");
+            cut.Find("[data-testid='google-disconnect-blocked']").TextContent.Should().Contain("only way to sign in");
             cut.FindAll("[data-testid='disconnect-google']").Should().BeEmpty();
         });
     }
@@ -180,7 +182,7 @@ public class ExternalAuthenticationPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='sign-in-methods-status']").TextContent.Should().Contain("Google was disconnected");
+            cut.Find("[data-testid='sign-in-methods-status']").TextContent.Should().Contain("Google is disconnected");
             cut.Markup.Should().Contain("Not connected");
         });
     }
@@ -205,7 +207,7 @@ public class ExternalAuthenticationPagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='discord-disconnect-blocked']").TextContent.Should().Contain("only sign-in method");
+            cut.Find("[data-testid='discord-disconnect-blocked']").TextContent.Should().Contain("only way to sign in");
             cut.FindAll("[data-testid='disconnect-discord']").Should().BeEmpty();
         });
     }
@@ -236,7 +238,7 @@ public class ExternalAuthenticationPagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             disconnectedProvider.Should().Be(ExternalAuthProviderNames.Discord);
-            cut.Find("[data-testid='sign-in-methods-status']").TextContent.Should().Contain("Discord was disconnected");
+            cut.Find("[data-testid='sign-in-methods-status']").TextContent.Should().Contain("Discord is disconnected");
         });
     }
 

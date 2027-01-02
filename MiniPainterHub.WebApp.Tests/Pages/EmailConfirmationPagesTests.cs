@@ -60,6 +60,6 @@ public class EmailConfirmationPagesTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         cut.WaitForAssertion(() =>
-            cut.Find("[data-testid='resend-confirmation-success']").TextContent.Should().Contain("If an unconfirmed account matches"));
+            cut.Find("[data-testid='resend-confirmation-success']").TextContent.Should().Contain("If that address has an account waiting"));
     }
 }
