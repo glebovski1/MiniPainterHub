@@ -811,8 +811,7 @@ test("seeded post with image and tags renders on feed and details", async ({ pag
   await expect(weatheringCard).toBeVisible();
   await expect(seededCard.getByTestId("post-card-image")).toBeVisible();
   await expect(seededCard.getByTestId("post-card-image")).toHaveAttribute("alt", /Seeded: glazing check by /);
-  await expect(seededCard.getByTestId("post-card-tags")).toContainText("#glazing");
-  await expect(seededCard.getByTestId("post-card-tags")).toContainText("#nmm");
+  await expect(seededCard.getByTestId("post-card-tags")).toHaveCount(0);
   await expect(weatheringCard.getByTestId("post-card-image")).toBeVisible();
   await expect(weatheringCard.getByTestId("post-card-image")).toHaveAttribute("alt", /Seeded: weathering notes by /);
   const seededImageSource = await seededCard.getByTestId("post-card-image").getAttribute("src");
@@ -821,8 +820,7 @@ test("seeded post with image and tags renders on feed and details", async ({ pag
   const firstCardBox = await page.locator(".post-card").first().boundingBox();
   expect(firstCardBox).toBeTruthy();
   expect(firstCardBox.y).toBeLessThanOrEqual(430);
-  await expect(weatheringCard.getByTestId("post-card-tags")).toContainText("#weathering");
-  await expect(weatheringCard.getByTestId("post-card-tags")).toContainText("#battle-damage");
+  await expect(weatheringCard.getByTestId("post-card-tags")).toHaveCount(0);
 
   await seededCard.getByRole("link", { name: "Seeded: glazing check", exact: true }).click();
 
@@ -1027,8 +1025,7 @@ test("create post with image and tags renders on details and latest feed", async
   const createdCard = page.locator(".post-card", { hasText: title }).first();
   await expect(createdCard).toBeVisible();
   await expect(createdCard.getByTestId("post-card-image")).toBeVisible();
-  await expect(createdCard.getByTestId("post-card-tags")).toContainText("#glazing");
-  await expect(createdCard.getByTestId("post-card-tags")).toContainText("#showcase");
+  await expect(createdCard.getByTestId("post-card-tags")).toHaveCount(0);
 });
 
 test("comment and like flow works on post details", async ({ page }) => {

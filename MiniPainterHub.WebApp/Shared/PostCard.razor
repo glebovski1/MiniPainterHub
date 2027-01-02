@@ -3,103 +3,71 @@
 @inject NavigationManager Navigation
 @inject MiniPainterHub.WebApp.Services.Interfaces.IModerationService ModerationService
 
-<article class="@CardCssClass">
+<article class="post-card @(!HasImage ? "post-card--text-only" : null) @(Post.IsDeleted ? "post-card--hidden" : null)">
     @if (HasImage)
     {
-        <NavLink class="text-decoration-none post-card__media-link" href="@($"/posts/{Post.Id}")">
-            <img src="@DisplayImageUrl"
-                 class="card-img-top post-card__image"
-                 data-testid="post-card-image"
-                 alt="@ImageAltText"
-                 @onerror="HandleImageError"
-                 loading="@ImageLoading"
-                 fetchpriority="@ImageFetchPriority"
-                 decoding="async" />
-        </NavLink>
-    }
-    <div class="post-card__body">
-        <div class="post-card__meta-row">
-            <NavLink class="post-card__author-link" href="@($"/users/{Post.AuthorId}")">@Post.AuthorName</NavLink>
-            <span>@Post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</span>
-        </div>
-
-        <div class="post-card__title-row">
-            <NavLink class="post-card__title-link" href="@($"/posts/{Post.Id}")">
-                <h2 class="post-card__title">@Post.Title</h2>
-            </NavLink>
-            <AuthorizeView Roles="Moderator,Admin">
-                <Authorized>
-                    <span class="post-card__id-badge" data-testid="post-id-badge">#@Post.Id</span>
-                </Authorized>
-            </AuthorizeView>
-        </div>
-
-        <NavLink class="post-card__snippet-link" href="@($"/posts/{Post.Id}")">
-            <p class="post-card__snippet">@Post.Snippet</p>
-        </NavLink>
-
-        @if (HasRecipeSummary)
-        {
-            <div class="post-card__recipe" data-testid="post-card-recipe">
-                @if (!string.IsNullOrWhiteSpace(Post.MiniatureName))
-                {
-                    <span><i class="bi bi-brush" aria-hidden="true"></i>@Post.MiniatureName</span>
-                }
-                @if (!string.IsNullOrWhiteSpace(Post.Difficulty))
-                {
-                    <span><i class="bi bi-speedometer2" aria-hidden="true"></i>@Post.Difficulty</span>
-                }
-                @if (!string.IsNullOrWhiteSpace(Post.Techniques))
-                {
-                    <span><i class="bi bi-palette2" aria-hidden="true"></i>@Post.Techniques</span>
-                }
-            </div>
-        }
-
-        @if (Post.Project is { IsPublic: true } project)
-        {
-            <NavLink class="post-card__project-link"
-                     href="@($"/projects/{project.Id}")"
-                     data-testid="post-card-project-link">
-                <i class="bi bi-images" aria-hidden="true"></i>
-                <span>Part of @project.Title</span>
-            </NavLink>
-        }
-
-        <TagBadgeList Tags="Post.Tags" TestId="post-card-tags" />
-
-        @if (Post.IsDeleted)
-        {
-            <span class="post-card__status-badge" data-testid="post-hidden-badge">Hidden</span>
-        }
-    </div>
-
-    <div class="post-card__footer mt-auto">
-        <div class="post-card__footer-meta">
-            @if (Post.CommentCount > 0 || Post.LikeCount > 0)
+        <a class="post-card__media-link" href="@PostUrl" style="@PhotoShape">
+            @if (_failed)
             {
-                <div class="mini-stat-bar">
-                    @if (Post.CommentCount > 0)
-                    {
-                        <span class="mini-stat"><i class="bi bi-chat-left-text" aria-hidden="true"></i> @Post.CommentCount</span>
-                    }
-                    @if (Post.LikeCount > 0)
-                    {
-                        <span class="mini-stat"><i class="bi bi-heart" aria-hidden="true"></i> @Post.LikeCount</span>
-                    }
-                </div>
+                <span><i class="bi bi-image" aria-hidden="true"></i> The photo didn't load</span>
             }
-            <NavLink class="post-card__open" href="@($"/posts/{Post.Id}")">
-                <span>Open post</span>
-                <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
-            </NavLink>
+            else
+            {
+                <img src="@DisplayImageUrl" class="post-card__image" data-testid="post-card-image"
+                     alt="@ImageAltText" @onerror="HandleImageError" loading="@ImageLoading"
+                     fetchpriority="@ImageFetchPriority" decoding="async" />
+            }
+        </a>
+    }
+    else
+    {
+        <strong class="note-label">Note</strong>
+        <a class="note-text" href="@PostUrl">@FirstSentence</a>
+    }
+    <a class="post-card__title-link" href="@PostUrl"><h2 class="post-card__title">@Post.Title</h2></a>
+    @if (HasImage && !string.IsNullOrWhiteSpace(Post.Snippet))
+    {
+        <a class="post-card__snippet-link" href="@PostUrl"><p class="post-card__snippet">@Post.Snippet</p></a>
+    }
+    @if (HasImage && !string.IsNullOrWhiteSpace(Post.Techniques))
+    {
+        <div class="post-card__recipe" data-testid="post-card-recipe">
+            <i class="bi bi-brush" aria-hidden="true"></i> Recipe: @Post.Techniques
         </div>
+    }
+    @if (Post.Project is { IsPublic: true } project)
+    {
+        <a class="post-card__project-link" href="@($"/projects/{project.Id}")" data-testid="post-card-project-link">
+            <i class="bi bi-images" aria-hidden="true"></i> Part of @project.Title
+        </a>
+    }
+    @if (!HasImage && Post.Tags.Count > 0)
+    {
+        <div class="note-tags">
+            <TagBadgeList Tags="@Post.Tags.Take(3).ToList()" TestId="post-card-tags" />
+            @if (Post.Tags.Count > 3)
+            {
+                <a href="@PostUrl">+@(Post.Tags.Count - 3) more</a>
+            }
+        </div>
+    }
+    <div class="post-card__footer">
+        <a class="post-card__author-link" href="@($"/users/{Post.AuthorId}")">
+            <UserAvatar Name="@Post.AuthorName" ImageUrl="@Post.AuthorAvatarUrl" Size="28" /> @Post.AuthorName
+        </a>
+        <span>@Post.CreatedAt.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture)</span>
+        @if (Post.CommentCount > 0)
+        {
+            <a class="ms-auto" href="@($"{PostUrl}#comments")">@Post.CommentCount @(Post.CommentCount == 1 ? "comment" : "comments")</a>
+        }
     </div>
-
     <AuthorizeView Roles="Moderator,Admin">
         <Authorized>
             <div class="post-card__moderation">
                 <div class="post-card__moderation-actions">
+                    <span data-testid="post-id-badge">#@Post.Id@if (Post.IsDeleted)
+                        {<span data-testid="post-hidden-badge">, hidden from everyone else</span>}
+                    </span>
                     @if (Post.IsDeleted)
                     {
                         <button class="btn btn-outline-secondary btn-sm"
@@ -145,16 +113,34 @@
     private string? _moderationError;
     private string? _moderationResult;
     private bool HasImage => !string.IsNullOrWhiteSpace(Post.ImageUrl);
-    private string CardCssClass => HasImage ? "post-card h-100" : "post-card post-card--text-only";
+    private string PostUrl => $"/posts/{Post.Id}";
     private string ImageAltText => $"{Post.Title} by {Post.AuthorName}";
-    private bool HasRecipeSummary =>
-        !string.IsNullOrWhiteSpace(Post.MiniatureName)
-        || !string.IsNullOrWhiteSpace(Post.Difficulty)
-        || !string.IsNullOrWhiteSpace(Post.Techniques);
+    private bool _failed;
+    private string? _original;
+    private string DisplayImageUrl => MakeAbsoluteUrl(_useFullImage || string.IsNullOrWhiteSpace(Post.PreviewUrl) ? Post.ImageUrl : Post.PreviewUrl);
+    private string PhotoShape => Post.Width is > 0 && Post.Height is > 0
+        ? FormattableString.Invariant($"aspect-ratio: {Math.Clamp((double)Post.Width.Value / Post.Height.Value, 0.8, 16d / 9)}")
+        : "aspect-ratio: 4 / 3";
 
-    private string FullImageUrl => MakeAbsoluteUrl(Post.ImageUrl);
-    private string ThumbImageUrl => MakeAbsoluteUrl(ResolveThumbnailUrl());
-    private string DisplayImageUrl => _useFullImage ? FullImageUrl : ThumbImageUrl;
+    private string FirstSentence
+    {
+        get
+        {
+            var text = Post.Snippet ?? string.Empty;
+            var end = text.IndexOfAny(['.', '!', '?']);
+            return end < 0 ? text : text[..(end + 1)];
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_original != Post.ImageUrl)
+        {
+            _original = Post.ImageUrl;
+            _failed = _useFullImage = false;
+        }
+    }
+
     private string ImageLoading => IsPriorityImage ? "eager" : "lazy";
     private string ImageFetchPriority => IsPriorityImage ? "high" : "auto";
 
@@ -165,36 +151,9 @@
                 ? url
                 : $"{Navigation.BaseUri.TrimEnd('/')}{url}";
 
-    private static string ReplaceVariantSuffix(string? url, string replacement)
-    {
-        if (string.IsNullOrEmpty(url))
-        {
-            return string.Empty;
-        }
-
-        return url.Contains("_max.", StringComparison.OrdinalIgnoreCase)
-            ? url.Replace("_max.", replacement, StringComparison.OrdinalIgnoreCase)
-            : url;
-    }
-
-    private string? ResolveThumbnailUrl()
-    {
-        if (!string.IsNullOrWhiteSpace(Post.ThumbnailUrl)
-            && !string.Equals(Post.ThumbnailUrl, Post.ImageUrl, StringComparison.OrdinalIgnoreCase))
-        {
-            return Post.ThumbnailUrl;
-        }
-
-        return ReplaceVariantSuffix(Post.ImageUrl, "_thumb.");
-    }
-
     private void HandleImageError()
     {
-        if (_useFullImage)
-        {
-            return;
-        }
-
+        _failed = _useFullImage || string.IsNullOrWhiteSpace(Post.PreviewUrl) || Post.PreviewUrl == Post.ImageUrl;
         _useFullImage = true;
     }
 

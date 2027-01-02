@@ -635,6 +635,46 @@ public class PostServiceTests
     }
 
     [Fact]
+    public async Task Backfill_LegacyImages_AreUpdatedOnceAndDeletedWithThePost()
+    {
+        await using var context = AppDbContextFactory.Create();
+        var user = TestData.CreateUser("legacy-painter");
+        var post = TestData.CreatePost(1, user.Id);
+        var image = new PostImage { ImageUrl = "/uploads/images/old.png", ImageStorageKey = "old.png" };
+        post.Images.Add(image);
+        context.Users.Add(user);
+        context.Posts.Add(post);
+        await context.SaveChangesAsync();
+        var storage = new StubImageService();
+        var job = new PostImageBackfill(context, storage, new StubImageProcessor());
+
+        (await job.RunAsync(CancellationToken.None)).Should().Be(1);
+        (await job.RunAsync(CancellationToken.None)).Should().Be(0);
+        image.ImageUrl.Should().Be("/uploads/images/old.png");
+        image.Width.Should().Be(1);
+        image.Height.Should().Be(1);
+        var service = CreateService(context, imageService: storage);
+        var row = (await service.GetAllAsync(1, 9)).Items.Single();
+        row.PreviewUrl.Should().EndWith($"old.png.rp-{image.Id}-preview.jpg");
+        row.ThumbnailUrl.Should().EndWith($"old.png.rp-{image.Id}-thumb.jpg");
+        row.Width.Should().Be(1);
+        row.Height.Should().Be(1);
+        await service.DeleteAsync(post.Id, user.Id);
+        storage.DeletedFileNames.Should().BeEquivalentTo(new[]
+        {
+            "old.png", $"old.png.rp-{image.Id}-thumb.jpg", $"old.png.rp-{image.Id}-preview.jpg"
+        });
+    }
+
+    [Fact]
+    public void Snippet_StopsAtAWordAndPreservesShortStories()
+    {
+        PostDtoMapper.Snippet("Finishing touches").Should().Be("Finishing touches");
+        var start = new string('a', 95);
+        PostDtoMapper.Snippet(start + " weathering").Should().Be(start + "…");
+    }
+
+    [Fact]
     public async Task GetAllAsync_WhenPostHasThumbnail_ReturnsSummaryThumbnailUrl()
     {
         await using var context = AppDbContextFactory.Create();

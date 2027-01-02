@@ -9,12 +9,15 @@
 }
 else if (isLoading)
 {
-    <div class="status-panel status-panel--info" aria-live="polite" aria-busy="true">
-        <div class="status-panel__icon"><i class="bi bi-grid" aria-hidden="true"></i></div>
-        <div>
-            <div class="status-panel__title">Loading posts</div>
-            <p class="status-panel__text mb-0">Preparing the latest gallery cards...</p>
-        </div>
+    <div class="post-feed-grid" aria-busy="true" aria-label="Loading posts">
+        @for (var index = 0; index < 2; index++)
+        {
+            <div class="post-feed-grid__item boot-shell__card">
+                <div class="boot-shell__media"></div>
+                <div class="boot-shell__line"></div>
+                <div class="boot-shell__line boot-shell__line--short"></div>
+            </div>
+        }
     </div>
 }
 else
@@ -57,7 +60,7 @@ else
                 <div class="post-feed-grid__item">
                     <PostCard @key="post.Id"
                               Post="post"
-                              IsPriorityImage="@(index < PriorityImageCount)"
+                              IsPriorityImage="@(posts.Take(index).Count(p => !string.IsNullOrWhiteSpace(p.ImageUrl)) < PriorityImageCount)"
                               OnModerated="ReloadCurrentPageAsync" />
                 </div>
             }
@@ -65,41 +68,11 @@ else
 
         @if (totalPages > 1)
         {
-            <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-center gap-3 mt-4">
-                <nav aria-label="Post pagination">
-                    <ul class="pagination mb-0">
-                        <li class="page-item @(hasPreviousPage ? string.Empty : "disabled")">
-                            <button class="page-link" type="button" @onclick="() => ChangePage(currentPage - 1)" disabled="@(!hasPreviousPage || isLoading)">
-                                Previous
-                            </button>
-                        </li>
-                        <li class="page-item @(hasNextPage ? string.Empty : "disabled")">
-                            <button class="page-link" type="button" @onclick="() => ChangePage(currentPage + 1)" disabled="@(!hasNextPage || isLoading)">
-                                Next
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
-
-                <div class="mini-stat-bar">
-                    <label class="form-label mb-0" for="pageSelector">Page</label>
-                    <select id="pageSelector" class="form-select w-auto" @onchange="OnPageSelected" disabled="@isLoading">
-                        @for (var page = 1; page <= totalPages; page++)
-                        {
-                            var selectPage = page;
-                            if (page == currentPage)
-                            {
-                                <option value="@selectPage" selected>@selectPage</option>
-                            }
-                            else
-                            {
-                                <option value="@selectPage">@selectPage</option>
-                            }
-                        }
-                    </select>
-                    <span class="inline-note">of @totalPages</span>
-                </div>
-            </div>
+            <nav aria-label="Post pagination" class="feed-pager">
+                <button class="btn btn-outline-primary" @onclick="() => ChangePage(currentPage - 1)" disabled="@(!hasPreviousPage || isLoading)">Newer</button>
+                <span>Page @currentPage of @totalPages</span>
+                <button class="btn btn-outline-primary" @onclick="() => ChangePage(currentPage + 1)" disabled="@(!hasNextPage || isLoading)">Older</button>
+            </nav>
         }
     }
 }
@@ -183,19 +156,6 @@ else
         }
 
         await LoadPosts(page);
-    }
-
-    private async Task OnPageSelected(ChangeEventArgs args)
-    {
-        if (args?.Value is null)
-        {
-            return;
-        }
-
-        if (int.TryParse(args.Value.ToString(), out var page))
-        {
-            await ChangePage(page);
-        }
     }
 
     private Task ReloadCurrentPageAsync() => LoadPosts(currentPage);
