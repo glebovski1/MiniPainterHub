@@ -535,31 +535,29 @@ async function fetchHeaderEntry(route) {
 }
 
 async function resolveFrameworkHeaderRoutes() {
-  const routes = new Set([
-    "/_framework/blazor.webassembly.js",
-    "/_framework/blazor.boot.json"
-  ]);
-
-  try {
-    const response = await fetch(`${baseUrl}/_framework/blazor.boot.json`);
-    if (!response.ok) {
-      return [...routes];
-    }
-
-    const boot = await response.json();
-    const resources = Object.values(boot.resources || {});
-    const candidates = resources.flatMap((group) => Object.keys(group || {}));
-    const byExtension = [".wasm", ".js", ".dat"];
-    for (const extension of byExtension) {
-      const match = candidates.find((candidate) => candidate.endsWith(extension));
-      if (match) {
-        routes.add(`/_framework/${match}`);
-      }
-    }
-  } catch {
+  const loader = "/_framework/dotnet.js";
+  const response = await fetch(`${baseUrl}${loader}`);
+  if (response.status !== 200) {
+    throw new Error(`${loader}: expected 200, got ${response.status}.`);
   }
 
-  return [...routes];
+  // .NET 10 embeds the boot manifest in the loader. Read the JSON without running the script.
+  const manifest = (await response.text()).match(/\/\*json-start\*\/(.*?)\/\*json-end\*\//s);
+  if (!manifest) {
+    throw new Error(`${loader}: missing embedded boot manifest.`);
+  }
+
+  const { resources } = JSON.parse(manifest[1]);
+  const names = Object.values(resources)
+    .filter(Array.isArray)
+    .flat()
+    // Debug references the Hot Reload module via both _framework/ and ../_framework/.
+    .map((resource) => resource.name.replace(/^(?:\.\.\/)?_framework\//, ""));
+  if (!names.some((name) => name.endsWith(".wasm"))) {
+    throw new Error(`${loader}: no WebAssembly resources in boot manifest.`);
+  }
+
+  return [loader, "/_framework/blazor.webassembly.js", ...names.map((name) => `/_framework/${name}`)];
 }
 
 function listPublishedStaticPdbFiles() {
@@ -632,23 +630,39 @@ async function collectStaticHeaderReport(postRoute) {
   return report;
 }
 
+function expectedStaticCacheControl(route) {
+  if (route.startsWith("/_framework/") && /\.[a-z0-9]{10}\.[a-z0-9]+$/.test(route)) {
+    return "public, max-age=31536000, immutable";
+  }
+
+  if (["/", "/index.html", "/service-worker.js", "/service-worker-assets.js"].includes(route)
+    || route.startsWith("/_framework/")
+    || route.startsWith("/css/")
+    || route.startsWith("/JSHelpers/")
+    || route.endsWith(".styles.css")) {
+    return "private, no-cache";
+  }
+
+  return null;
+}
+
 function staticHeaderFailures(report) {
   const failures = [];
   if (report.pdbFilesInPublishedWwwroot.length > 0) {
     failures.push(`Published wwwroot contains .pdb files: ${report.pdbFilesInPublishedWwwroot.join(", ")}`);
   }
 
-  const byRoute = new Map(report.entries.map((entry) => [entry.route, entry]));
-  for (const route of ["/", "/index.html", "/service-worker.js", "/service-worker-assets.js", "/_framework/blazor.boot.json"]) {
-    const entry = byRoute.get(route);
-    if (entry?.status === 200 && entry.cacheControl !== "no-cache") {
-      failures.push(`${route}: expected cache-control no-cache, got ${entry.cacheControl || "missing"}.`);
-    }
-  }
-
   for (const entry of report.entries) {
+    const expectedCache = expectedStaticCacheControl(entry.route);
     if (entry.status !== 200) {
+      if (expectedCache) {
+        failures.push(`${entry.route}: expected 200, got ${entry.status}.`);
+      }
       continue;
+    }
+
+    if (expectedCache && entry.cacheControl !== expectedCache) {
+      failures.push(`${entry.route}: expected cache-control ${expectedCache}, got ${entry.cacheControl || "missing"}.`);
     }
 
     if (isCompressibleStaticRoute(entry.route) && !isCompressed(entry)) {
@@ -667,17 +681,6 @@ function staticHeaderFailures(report) {
       if (!/application\/json/i.test(entry.contentType || "")) {
         failures.push(`${entry.route}: expected application/json content-type, got ${entry.contentType || "missing"}.`);
       }
-    }
-
-    if (entry.route.startsWith("/_framework/")
-      && !entry.route.endsWith("blazor.boot.json")
-      && !/^public, max-age=\d+/.test(entry.cacheControl || "")) {
-      failures.push(`${entry.route}: expected public cache-control, got ${entry.cacheControl || "missing"}.`);
-    }
-
-    if ((entry.route.startsWith("/css/") || entry.route.startsWith("/JSHelpers/") || entry.route.endsWith(".styles.css"))
-      && !/^public, max-age=\d+/.test(entry.cacheControl || "")) {
-      failures.push(`${entry.route}: expected public cache-control, got ${entry.cacheControl || "missing"}.`);
     }
 
     if (entry.xContentTypeOptions !== "nosniff") {

@@ -52,19 +52,20 @@ public partial class Program
         app.UseRateLimiter();
         app.UseMiddleware<SiteActivityMiddleware>();
         app.UseMiddleware<MaintenanceModeMiddleware>();
-        UsePublishedBootManifestStaticFile(app);
         app.UseBlazorFrameworkFiles();
 
         if (IsLocalToolingEnvironment(app.Environment))
         {
             var localImageStorage = LocalImageStoragePaths.Resolve(app.Environment, app.Configuration);
             Directory.CreateDirectory(localImageStorage.PhysicalPath);
-            app.UseStaticFiles(CreateStaticFileOptions(
-                new PhysicalFileProvider(localImageStorage.PhysicalPath),
-                localImageStorage.RequestPath));
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new PhysicalFileProvider(localImageStorage.PhysicalPath),
+                RequestPath = localImageStorage.RequestPath
+            });
         }
 
-        app.UseStaticFiles(CreateStaticFileOptions());
+        app.UseStaticFiles();
         app.UseAuthorization();
         app.UseOutputCache();
 
