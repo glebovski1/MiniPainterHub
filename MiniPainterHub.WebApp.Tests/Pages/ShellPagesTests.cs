@@ -21,7 +21,7 @@ public class ShellPagesTests : BunitContext
     {
         var cut = Render<About>();
 
-        cut.Markup.Should().Contain("A shared workbench.");
+        cut.FindAll(".page-hero__eyebrow").Should().BeEmpty();
         cut.Markup.Should().Contain("Miniature painting is better when the process is shared.");
         cut.Markup.Should().Contain("Built around the craft");
         cut.Markup.Should().Contain("What belongs here");

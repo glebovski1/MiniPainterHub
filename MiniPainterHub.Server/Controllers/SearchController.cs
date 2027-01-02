@@ -55,6 +55,10 @@ namespace MiniPainterHub.Server.Controllers
             CancellationToken cancellationToken = default) =>
             SearchAsync(() => _searchService.SearchUsersAsync(q, page, pageSize, cancellationToken));
 
+        [HttpGet("tags/popular")]
+        public Task<ActionResult<SearchTagResultDto[]>> GetPopularTags(CancellationToken cancellationToken) =>
+            SearchAsync(() => _searchService.GetPopularTagsAsync(cancellationToken));
+
         [HttpGet("tags")]
         public Task<ActionResult<PagedResult<SearchTagResultDto>>> SearchTags(
             [FromQuery] string? q,

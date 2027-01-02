@@ -539,6 +539,11 @@ internal sealed class StubSearchService : ISearchService
             TotalCount = 0
         }));
 
+    public SearchTagResultDto[] PopularTags { get; set; } = Array.Empty<SearchTagResultDto>();
+
+    public Task<ApiResult<SearchTagResultDto[]?>> GetPopularTagsAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ApiResult<SearchTagResultDto[]?>(true, HttpStatusCode.OK, PopularTags));
+
     public Task<ApiResult<SearchOverviewDto?>> GetOverviewAsync(string? query, CancellationToken cancellationToken = default) => GetOverviewHandler(query);
     public Task<ApiResult<PagedResult<PostSummaryDto>?>> SearchPostsAsync(string? query, string? tag, int page, int pageSize, CancellationToken cancellationToken = default) => SearchPostsHandler(query, tag, page, pageSize);
     public Task<ApiResult<PagedResult<HobbyProjectSummaryDto>?>> SearchProjectsAsync(string? query, int page, int pageSize, CancellationToken cancellationToken = default) => SearchProjectsHandler(query, page, pageSize);

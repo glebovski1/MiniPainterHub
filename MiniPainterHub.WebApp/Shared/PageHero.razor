@@ -1,11 +1,6 @@
 <section class="@CssClass" data-export-frame="@FrameName">
     <div class="page-hero__header @(Actions is not null ? "page-hero__header--with-actions" : string.Empty)">
         <div class="page-hero__intro">
-            @if (!string.IsNullOrWhiteSpace(Eyebrow))
-            {
-                <p class="page-hero__eyebrow">@Eyebrow</p>
-            }
-
             <h1 class="page-hero__title" data-testid="@TitleTestId">@Title</h1>
 
             @if (!string.IsNullOrWhiteSpace(Description))

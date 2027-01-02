@@ -741,7 +741,7 @@ test("login reports rate limiting and service outages inline", async ({ page }) 
   }
 });
 
-test("mobile navigation, More menu, and personal panel work", async ({ page }) => {
+test("mobile navigation, footer, and personal panel work", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -752,8 +752,7 @@ test("mobile navigation, More menu, and personal panel work", async ({ page }) =
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(collapse).toHaveClass(/show/);
 
-  await page.getByTestId("nav-more").click();
-  await expect(page.getByTestId("nav-more-about")).toBeVisible();
+  await expect(page.getByTestId("site-footer").locator('a[href="/about"]')).toBeVisible();
 
   await page.getByTestId("nav-search-link").click();
   await expect(page).toHaveURL(/\/search$/);
@@ -779,7 +778,7 @@ test("anonymous header stays collision-free at desktop widths", async ({ page })
         bodyScrollWidth: document.body.scrollWidth,
         viewportWidth: window.innerWidth,
         brand: rect(".atelier-brand"),
-        search: rect(".atelier-nav__search-link"),
+        search: rect(".header-search"),
         links: rect(".atelier-nav__links"),
         session: rect(".atelier-nav__session"),
       };
@@ -790,9 +789,9 @@ test("anonymous header stays collision-free at desktop widths", async ({ page })
     expect(layout.search).toBeTruthy();
     expect(layout.links).toBeTruthy();
     expect(layout.session).toBeTruthy();
-    expect(layout.brand.right).toBeLessThanOrEqual(layout.search.left + 1);
-    expect(layout.search.right).toBeLessThanOrEqual(layout.links.left + 1);
-    expect(layout.links.right).toBeLessThanOrEqual(layout.session.left + 1);
+    expect(layout.brand.right).toBeLessThanOrEqual(layout.links.left + 1);
+    expect(layout.links.right).toBeLessThanOrEqual(layout.search.left + 1);
+    expect(layout.search.right).toBeLessThanOrEqual(layout.session.left + 1);
   }
 });
 

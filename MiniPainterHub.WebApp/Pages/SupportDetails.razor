@@ -75,7 +75,7 @@
 
         <section class="surface-card support-reply-card">
             <div>
-                <span class="section-label">Your reply</span>
+                <h2>Your reply</h2>
                 <h2>@(_ticket.Status == SupportTicketStatuses.Resolved ? "Reopen this request" : "Continue the conversation")</h2>
                 <p>@(_ticket.Status == SupportTicketStatuses.Resolved ? "Sending a reply will move this request back to the admin queue." : "Add any details that will help the admins respond.")</p>
             </div>

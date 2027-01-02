@@ -6,9 +6,9 @@
 @inject UserPanelState UserPanel
 
 <div class="app-layout @(IsPostDetail ? "app-layout--post" : null)">
-    <header id="appHeader" class="app-header sticky-top">
+    <header id="appHeader" class="app-header">
         <div class="page-shell page-shell--wide">
-            <NavMenu ShowWorkbench="@(!IsPostComposer)" />
+            <NavMenu ShowWorkbench="@(!IsPostComposer && !IsForm)" />
         </div>
     </header>
 
@@ -59,6 +59,7 @@
         <div class="page-shell page-shell--wide app-footer__content">
             <p class="app-footer__copy mb-0">Roll &amp; Paint — a shared workbench for miniature painters.</p>
             <nav class="app-footer__links" aria-label="Legal information">
+                <NavLink href="/about">About</NavLink>
                 <NavLink href="/privacy">Privacy</NavLink>
                 <NavLink href="/terms">Terms</NavLink>
             </nav>
@@ -98,6 +99,9 @@
 
     private bool IsPostDetail => new Uri(Nav.Uri).AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
         is ["posts", var id] && int.TryParse(id, out _);
+
+    private bool IsForm => Path.EndsWith("/edit", StringComparison.Ordinal) || Path.EndsWith("/new", StringComparison.Ordinal)
+        || Path is "/profile" or "/account/sign-in-methods" or "/login" or "/register";
 
     private bool IsPostComposer
     {

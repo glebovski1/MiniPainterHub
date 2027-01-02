@@ -539,8 +539,7 @@ const scenarioGroups = {
     await clickReliably(navToggle);
     await expect(navToggle).toHaveAttribute("aria-expanded", "true");
     await expect(navCollapse).toHaveClass(/show/);
-    await clickReliably(page.getByTestId("nav-more"));
-    await expect(page.getByTestId("nav-more-about")).toBeVisible();
+    await expect(page.getByTestId("site-footer").locator('a[href="/about"]')).toBeVisible();
     await capture(page, manifest, {
       name: "shell-home-mobile-navigation-open",
       group: "shell",
