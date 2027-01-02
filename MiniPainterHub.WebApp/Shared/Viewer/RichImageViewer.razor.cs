@@ -129,23 +129,23 @@ public partial class RichImageViewer
 
     private bool ShowComposer => CurrentImage is not null && (SelectedAuthorMark is not null || _authorDraft is not null);
 
-    private string ComposerTitle => _authorDraft is not null ? "New author note" : "Author annotation";
+    private string ComposerTitle => _authorDraft is not null ? "New pin" : "Painter's pin";
 
     private string ComposerSubtitle =>
         _authorDraft is not null
             ? $"Image {CurrentImageNumber} placement saved"
             : SelectedAuthorMark is not null && !string.IsNullOrWhiteSpace(SelectedAuthorMark.Tag)
                 ? SelectedAuthorMark.Tag!
-                : $"Image {CurrentImageNumber} author mark";
+                : $"Photo {CurrentImageNumber}, the painter's pin";
 
     private string ViewerShellClass =>
         $"viewer-shell {(Viewer.Images.Count == 1 ? "is-single-image" : null)} {(ViewerInterop.IsFullscreen ? "is-fullscreen" : null)}";
 
     private string? CurrentInteractionHint =>
         IsCommentPlacementMode
-            ? "Tap the artwork to place the comment marker."
+            ? "Tap the spot you mean"
             : _isAuthorPlacementMode
-                ? "Tap the artwork to place the author note."
+                ? "Tap the spot you mean"
                 : null;
 
     private string ScaleModeDescription =>

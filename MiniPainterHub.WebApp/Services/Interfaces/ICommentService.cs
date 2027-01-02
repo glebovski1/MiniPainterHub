@@ -15,8 +15,8 @@ namespace MiniPainterHub.WebApp.Services.Interfaces
         /// </summary>
         Task<ApiResult<CommentDto?>> CreateAsync(int postId, CreateCommentDto dto);
 
-        // (Optional) you could add:
-        // Task<bool> UpdateAsync(int commentId, UpdateCommentDto dto);
-        // Task DeleteAsync(int commentId);
+        Task<ApiResult<bool>> UpdateAsync(int commentId, UpdateCommentDto dto);
+
+        Task<ApiResult<bool>> DeleteAsync(int commentId);
     }
 }

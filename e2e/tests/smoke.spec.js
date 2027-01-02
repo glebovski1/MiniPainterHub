@@ -1037,16 +1037,36 @@ test("comment and like flow works on post details", async ({ page }) => {
   await page.getByTestId("comment-submit").click();
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
 
+  const comment = page.getByTestId("comment-item").first();
+  await expect(comment).toBeFocused();
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-edit").click();
+  await comment.getByTestId("comment-edit-input").fill("Updated comment");
+  await comment.getByTestId("comment-edit-save").click();
+  await expect(comment).toContainText("Updated comment");
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-delete").click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete this comment?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(comment).toContainText("Updated comment");
+  await comment.getByTestId("comment-menu").click();
+  await comment.getByTestId("comment-delete").click();
+  await comment.getByTestId("comment-delete-confirm").click();
+  await expect(comment).toHaveCount(0);
+  await expect(page.getByText("No comments yet. Yours would be the first.")).toBeVisible();
+
   const likeButton = page.getByTestId("post-like-toggle");
   const likeCount = page.getByTestId("post-like-toggle-count");
 
   const initial = Number.parseInt((await likeCount.innerText()).trim(), 10) || 0;
 
   await likeButton.click();
-  await expect(likeCount).toHaveText(String(initial + 1));
+  await expect(likeCount).toHaveText(initial ? (initial + 1) + " likes" : "1 like");
 
   await likeButton.click();
-  await expect(likeCount).toHaveText(initial ? String(initial) : "Like");
+  await expect(likeCount).toHaveText(initial ? initial + (initial === 1 ? " like" : " likes") : "Like");
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(180);
@@ -1626,7 +1646,7 @@ test("post details prompt sign-in for comments when session is cleared", async (
   await clearAuth(page);
   await page.goto(detailsUrl);
 
-  await expect(page.getByText("Sign in to join the conversation.")).toBeVisible();
+  await expect(page.getByText("Sign in to answer, or join if you're new here.")).toBeVisible();
 });
 
 test("messages thread loads and sending works", async ({ page, request }) => {
@@ -1809,9 +1829,10 @@ test("user can submit a report and admin can resolve it", async ({ page }) => {
   await loginAsSeedUser(page);
   await page.goto(postUrl);
 
+  await page.getByTestId("post-report-menu").click();
   await page.getByTestId("post-report-toggle").click();
   await page.getByTestId("post-report-submit").click();
-  await expect(page.getByTestId("post-report-result")).toContainText("Report submitted");
+  await expect(page.getByTestId("post-report-result")).toContainText("Thank you");
 
   await clearAuth(page);
   await loginAsAdmin(page);
@@ -2001,7 +2022,8 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
     await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     const link = page.getByTestId("post-details-project-link");
     if (visible) {
-      await expect(link).toHaveText(`Part of ${projectTitle}`);
+      await expect(link).toContainText(`Part of ${projectTitle}`);
+      await expect(link).toContainText("Command group complete");
     } else {
       await expect(link).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(projectTitle);

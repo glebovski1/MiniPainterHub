@@ -20,6 +20,7 @@ public class CommentItemTests : BunitContext
         var auth = this.AddAuthorization();
         auth.SetAuthorized("moderator");
         auth.SetRoles("Moderator");
+        this.AddCommentStub();
         this.AddModerationStub();
 
         var comment = new CommentDto
@@ -56,6 +57,7 @@ public class CommentItemTests : BunitContext
 
         var hideCalled = false;
         var moderatedCallbackCalled = false;
+        this.AddCommentStub();
         this.AddModerationStub(new StubModerationService
         {
             HideCommentHandler = (_, _) =>
@@ -104,6 +106,7 @@ public class CommentItemTests : BunitContext
         var auth = this.AddAuthorization();
         auth.SetAuthorized("user");
         auth.SetRoles("User");
+        this.AddCommentStub();
         this.AddModerationStub();
 
         var comment = new CommentDto
@@ -138,6 +141,7 @@ public class CommentItemTests : BunitContext
         var auth = this.AddAuthorization();
         auth.SetAuthorized("moderator");
         auth.SetRoles("Moderator");
+        this.AddCommentStub();
         this.AddModerationStub();
 
         var comment = new CommentDto
@@ -163,7 +167,7 @@ public class CommentItemTests : BunitContext
             builder.CloseComponent();
         });
 
-        cut.Find("[data-testid='comment-hidden-badge']").TextContent.Should().Contain("Hidden");
+        cut.Find("[data-testid='comment-hidden-badge']").TextContent.Should().Contain("hidden from everyone else");
         cut.FindAll("[data-testid='comment-inline-hide']").Should().BeEmpty();
         cut.FindAll("[data-testid='comment-inline-restore']").Should().HaveCount(1);
     }

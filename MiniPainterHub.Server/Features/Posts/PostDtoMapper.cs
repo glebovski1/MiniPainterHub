@@ -159,6 +159,7 @@ internal static class PostDtoMapper
                 Id = project.Id,
                 Title = project.Title,
                 Status = project.Status,
+                MilestoneLabel = post.HobbyProjectEntry?.MilestoneLabel,
                 IsPublic = true
             };
     }

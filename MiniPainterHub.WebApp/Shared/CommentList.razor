@@ -7,10 +7,15 @@
 @inject IJSRuntime JS
 
 <div class="comment-list @(IsViewerPanel ? "comment-list--viewer-panel" : null)" data-testid="comment-list-container">
+    <div class="comment-heading">
+        @if (!IsViewerPanel)
+        {
+            <h2>@(_comments is { TotalCount: > 0 } ? $"{_comments.TotalCount} comment{(_comments.TotalCount == 1 ? "" : "s")}" : "Comments")</h2>
+        }
     <AuthorizeView Roles="Moderator,Admin">
         <Authorized>
-            <div class="@(IsViewerPanel ? "comment-list__visibility-filter comment-list__visibility-filter--viewer" : "mini-stat-bar mb-3")" data-testid="comment-visibility-filter">
-                <label class="@(IsViewerPanel ? "comment-list__visibility-label" : "form-label mb-0")" for="@VisibilitySelectId">Visibility</label>
+            <div class="@(IsViewerPanel ? "comment-list__visibility-filter comment-list__visibility-filter--viewer" : "comment-filter")" data-testid="comment-visibility-filter">
+                <label class="@(IsViewerPanel ? "comment-list__visibility-label" : "visually-hidden")" for="@VisibilitySelectId">Visibility</label>
                 <select id="@VisibilitySelectId"
                         class="@(IsViewerPanel ? "form-select comment-list__visibility-select comment-list__visibility-select--viewer" : "form-select w-auto")"
                         data-testid="comment-visibility-select"
@@ -25,9 +30,29 @@
         </Authorized>
     </AuthorizeView>
 
+    </div>
+    @if (!IsViewerPanel && ChildContent is not null)
+    {
+        <div data-testid="post-details-comment-composer">
+            <AuthorizeView>
+                <Authorized>@ChildContent</Authorized>
+                <NotAuthorized>
+                    <p>Sign in to answer, or join if you're new here.</p>
+                    <a class="btn btn-outline-primary" href="@($"/login?returnUrl={Uri.EscapeDataString($"/posts/{PostId}#comments")}")">Sign in</a>
+                    <a class="btn btn-outline-secondary" href="/register">Join</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
+    }
+    <div data-testid="@(IsViewerPanel ? null : "post-details-comment-thread")" class="comment-thread">
     @if (_loadFailed)
     {
-        <LoadError Part="Comments" OnRetry="ReloadAsync" />
+        <div role="alert" class="status-panel status-panel--error">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            <div><strong>Comments didn't load</strong><p>The post is fine. This part needs another try.</p>
+                <button class="btn btn-outline-secondary" @onclick="ReloadAsync">Try again</button>
+            </div>
+        </div>
     }
     else if (_comments == null)
     {
@@ -35,19 +60,19 @@
             <div class="status-panel__icon"><i class="bi bi-chat-left-text" aria-hidden="true"></i></div>
             <div>
                 <div class="status-panel__title">Loading comments</div>
-                <p class="status-panel__text mb-0">Pulling in the conversation around this post.</p>
+                <p class="status-panel__text mb-0">Loading the latest comments.</p>
             </div>
         </div>
     }
     else if (!_comments.Items.Any())
     {
-        <EmptyState Title="No comments yet" Description="Be the first to add a helpful note." TitleTag="h3" />
+        <p class="mb-0">No comments yet. Yours would be the first.</p>
     }
     else
     {
         @foreach (var comment in _comments.Items)
         {
-            <CommentItem Comment="comment"
+            <CommentItem @key="comment.Id" Comment="comment" FocusOnRender="@(_focusId == comment.Id)"
                          IsActive="@(ActiveCommentId == comment.Id)"
                          CanToggleViewerMark="@(comment.HasViewerMark && (!comment.IsDeleted || _visibilityFilter != "active"))"
                          IsViewerMarkLoading="@(LoadingViewerMarkCommentId == comment.Id)"
@@ -83,30 +108,36 @@
                 }
             </div>
         }
-        else
+        else if (_comments.TotalPages > 1)
         {
-            <nav aria-label="Comment pagination">
-                <ul class="pagination mb-0">
-                    <li class="page-item @(_page == 1 ? "disabled" : string.Empty)">
-                        <button class="page-link" @onclick="() => ChangePage(_page - 1)">&lt;&lt;</button>
-                    </li>
-                    @for (var pageNumber = 1; pageNumber <= _comments.TotalPages; pageNumber++)
-                    {
-                        var selectedPage = pageNumber;
-                        <li class="page-item @(pageNumber == _page ? "active" : string.Empty)">
-                            <button class="page-link" @onclick="() => ChangePage(selectedPage)">@pageNumber</button>
-                        </li>
-                    }
-                    <li class="page-item @(_page == _comments.TotalPages ? "disabled" : string.Empty)">
-                        <button class="page-link" @onclick="() => ChangePage(_page + 1)">&gt;&gt;</button>
-                    </li>
-                </ul>
+            <nav class="comment-pager" aria-label="Comment pagination">
+                <button class="btn btn-outline-primary" disabled="@(_page == 1)" @onclick="() => ChangePage(_page - 1)">Earlier</button>
+                <span>Page @_page of @_comments.TotalPages</span>
+                <button class="btn btn-outline-primary" disabled="@(_page == _comments.TotalPages)" @onclick="() => ChangePage(_page + 1)">Later</button>
             </nav>
         }
     }
+    </div>
 </div>
 
 @code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private int? _focusId;
+
+    public async Task ReloadAfterPostAsync(int commentId)
+    {
+        _visibilityFilter = "active";
+        _page = (_comments?.TotalCount ?? 0) / PageSize + 1;
+        await LoadPageAsync();
+        if (_comments is { TotalPages: > 0 } && _page != _comments.TotalPages)
+        {
+            await ChangePage(_comments.TotalPages);
+        }
+
+        _focusId = commentId;
+        await InvokeAsync(StateHasChanged);
+    }
+
     [Parameter] public int PostId { get; set; }
     [Parameter] public int? ActiveCommentId { get; set; }
     [Parameter] public int? LoadingViewerMarkCommentId { get; set; }
@@ -167,12 +198,18 @@
 
     public async Task ReloadAsync()
     {
+        _focusId = null;
         if (IsViewerPanel)
         {
             _page = 1;
         }
 
         await LoadPageAsync();
+        if (_page > 1 && _comments is { TotalPages: > 0 } && _page > _comments.TotalPages)
+        {
+            await ChangePage(_comments.TotalPages);
+        }
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task LoadPageAsync()

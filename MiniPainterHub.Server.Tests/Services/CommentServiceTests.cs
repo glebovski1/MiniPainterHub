@@ -67,6 +67,31 @@ public class CommentServiceTests
     }
 
     [Fact]
+    public async Task CreateAndRead_ReturnTheSameCommentAuthorWithCurrentProfilePhoto()
+    {
+        await using var context = AppDbContextFactory.Create();
+        var user = TestData.CreateUser("writer");
+        user.AvatarUrl = "/account.jpg";
+        var post = TestData.CreatePost(1, user.Id);
+        var profile = TestData.CreateProfile(user.Id, "Test Painter");
+        profile.AvatarUrl = "/profile.jpg";
+        context.AddRange(user, profile, post);
+        await context.SaveChangesAsync();
+        var service = CreateService(context);
+
+        var created = await service.CreateAsync(user.Id, post.Id, new CreateCommentDto { Text = "Try another layer." });
+        var page = await service.GetByPostIdAsync(post.Id);
+
+        created.AuthorName.Should().Be(profile.DisplayName);
+        created.AuthorAvatarUrl.Should().Be("/profile.jpg");
+        page.Items.Should().ContainSingle().Which.Should().BeEquivalentTo(created);
+
+        profile.AvatarUrl = null;
+        await context.SaveChangesAsync();
+        (await service.GetByIdAsync(created.Id)).AuthorAvatarUrl.Should().Be("/account.jpg");
+    }
+
+    [Fact]
     public async Task CreateAsync_WhenPostIsMissing_ThrowsNotFoundException()
     {
         await using var context = AppDbContextFactory.Create();

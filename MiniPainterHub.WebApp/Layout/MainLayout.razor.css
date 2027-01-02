@@ -153,3 +153,8 @@
         transition: none;
     }
 }
+
+@media (max-width: 991.98px) {
+    .app-layout--post .app-header { display: none; }
+    .app-layout--post .app-main { padding-top: 0; }
+}

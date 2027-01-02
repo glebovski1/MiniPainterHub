@@ -1,190 +1,215 @@
 @using System.Security.Claims
-@using MiniPainterHub.Common.DTOs
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject MiniPainterHub.WebApp.Services.Interfaces.IReportService ReportService
+@inject IReportService ReportService
 
 @if (_canReport)
 {
-    <div class="@ContainerClass" data-testid="@($"{TestIdPrefix}-container")">
-        <button class="@ButtonClass"
-                type="button"
-                data-testid="@($"{TestIdPrefix}-toggle")"
-                @onclick="ToggleOpen"
-                disabled="@_busy">
-            Report
-        </button>
-
-        @if (!string.IsNullOrWhiteSpace(_result))
-        {
-            <div class="status-panel status-panel--success mt-2" data-testid="@($"{TestIdPrefix}-result")">
-                <div class="status-panel__icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Report submitted</div>
-                    <p class="status-panel__text mb-0">@_result</p>
-                </div>
+    @if (_sent)
+    {
+        <div class="report-result" role="status" tabindex="-1" @ref="_result" data-testid="@($"{TestIdPrefix}-result")">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            <div>
+                <strong>Thank you</strong>
+                A moderator will look at it. The painter doesn't see who reported it.
             </div>
-        }
+        </div>
+    }
+    else
+    {
+        <div class="@ContainerClass" data-testid="@($"{TestIdPrefix}-container")">
+            @if (InMenu)
+            {
+                <ActionMenu @ref="_menu" Label="@($"More for this {Subject}")" TestId="@($"{TestIdPrefix}-menu")">
+                    <button type="button" class="dropdown-item" data-testid="@($"{TestIdPrefix}-toggle")" @onclick="Open">
+                        @MenuLabel
+                    </button>
+                </ActionMenu>
+            }
+            else
+            {
+                <button type="button" class="@ButtonClass" @ref="_button" data-testid="@($"{TestIdPrefix}-toggle")" @onclick="Open">
+                    @MenuLabel
+                </button>
+            }
+        </div>
+    }
 
-        @if (_open)
-        {
-            <div class="surface-card mt-2">
-                <div class="mb-3">
-                    <label class="form-label" for="@($"{TestIdPrefix}-reason")">Reason</label>
-                    <select id="@($"{TestIdPrefix}-reason")"
-                            class="form-select"
-                            data-testid="@($"{TestIdPrefix}-reason")"
-                            @bind="_reasonCode">
-                        @foreach (var reason in ReportReasonCodes.All)
-                        {
-                            <option value="@reason">@reason</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <label class="form-label" for="@($"{TestIdPrefix}-details")">Details</label>
-                    <textarea id="@($"{TestIdPrefix}-details")"
-                              class="form-control"
-                              rows="3"
-                              data-testid="@($"{TestIdPrefix}-details")"
-                              @bind="_details"></textarea>
-                    <div class="form-text">
-                        Optional unless you choose <code>@ReportReasonCodes.Other</code>.
-                    </div>
-                </div>
-
-                @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_open)
+    {
+        <ActionDialog Title="@($"Report this {Subject}")">
+            <label for="@($"{_fieldId}-reason")">What's wrong?</label>
+            <select id="@($"{_fieldId}-reason")" class="form-select" disabled="@_busy"
+                    data-testid="@($"{TestIdPrefix}-reason")" @bind="_reasonCode" @bind:after="ClearError">
+                @foreach (var reason in ReportReasonCodes.All)
                 {
-                    <div class="status-panel status-panel--error mb-3" data-testid="@($"{TestIdPrefix}-error")">
-                        <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Report not sent</div>
-                            <p class="status-panel__text mb-0">@_error</p>
-                        </div>
-                    </div>
+                    <option value="@reason">@reason</option>
                 }
-
-                <div class="d-flex gap-2">
-                    <button class="btn btn-danger btn-sm"
-                            type="button"
-                            data-testid="@($"{TestIdPrefix}-submit")"
-                            @onclick="SubmitAsync"
-                            disabled="@_busy">
-                        @(_busy ? "Submitting..." : "Submit report")
-                    </button>
-                    <button class="btn btn-outline-secondary btn-sm"
-                            type="button"
-                            data-testid="@($"{TestIdPrefix}-cancel")"
-                            @onclick="Close"
-                            disabled="@_busy">
-                        Cancel
-                    </button>
+            </select>
+            <label for="@($"{_fieldId}-details")">
+                Anything we should know?
+                @if (_reasonCode != ReportReasonCodes.Other)
+                {
+                    <span>optional</span>
+                }
+            </label>
+            <textarea id="@($"{_fieldId}-details")" class="form-control" rows="3" disabled="@_busy"
+                      data-testid="@($"{TestIdPrefix}-details")" required="@(_reasonCode == ReportReasonCodes.Other)"
+                      @bind="_details" @bind:after="ClearError"></textarea>
+            @if (!string.IsNullOrWhiteSpace(_error))
+            {
+                <div class="dialog-error" role="alert" data-testid="@($"{TestIdPrefix}-error")">
+                    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                    @_error
                 </div>
+            }
+            <div class="dialog-actions">
+                <button type="button" class="btn btn-primary" data-testid="@($"{TestIdPrefix}-submit")"
+                        @onclick="SubmitAsync" disabled="@_busy">
+                    @(_busy ? "Sending…" : "Send report")
+                </button>
+                <button type="button" class="btn btn-outline-secondary" data-dialog-cancel
+                        data-testid="@($"{TestIdPrefix}-cancel")" @onclick="CancelAsync" disabled="@_busy">
+                    Cancel
+                </button>
             </div>
-        }
-    </div>
+        </ActionDialog>
+    }
 }
 
 @code {
-    [Parameter] public string TargetType { get; set; } = default!;
-    [Parameter] public string TargetId { get; set; } = default!;
+    [Parameter, EditorRequired] public string TargetType { get; set; } = default!;
+    [Parameter, EditorRequired] public string TargetId { get; set; } = default!;
     [Parameter] public string? OwnerUserId { get; set; }
     [Parameter] public string TestIdPrefix { get; set; } = "report";
-    [Parameter] public string ButtonClass { get; set; } = "btn btn-outline-danger btn-sm";
-    [Parameter] public string ContainerClass { get; set; } = "mt-3";
+    [Parameter] public bool InMenu { get; set; } = true;
+    [Parameter] public string ButtonClass { get; set; } = "btn btn-outline-secondary";
+    [Parameter] public string? ContainerClass { get; set; }
 
+    private readonly string _fieldId = $"report-{Guid.NewGuid():N}";
+    private ActionMenu? _menu;
+    private ElementReference _button;
+    private ElementReference _result;
     private bool _canReport;
     private bool _open;
     private bool _busy;
+    private bool _sent;
+    private bool _returnFocus;
+    private string? _target;
     private string _reasonCode = ReportReasonCodes.Spam;
     private string? _details;
     private string? _error;
-    private string? _result;
+    private string MenuLabel => TargetType == ReportTargetTypes.Comment ? "Report comment" : $"Report this {Subject}";
+    private string Subject => TargetType switch
+    {
+        ReportTargetTypes.Post => "post",
+        ReportTargetTypes.Comment => "comment",
+        ReportTargetTypes.User => "painter",
+        ReportTargetTypes.HobbyProject => "project",
+        _ => string.Empty
+    };
 
     protected override async Task OnParametersSetAsync()
     {
-        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
-        var user = authState.User;
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
         var currentUserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         _canReport = user.Identity?.IsAuthenticated == true
-            && !string.IsNullOrWhiteSpace(TargetType)
+            && Subject.Length > 0
             && !string.IsNullOrWhiteSpace(TargetId)
             && !string.Equals(currentUserId, OwnerUserId, StringComparison.Ordinal);
+
+        var target = $"{currentUserId}:{TargetType}:{TargetId}";
+        if (_target != target || !_canReport)
+        {
+            _target = target;
+            _open = _sent = _returnFocus = false;
+        }
     }
 
-    private void ToggleOpen()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_returnFocus)
+        {
+            return;
+        }
+
+        _returnFocus = false;
+        if (_sent)
+        {
+            await _result.FocusAsync();
+        }
+        else if (_menu is not null)
+        {
+            await _menu.FocusAsync();
+        }
+        else
+        {
+            await _button.FocusAsync();
+        }
+    }
+
+    private void Open()
     {
         _error = null;
-        _result = null;
-        _open = !_open;
+        _reasonCode = ReportReasonCodes.Spam;
+        _details = null;
+        _open = true;
     }
 
-    private void Close()
+    private void ClearError() => _error = null;
+
+    private void CancelAsync()
     {
         _open = false;
-        _error = null;
-        _result = null;
+        _returnFocus = true;
     }
 
     private async Task SubmitAsync()
     {
+        if (!_canReport || _busy)
+        {
+            return;
+        }
+
+        var details = _details?.Trim();
+        if (_reasonCode == ReportReasonCodes.Other && string.IsNullOrEmpty(details))
+        {
+            _error = "Tell us what happened so a moderator can look into it.";
+            return;
+        }
+
+        if (details?.Length > 1000)
+        {
+            _error = "Use 1,000 characters or fewer.";
+            return;
+        }
+
         _busy = true;
         _error = null;
-        _result = null;
-
+        var target = _target;
         try
         {
-            if (string.Equals(_reasonCode, ReportReasonCodes.Other, StringComparison.Ordinal)
-                && string.IsNullOrWhiteSpace(_details))
-            {
-                _error = "Details are required when choosing Other.";
-                return;
-            }
-
-            if (!string.IsNullOrWhiteSpace(_details) && _details.Trim().Length > 1000)
-            {
-                _error = "Details must be 1000 characters or fewer.";
-                return;
-            }
-
             var request = new CreateReportRequestDto
             {
                 ReasonCode = _reasonCode,
-                Details = string.IsNullOrWhiteSpace(_details) ? null : _details.Trim()
+                Details = string.IsNullOrEmpty(details) ? null : details
             };
 
-            bool success;
-            if (string.Equals(TargetType, ReportTargetTypes.Post, StringComparison.Ordinal))
+            var success = TargetType switch
             {
-                success = int.TryParse(TargetId, out var postId) && await ReportService.ReportPostAsync(postId, request);
-            }
-            else if (string.Equals(TargetType, ReportTargetTypes.Comment, StringComparison.Ordinal))
-            {
-                success = int.TryParse(TargetId, out var commentId) && await ReportService.ReportCommentAsync(commentId, request);
-            }
-            else if (string.Equals(TargetType, ReportTargetTypes.User, StringComparison.Ordinal))
-            {
-                success = await ReportService.ReportUserAsync(TargetId, request);
-            }
-            else if (string.Equals(TargetType, ReportTargetTypes.HobbyProject, StringComparison.Ordinal))
-            {
-                success = int.TryParse(TargetId, out var projectId) && await ReportService.ReportProjectAsync(projectId, request);
-            }
-            else
-            {
-                success = false;
-            }
+                ReportTargetTypes.Post when int.TryParse(TargetId, out var id) => await ReportService.ReportPostAsync(id, request),
+                ReportTargetTypes.Comment when int.TryParse(TargetId, out var id) => await ReportService.ReportCommentAsync(id, request),
+                ReportTargetTypes.User => await ReportService.ReportUserAsync(TargetId, request),
+                ReportTargetTypes.HobbyProject when int.TryParse(TargetId, out var id) => await ReportService.ReportProjectAsync(id, request),
+                _ => false
+            };
 
-            if (!success)
+            if (target == _target && _open)
             {
-                _error = "Report submission failed.";
-                return;
+                _sent = success;
+                _open = !success;
+                _returnFocus = success;
+                _error = success ? null : "We couldn't submit the report. Please try again.";
             }
-
-            _result = "Report submitted.";
-            _reasonCode = ReportReasonCodes.Spam;
-            _details = null;
-            _open = false;
         }
         catch
         {

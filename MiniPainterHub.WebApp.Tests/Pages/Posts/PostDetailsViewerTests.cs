@@ -34,18 +34,18 @@ public class PostDetailsViewerTests : BunitContext
         {
             cut.Find("[data-testid='post-title']").TextContent.Should().Be("Moonlit skin experiment");
             cut.Find("[data-testid='post-details-gallery']");
-            cut.Find("[data-testid='post-details-tag-section']").TextContent.Should().Contain("Tags");
+            cut.Find("[data-testid='post-details-tag-section']").TextContent.Should().Contain("#");
             cut.Find("[data-testid='comment-list-container']");
             cut.FindAll("[data-testid='rich-image-viewer-modal']").Should().BeEmpty();
-            cut.Find(".page-hero").ClassList.Should().Contain("page-hero--compact");
-            cut.Find("[data-testid='post-details-back']").TextContent.Should().Contain("Back to gallery");
+            cut.Find(".post-details-grid").Should().NotBeNull();
+            cut.Find("[data-testid='post-details-back']").TextContent.Should().Contain("Back to feed");
             var artworkActions = cut.Find("[data-testid='post-details-artwork-actions']");
             artworkActions.QuerySelector("[data-testid='post-like-toggle']").Should().NotBeNull();
-            artworkActions.QuerySelector("[data-testid='post-details-open-viewer']").Should().NotBeNull();
+            cut.Find("[data-testid='post-details-open-viewer']").Should().NotBeNull();
             cut.FindAll("[data-testid='post-details-header-actions']").Should().BeEmpty();
-            cut.Find("[data-testid='post-details-gallery']").TextContent.Should().Contain("Artwork");
-            cut.Find("[data-testid='post-details-gallery']").TextContent.Should().Contain("View close-up");
-            cut.Find(".page-shell").TextContent.Should().NotContain("Viewer state");
+            cut.Find("[data-testid='post-details-gallery']").TextContent.Should().NotContain("Artwork");
+            cut.Find("[data-testid='post-details-gallery']").TextContent.Should().Contain("Close-up");
+            cut.Find(".post-details").TextContent.Should().NotContain("Viewer state");
             cut.FindAll("[data-testid='post-details-critique-focus']").Should().BeEmpty();
         });
     }
@@ -160,7 +160,7 @@ public class PostDetailsViewerTests : BunitContext
 
             childTestIds.Should().Equal("viewer-comments-scroll", "viewer-composer-sticky");
             cut.Find("[data-testid='viewer-comment-composer']").Should().NotBeNull();
-            cut.Find("[data-testid='viewer-composer-sticky']").TextContent.Should().Contain("Attach mark");
+            cut.Find("[data-testid='viewer-composer-sticky']").TextContent.Should().Contain("Pin to the photo");
             cut.Find("[data-testid='viewer-comment-composer']").TextContent.Should().Contain("Post");
         });
     }
@@ -250,7 +250,7 @@ public class PostDetailsViewerTests : BunitContext
             cut.Find("[data-testid='rich-image-viewer-modal']");
             cut.Find("[data-testid='viewer-side-tab-comments']").ClassList.Should().Contain("is-active");
             cut.Find("[data-testid='viewer-panel-comments']");
-            cut.Find("[data-testid='viewer-banner']").TextContent.Should().Contain("comment marker");
+            cut.Find("[data-testid='viewer-banner']").TextContent.Should().Contain("Tap the spot you mean");
         });
     }
 
@@ -274,7 +274,7 @@ public class PostDetailsViewerTests : BunitContext
             cut.Find("[data-testid='rich-image-viewer-modal']");
             cut.Find("[data-testid='viewer-side-tab-comments']").ClassList.Should().Contain("is-active");
             cut.Find("[data-testid='viewer-comment-state']").TextContent.Should().Contain("#12");
-            cut.Find("[data-testid='post-details-critique-focus']").TextContent.Should().Contain("Critique focus");
+            cut.FindAll("[data-testid='post-details-critique-focus']").Should().BeEmpty();
             cut.Find("[data-testid='viewer-stage-image']")
                 .GetAttribute("src")
                 .Should()
@@ -372,6 +372,8 @@ public class PostDetailsViewerTests : BunitContext
             GetByCommentIdHandler = (commentId, _) => Task.FromResult(scenario.CommentMarks[commentId])
         });
         this.AddLikeStub();
+        this.AddFollowStub();
+        JSInterop.Setup<string?>("postNavigation.origin").SetResult(null);
         this.AddModerationStub(new StubModerationService());
 
         Services.AddSingleton(new ApiClient(CreateHttpClient(scenario), new NoOpNotificationService()));

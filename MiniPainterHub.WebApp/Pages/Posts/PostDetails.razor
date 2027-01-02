@@ -1,7 +1,6 @@
 @page "/posts/{PostId:int}"
 @using System.Net
 @using System.Net.Http
-@using System.Security.Claims
 @using MiniPainterHub.Common.DTOs
 @using MiniPainterHub.WebApp.Services.Http
 @using MiniPainterHub.WebApp.Shared
@@ -13,16 +12,14 @@
 
 <PageTitle>@($"{post?.Title ?? "Miniature painting post"} | Roll & Paint")</PageTitle>
 
-<div class="page-shell content-stack">
+@using MiniPainterHub.WebApp.Services.Interfaces
+@inject IFollowService Follows
+@inject IJSRuntime JS
+
+<article class="post-details">
     @if (isLoading)
     {
-        <div class="status-panel status-panel--info">
-            <div class="status-panel__icon"><i class="bi bi-image" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading post</div>
-                <p class="status-panel__text mb-0">Preparing the gallery and conversation for this post.</p>
-            </div>
-        </div>
+        <p role="status">Loading post…</p>
     }
     else if (loadFailed)
     {
@@ -30,282 +27,194 @@
     }
     else if (post is null || viewer is null)
     {
-        <EmptyState Title="Post not found"
-                    Description="This post may have been removed or never existed.">
-            <NavLink class="btn btn-outline-primary" href="/">Back to the feed</NavLink>
+        <EmptyState Title="This post isn't here" TitleTag="h1" Description="It may have been removed, or the link is wrong.">
+            <a class="btn btn-outline-primary" href="/">Back to the feed</a>
         </EmptyState>
     }
     else
     {
-        <button type="button"
-                class="post-details-back-link"
-                data-testid="post-details-back"
-                @onclick='() => Nav.NavigateTo("/")'>
+        <button type="button" class="post-back" data-testid="post-details-back" @onclick="GoBackAsync">
             <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            <span>Back to gallery</span>
+            <span class="d-none d-lg-inline">Back to @_origin</span>
+            <span class="d-lg-none">@MobileOrigin</span>
         </button>
 
-        <PageHero Eyebrow="Post details"
-                  Title="@post.Title"
-                  TitleTestId="post-title"
-                  Description="@($"Shared on {post.CreatedAt.ToLocalTime():MMM dd, yyyy}")"
-                  ClassName="page-hero--compact"
-                  FrameName="Post Details Header">
-            <ChildContent>
-                <div class="mini-stat-bar">
-                    <NavLink class="mini-stat text-decoration-none" href="@($"/users/{post.CreatedById}")">
-                        By @post.AuthorName
-                    </NavLink>
-                    @if (post.Project is { IsPublic: true } project)
-                    {
-                        <NavLink class="mini-stat text-decoration-none"
-                                 href="@($"/projects/{project.Id}")"
-                                 data-testid="post-details-project-link">
-                            <i class="bi bi-images" aria-hidden="true"></i>
-                            Part of @project.Title
-                        </NavLink>
-                    }
-                    <AuthorizeView>
-                        @if (context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value == post.CreatedById)
-                        {
-                            <a href="@($"/posts/{PostId}/edit")" data-testid="post-details-edit">Edit post</a>
-                        }
-                    </AuthorizeView>
-                    <AuthorizeView Roles="Moderator,Admin">
-                        <Authorized>
-                            <span class="mini-stat post-details-moderator-id" data-testid="post-id-badge">#@PostId</span>
-                        </Authorized>
-                    </AuthorizeView>
-                </div>
-            </ChildContent>
-        </PageHero>
-
-        <div class="split-grid post-details-grid">
-            <section class="post-details-media-stack">
-                <section class="surface-card post-details-gallery" data-testid="post-details-gallery">
-                    <div class="post-details-gallery__header">
-                        <div>
-                            <p class="section-label mb-2">Artwork</p>
-                            <h2 class="post-details-gallery__title">Study the piece up close.</h2>
-                        </div>
-                        <div class="post-details-gallery__actions"
-                             data-testid="post-details-artwork-actions"
-                             aria-label="Artwork actions">
-                            <LikeButton PostId="@PostId" InitialState="@likes" TestId="post-like-toggle" />
-                            <button type="button"
-                                    class="btn btn-dark post-details-gallery__launch"
-                                    data-testid="post-details-open-viewer"
-                                    @onclick="OpenViewerAsync">
-                                <i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>
-                                View close-up
-                            </button>
-                        </div>
-                    </div>
-
-                    @if (CurrentPreviewImage is not null)
-                    {
-                        <button type="button"
-                                class="post-details-gallery__hero"
-                                data-testid="post-details-open-viewer-hero"
-                                @onclick="OpenViewerAsync">
-                            <img src="@GetPreviewSource(CurrentPreviewImage)"
-                                 class="post-details-gallery__image"
-                                 data-testid="post-details-image"
-                                 alt="@GetDetailImageAlt(CurrentPreviewImage)"
-                                 loading="eager"
-                                 fetchpriority="high"
-                                 decoding="async"
-                                 width="@(CurrentPreviewImage.Width ?? 1200)"
-                                 height="@(CurrentPreviewImage.Height ?? 900)" />
-                            <span class="post-details-gallery__hint">
-                                <span class="post-details-gallery__hint-title">Open close-up view</span>
-                                <span class="post-details-gallery__hint-copy">Zoom, pan, or place a note on the details that matter.</span>
-                            </span>
+        <div class="post-details-grid">
+            <section class="post-stage" aria-label="@(CurrentPreviewImage is null ? "Note" : "Photos")" data-testid="post-details-gallery">
+                @if (CurrentPreviewImage is { } photo)
+                {
+                    <div class="post-photo @(viewer.Images.Count > 1 ? "post-photo--multiple" : null)">
+                        <button type="button" class="post-photo__hero" data-testid="post-details-open-viewer-hero" aria-label="Close-up" @onclick="OpenViewerAsync">
+                            <img src="@GetPreviewSource(photo)" data-testid="post-details-image" alt="@GetDetailImageAlt(photo)"
+                                 loading="eager" fetchpriority="high" decoding="async" width="@(photo.Width ?? 1200)" height="@(photo.Height ?? 900)" />
                         </button>
-                    }
-                    else
-                    {
-                        <div class="post-details-gallery__empty">
-                            <i class="bi bi-image" aria-hidden="true"></i>
-                            <span>No post images available.</span>
-                        </div>
-                    }
-
+                        @if (viewer.Images.Count > 1)
+                        {
+                            <span class="post-photo__position" aria-live="polite">@CurrentPreviewImageNumber of @viewer.Images.Count</span>
+                        }
+                        <button type="button" class="btn btn-dark post-photo__launch" data-testid="post-details-open-viewer" @onclick="OpenViewerAsync">
+                            <i class="bi bi-zoom-in" aria-hidden="true"></i> Close-up
+                        </button>
+                    </div>
                     @if (viewer.Images.Count > 1)
                     {
-                        <div class="post-details-gallery__thumbs-header">
-                            <span>Choose image</span>
-                            <span class="post-details-gallery__selection" aria-live="polite">
-                                Image @CurrentPreviewImageNumber of @viewer.Images.Count selected
-                            </span>
-                        </div>
-                        <div class="post-details-gallery__thumbs" data-testid="post-details-thumbnails">
+                        <div class="post-thumbs" data-testid="post-details-thumbnails">
                             @for (var index = 0; index < viewer.Images.Count; index++)
                             {
                                 var image = viewer.Images[index];
-                                var isActive = image.Id == ResolvedActiveImageId;
-
-                                <button type="button"
-                                        class="post-details-gallery__thumb @(isActive ? "is-active" : null)"
-                                        data-testid="post-details-thumbnail"
-                                        aria-current="@(isActive ? "true" : null)"
-                                        aria-label="@GetThumbnailAccessibleName(index)"
-                                        @onclick="@(() => SelectPreviewImageAsync(image.Id))">
+                                <button type="button" data-testid="post-details-thumbnail"
+                                        aria-current="@(image.Id == ResolvedActiveImageId ? "true" : null)"
+                                        aria-label="@GetThumbnailAccessibleName(index)" @onclick="@(() => SelectPreviewImageAsync(image.Id))">
                                     <img src="@GetThumbnailSource(image)" alt="" loading="lazy" />
-                                    <span class="post-details-gallery__thumb-index">@((index + 1).ToString("00"))</span>
                                 </button>
                             }
                         </div>
                     }
-
-                    <div class="post-details-gallery__footer">
-                        <div class="mini-stat-bar">
-                            @if (viewer.Images.Count > 0)
-                            {
-                                <span class="mini-stat"><i class="bi bi-images" aria-hidden="true"></i> @viewer.Images.Count photo@(viewer.Images.Count == 1 ? "" : "s")</span>
-                            }
-                            @if (viewer.AuthorMarks.Count > 0)
-                            {
-                                <span class="mini-stat"><i class="bi bi-pin-angle" aria-hidden="true"></i> @viewer.AuthorMarks.Count author pin@(viewer.AuthorMarks.Count == 1 ? "" : "s")</span>
-                            }
-                            <span class="mini-stat"><i class="bi bi-chat-square-text" aria-hidden="true"></i> @(viewer.CanAttachCommentMark ? "Comment anchors available" : "Sign in to add anchors")</span>
-                        </div>
-                    </div>
-                </section>
-            </section>
-
-            <section class="surface-card post-details-aside">
-                @if (post.Tags is { Count: > 0 })
-                {
-                    <section class="mb-4" data-testid="post-details-tag-section">
-                        <p class="section-label">Tags</p>
-                        <TagBadgeList Tags="post.Tags" TestId="post-details-tags" />
-                    </section>
+                    <p class="post-stage__help d-none d-lg-flex">
+                        <i class="bi bi-geo-alt" aria-hidden="true"></i> Open the close-up to zoom in, see pinned comments or pin your own.
+                    </p>
                 }
-
-                <section class="post-details-aside__panel">
-                    <p class="section-label">About this piece</p>
-                    <div class="post-details-copy">
-                        @post.Content
-                    </div>
-                </section>
-
-                @if (HasPaintRecipe)
-                {
-                    <section class="post-details-aside__panel" data-testid="post-details-recipe">
-                        <p class="section-label">Paint recipe</p>
-                        <dl class="paint-recipe-list">
-                            @foreach (var item in PaintRecipeItems)
-                            {
-                                <div>
-                                    <dt>@item.Label</dt>
-                                    <dd>@item.Value</dd>
-                                </div>
-                            }
-                        </dl>
-                    </section>
-                }
-
                 else
                 {
-                    <AuthorizeView>
-                        @if (context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value == post.CreatedById)
-                        {
-                            <a href="@($"/posts/{PostId}/edit?recipe=true")" data-testid="post-details-add-recipe">Add a recipe</a>
-                        }
-                    </AuthorizeView>
-                }
-
-                @if (_activeCommentId.HasValue || _draftCommentMark is not null)
-                {
-                    <section class="post-details-aside__panel" data-testid="post-details-critique-focus">
-                        <p class="section-label">Critique focus</p>
-                        @if (_activeCommentId.HasValue)
-                        {
-                            <div class="post-details-aside__callout">
-                                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
-                                <span>Comment #@_activeCommentId.Value is currently pinned in the viewer.</span>
-                            </div>
-                        }
-                        else if (_draftCommentMark is not null)
-                        {
-                            <div class="post-details-aside__callout">
-                                <i class="bi bi-crosshair2" aria-hidden="true"></i>
-                                <span>Comment draft linked to image @GetImageNumber(_draftCommentMark.PostImageId).</span>
-                            </div>
-                        }
-                    </section>
-                }
-
-                <ReportAction TargetType="@ReportTargetTypes.Post"
-                              TargetId="@PostId.ToString()"
-                              OwnerUserId="@post.CreatedById"
-                              TestIdPrefix="post-report" />
-
-                <AuthorizeView Roles="Moderator,Admin">
-                    <Authorized>
-                        <div class="d-flex flex-wrap gap-2 mb-3" data-testid="post-inline-moderation-controls">
-                            <button class="btn btn-outline-warning btn-sm"
-                                    type="button"
-                                    data-testid="post-inline-hide"
-                                    @onclick="HidePostAsync"
-                                    disabled="@_postModerationBusy">
-                                Hide post
-                            </button>
-                            <button class="btn btn-outline-secondary btn-sm"
-                                    type="button"
-                                    data-testid="post-inline-restore"
-                                    @onclick="RestorePostAsync"
-                                    disabled="@_postModerationBusy">
-                                Restore post
-                            </button>
-                        </div>
-                    </Authorized>
-                </AuthorizeView>
-
-                @if (!string.IsNullOrWhiteSpace(_postModerationError))
-                {
-                    <div class="status-panel status-panel--error mb-3" role="alert" data-testid="post-inline-moderation-error">
-                        <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Moderation action failed</div>
-                            <p class="status-panel__text mb-0">@_postModerationError</p>
-                        </div>
-                    </div>
-                }
-                else if (!string.IsNullOrWhiteSpace(_postModerationResult))
-                {
-                    <div class="status-panel status-panel--success mb-3" role="alert" data-testid="post-inline-moderation-result">
-                        <div class="status-panel__icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></div>
-                        <div>
-                            <div class="status-panel__title">Moderation updated</div>
-                            <p class="status-panel__text mb-0">@_postModerationResult</p>
-                        </div>
+                    <div class="post-note @(post.Content?.Length > 280 ? "post-note--long" : null)">
+                        <div><strong>Note</strong><p>@post.Content</p></div>
                     </div>
                 }
             </section>
-        </div>
 
-        <section class="surface-card post-details-comments" data-testid="post-details-comments">
-            <SectionHeader Eyebrow="Conversation"
-                           Title="Comments"
-                           Description="Feedback, encouragement, and technique discussion."
-                           TitleTag="h2"
-                           TitleClass="section-heading__title h3 mb-0"
-                           SectionName="Comments" />
-
-            <div class="post-details-comments__composer" data-testid="post-details-comment-composer">
-                <div class="post-details-comments__composer-heading">
-                    <div>
-                        <p class="section-label mb-1">Add feedback</p>
-                        <h3>Leave a thoughtful note</h3>
-                    </div>
-                    <span>Keep it specific, useful, and kind.</span>
+            <div class="post-column">
+                <div class="post-author">
+                    <a class="post-author__link" href="@($"/users/{post.CreatedById}")">
+                        <UserAvatar ImageUrl="@_author?.AvatarUrl" Name="@post.AuthorName" Size="44" />
+                        <span><strong>@post.AuthorName</strong><small>Shared @post.CreatedAt.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</small></span>
+                    </a>
+                    @if (IsOwnPost)
+                    {
+                        <a class="btn btn-outline-primary" data-testid="post-details-edit" href="@($"/posts/{PostId}/edit")">
+                            <i class="bi bi-pencil" aria-hidden="true"></i> Edit post
+                        </a>
+                    }
+                    else if (_signedIn && _author is not null)
+                    {
+                        <button class="btn btn-outline-primary" type="button" data-testid="post-follow"
+                                aria-pressed="@_author.IsFollowing" @onclick="ToggleFollowAsync" disabled="@_following">
+                            @(_author.IsFollowing ? "Following" : "Follow")
+                        </button>
+                    }
                 </div>
+                @if (_followFailed)
+                {
+                    <p class="text-danger" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Following didn't update. Try again.</p>
+                }
 
-                <AuthorizeView>
-                    <Authorized>
+                <h1 data-testid="post-title">@post.Title</h1>
+                @if (CurrentPreviewImage is not null && !string.IsNullOrWhiteSpace(post.Content))
+                {
+                    <p class="post-story">@post.Content</p>
+                }
+                @if (HasPaintRecipe || IsOwnPost)
+                {
+                    <section class="post-recipe" data-testid="post-details-recipe">
+                        <h2>Paint recipe</h2>
+                        @if (HasPaintRecipe)
+                        {
+                            <dl>
+                                @foreach (var item in PaintRecipeItems)
+                                {
+                                    <div><dt>@item.Label</dt><dd>@item.Value</dd></div>
+                                }
+                            </dl>
+                        }
+                        else
+                        {
+                            <p>Not written down yet. Add the paints and steps while you remember them.</p>
+                            <a class="btn btn-outline-primary" data-testid="post-details-add-recipe" href="@($"/posts/{PostId}/edit?recipe=true")">
+                                <i class="bi bi-pencil" aria-hidden="true"></i> Add a recipe
+                            </a>
+                        }
+                    </section>
+                }
+                @if (post.Project is { IsPublic: true } project)
+                {
+                    <a class="post-project" href="@($"/projects/{project.Id}")" data-testid="post-details-project-link">
+                        <i class="bi bi-images" aria-hidden="true"></i>
+                        <span><strong>Part of @project.Title</strong>
+                            @if (!string.IsNullOrWhiteSpace(project.MilestoneLabel))
+                            {
+                                <small>@project.MilestoneLabel</small>
+                            }
+                        </span>
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </a>
+                }
+                @if (post.Tags is { Count: > 0 })
+                {
+                    <div data-testid="post-details-tag-section">
+                        <TagBadgeList Tags="post.Tags" TestId="post-details-tags" />
+                    </div>
+                }
+
+                <div class="post-actions" data-testid="post-details-artwork-actions">
+                    <LikeButton PostId="@PostId" InitialState="@likes" TestId="post-like-toggle" />
+                    @if (IsOwnPost)
+                    {
+                        <ActionMenu Label="More for this post" TestId="post-menu">
+                            <button class="dropdown-item dropdown-item--delete" data-testid="post-delete" @onclick="ShowDelete">
+                                <i class="bi bi-trash3" aria-hidden="true"></i> Delete post
+                            </button>
+                        </ActionMenu>
+                    }
+                    else
+                    {
+                        <ReportAction InMenu="true" TargetType="@ReportTargetTypes.Post" TargetId="@PostId.ToString()"
+                                      OwnerUserId="@post.CreatedById" TestIdPrefix="post-report" />
+                    }
+                </div>
+                @if (_showDelete)
+                {
+                    <ConfirmDeleteDialog Subject="post" Description="@DeleteDescription" OnConfirm="DeleteAsync" OnCancel="CloseDelete"
+                                         IsBusy="_deleting" Error="@_deleteError" />
+                }
+                <AuthorizeView Roles="Moderator,Admin">
+                    <div class="post-actions" data-testid="post-inline-moderation-controls">
+                        <span data-testid="post-id-badge">#@PostId</span>
+                        @if (_hidden)
+                        {
+                            <div class="status-panel status-panel--warning" role="status" data-testid="post-inline-moderation-result">
+                                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                <div>
+                                    <strong>This post is now hidden</strong>
+                                    <p>Nobody can open it until it's restored.</p>
+                                    <button class="btn btn-outline-secondary" data-testid="post-inline-restore" @onclick="RestorePostAsync" disabled="@_postModerationBusy">Restore post</button>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <button class="btn btn-outline-secondary" data-testid="post-inline-hide" @onclick="HidePostAsync" disabled="@_postModerationBusy">Hide post</button>
+                            @if (_restored)
+                            {
+                                <span role="status" data-testid="post-inline-moderation-result"><i class="bi bi-check2-circle" aria-hidden="true"></i> Post restored.</span>
+                            }
+                        }
+                    </div>
+                </AuthorizeView>
+                @if (_postModerationError is not null)
+                {
+                    <p role="alert" class="text-danger" data-testid="post-inline-moderation-error">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @_postModerationError
+                    </p>
+                }
+
+                <section id="comments" class="post-comments" data-testid="post-details-comments">
+                    <CommentList @ref="_commentList" PostId="@PostId"
+                                 ActiveCommentId="@_activeCommentId"
+                                 LoadingViewerMarkCommentId="@_markLoadingCommentId"
+                                 ViewerMarkErrorCommentId="@_markErrorCommentId"
+                                 ViewerMarkError="@_markError"
+                                 OnToggleViewerMark="ToggleCommentMarkAsync">
                         <CommentForm PostId="@PostId"
+                                     IsOwnPost="@IsOwnPost" ImageCount="@viewer.Images.Count"
                                      CanAttachViewerMark="@(viewer.CanAttachCommentMark && viewer.Images.Count > 0)"
                                      ViewerPlacementActive="@_isCommentPlacementMode"
                                      DraftMark="@_draftCommentMark"
@@ -313,42 +222,13 @@
                                      OnRequestAttachMark="BeginCommentPlacementAsync"
                                      OnRemoveAttachedMark="RemoveDraftCommentMarkAsync"
                                      OnCommentAdded="HandleCommentAddedAsync" />
-                    </Authorized>
-                    <NotAuthorized>
-                        <div class="status-panel status-panel--info mb-0" role="alert">
-                            <div class="status-panel__icon"><i class="bi bi-info-circle" aria-hidden="true"></i></div>
-                            <div>
-                                <div class="status-panel__title">Join the conversation</div>
-                                <p class="status-panel__text mb-0">
-                                    Sign in to join the conversation.
-                                    <button class="btn btn-link p-0 align-baseline" @onclick="GoToLogin">Login</button>
-                                </p>
-                            </div>
-                        </div>
-                    </NotAuthorized>
-                </AuthorizeView>
+                    </CommentList>
+                </section>
             </div>
-
-            <div class="post-details-comments__thread" data-testid="post-details-comment-thread">
-                <div class="post-details-comments__thread-heading">
-                    <p class="section-label mb-0">Discussion</p>
-                    <span>Newest first</span>
-                </div>
-
-                <CommentList @ref="_commentList"
-                             PostId="@PostId"
-                             ActiveCommentId="@_activeCommentId"
-                             LoadingViewerMarkCommentId="@_markLoadingCommentId"
-                             ViewerMarkErrorCommentId="@_markErrorCommentId"
-                             ViewerMarkError="@_markError"
-                             OnToggleViewerMark="ToggleCommentMarkAsync"
-                             ViewerActionLabel="Open close-up"
-                             ViewerActionActiveLabel="Hide marker" />
-            </div>
-        </section>
+        </div>
 
         <RichImageViewer IsOpen="@_isViewerOpen"
-                         Eyebrow="Artwork close-up"
+                         Eyebrow="Close-up"
                          Title="@post.Title"
                          Viewer="@viewer"
                          ActiveImageId="@_activeImageId"
@@ -363,7 +243,7 @@
                          OnClose="CloseViewerAsync">
             <SidePanelContent>
                 <div class="viewer-panel">
-                    <div class="viewer-panel__tabs" role="tablist" aria-label="Artwork details" data-testid="viewer-side-tabs">
+                    <div class="viewer-panel__tabs" role="tablist" aria-label="Post details" data-testid="viewer-side-tabs">
                         <button type="button"
                                 id="@ViewerInfoTabId"
                                 class="viewer-panel__tab @(_viewerSideTab == ViewerSideTab.Info ? "is-active" : null)"
@@ -445,7 +325,7 @@
                         {
                             <div class="post-details-aside__callout" data-testid="viewer-draft-state">
                                 <i class="bi bi-crosshair2" aria-hidden="true"></i>
-                                <span>Draft anchor placed on image @GetImageNumber(_draftCommentMark.PostImageId).</span>
+                                <span>@(viewer.Images.Count > 1 ? $"Pinned to photo {GetImageNumber(_draftCommentMark.PostImageId)}" : "Pinned")</span>
                             </div>
                         }
 
@@ -482,17 +362,17 @@
                                                                  OnRequestAttachMark="BeginCommentPlacementAsync"
                                                                  OnRemoveAttachedMark="RemoveDraftCommentMarkAsync"
                                                                  OnCommentAdded="HandleCommentAddedAsync"
-                                                                 IsViewerCompact="true" />
+                                                                 ImageCount="@viewer.Images.Count" IsViewerCompact="true" />
                                                 </div>
                                             </Authorized>
                                             <NotAuthorized>
                                                 <div class="status-panel status-panel--info viewer-panel__auth-callout" role="alert">
                                                     <div class="status-panel__icon"><i class="bi bi-info-circle" aria-hidden="true"></i></div>
                                                     <div>
-                                                        <div class="status-panel__title">Join the conversation</div>
+                                                        <div class="status-panel__title">Comments</div>
                                                         <p class="status-panel__text mb-0">
-                                                            Sign in to add anchored feedback.
-                                                            <button class="btn btn-link p-0 align-baseline" @onclick="GoToLogin">Login</button>
+                                                            Sign in to answer, or join if you're new here.
+                                                            <button class="btn btn-link p-0 align-baseline" @onclick="GoToLogin">Sign in</button> <a href="/register">Join</a>
                                                         </p>
                                                     </div>
                                                 </div>
@@ -507,4 +387,4 @@
             </SidePanelContent>
         </RichImageViewer>
     }
-</div>
+</article>

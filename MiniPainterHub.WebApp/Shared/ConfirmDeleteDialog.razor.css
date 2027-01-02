@@ -1,0 +1,15 @@
+p {
+    margin: 0;
+    font: 500 .9375rem/1.55 'Manrope', sans-serif;
+    color: var(--ink-soft);
+}
+
+.btn-outline-danger:not(:disabled) {
+    border-color: var(--danger);
+    color: var(--danger);
+    background: var(--surface);
+}
+
+.btn-outline-danger:hover:not(:disabled) {
+    background: var(--sunken);
+}
