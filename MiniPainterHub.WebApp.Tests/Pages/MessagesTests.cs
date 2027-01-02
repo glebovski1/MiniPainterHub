@@ -106,7 +106,7 @@ public class MessagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Markup.Should().Contain("Other Painter");
-            cut.Markup.Should().NotContain("Couldn't load conversations");
+            cut.Markup.Should().NotContain("Conversations didn't load");
         });
     }
 
@@ -201,7 +201,7 @@ public class MessagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Markup.Should().Contain("Existing message");
-            cut.Markup.Should().NotContain("Couldn't load this thread");
+            cut.Markup.Should().NotContain("Messages didn't load");
         });
     }
 
@@ -299,7 +299,7 @@ public class MessagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("Couldn't load this thread");
+            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("Messages didn't load");
         });
     }
 }

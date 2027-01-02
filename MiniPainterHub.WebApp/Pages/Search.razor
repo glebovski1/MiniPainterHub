@@ -32,10 +32,8 @@
 
     @if (!HasRunnableQuery)
     {
-        <EmptyState IconClass="bi bi-search"
-                    Title="Start with at least two characters"
+        <EmptyState Title="Start with at least two characters"
                     Description="Search across projects, posts, users, and tags from one place."
-                    TitleClass="empty-state__title h4"
                     TestId="search-empty-query" />
     }
     else
@@ -76,24 +74,19 @@
                     </div>
                 </div>
             }
-            else if (!string.IsNullOrWhiteSpace(_error))
+            else if (_loadFailed)
             {
-                <div class="status-panel status-panel--error"
-                     role="alert"
-                     tabindex="-1"
-                     @ref="_errorPanel"
-                     data-testid="search-error">
-                    <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Search unavailable</div>
-                        <p class="status-panel__text mb-0">@_error</p>
-                    </div>
-                </div>
+                <LoadError Part="Search results" OnRetry="LoadAsync" TestId="search-error" FocusOnShow="true" />
             }
             else if (CurrentTab == "all")
             {
                 <div class="search-overview-results" data-testid="search-overview-results">
-                    <section class="search-overview-section search-overview-section--projects">
+                    @if (_overview.Projects.Count == 0 && _overview.Posts.Count == 0 && _overview.Users.Count == 0 && _overview.Tags.Count == 0)
+                    {
+                        @NoResults("search-overview-empty")
+                    }
+                    <section class="search-overview-section search-overview-section--projects" hidden="@(_overview.Projects.Count == 0)"
+                             data-testid="@(_overview.Projects.Count == 0 ? "search-overview-projects-empty" : null)">
                         <SectionHeader Eyebrow="Projects"
                                        Title="Hobby projects"
                                        TitleTag="h3"
@@ -104,11 +97,7 @@
                             </Actions>
                         </SectionHeader>
 
-                        @if (_overview.Projects.Count == 0)
-                        {
-                            <p class="text-muted mb-0" data-testid="search-overview-projects-empty">No projects matched.</p>
-                        }
-                        else
+                        @if (_overview.Projects.Count > 0)
                         {
                             <div class="search-project-grid" data-testid="search-overview-projects">
                                 @foreach (var project in _overview.Projects)
@@ -119,7 +108,8 @@
                         }
                     </section>
 
-                    <section class="search-overview-section search-overview-section--posts">
+                    <section class="search-overview-section search-overview-section--posts" hidden="@(_overview.Posts.Count == 0)"
+                             data-testid="@(_overview.Posts.Count == 0 ? "search-overview-posts-empty" : null)">
                         <SectionHeader Eyebrow="Posts"
                                        Title="Posts"
                                        TitleTag="h3"
@@ -130,11 +120,7 @@
                             </Actions>
                         </SectionHeader>
 
-                        @if (_overview.Posts.Count == 0)
-                        {
-                            <p class="text-muted mb-0" data-testid="search-overview-posts-empty">No posts matched.</p>
-                        }
-                        else
+                        @if (_overview.Posts.Count > 0)
                         {
                             <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
                                 @foreach (var post in _overview.Posts)
@@ -147,8 +133,9 @@
                         }
                     </section>
 
-                    <div class="results-grid">
-                        <section class="search-overview-section">
+                    <div class="results-grid" hidden="@(_overview.Users.Count == 0 && _overview.Tags.Count == 0)">
+                        <section class="search-overview-section" hidden="@(_overview.Users.Count == 0)"
+                                 data-testid="@(_overview.Users.Count == 0 ? "search-overview-users-empty" : null)">
                             <SectionHeader Eyebrow="Users"
                                            Title="Users"
                                            TitleTag="h3"
@@ -159,11 +146,7 @@
                                 </Actions>
                             </SectionHeader>
 
-                            @if (_overview.Users.Count == 0)
-                            {
-                                <p class="text-muted mb-0" data-testid="search-overview-users-empty">No users matched.</p>
-                            }
-                            else
+                            @if (_overview.Users.Count > 0)
                             {
                                 <div class="entity-list" data-testid="search-overview-users">
                                     @foreach (var user in _overview.Users)
@@ -183,7 +166,8 @@
                             }
                         </section>
 
-                        <section class="search-overview-section">
+                        <section class="search-overview-section" hidden="@(_overview.Tags.Count == 0)"
+                                 data-testid="@(_overview.Tags.Count == 0 ? "search-overview-tags-empty" : null)">
                             <SectionHeader Eyebrow="Tags"
                                            Title="Tags"
                                            TitleTag="h3"
@@ -194,11 +178,7 @@
                                 </Actions>
                             </SectionHeader>
 
-                            @if (_overview.Tags.Count == 0)
-                            {
-                                <p class="text-muted mb-0" data-testid="search-overview-tags-empty">No tags matched.</p>
-                            }
-                            else
+                            @if (_overview.Tags.Count > 0)
                             {
                                 <div class="entity-list" data-testid="search-overview-tags">
                                     @foreach (var tag in _overview.Tags)
@@ -206,9 +186,15 @@
                                         <button class="entity-row text-start" type="button" @onclick="@(() => NavigateToTag(tag))">
                                             <div class="entity-row__content">
                                                 <div class="entity-row__title">#@tag.Name</div>
-                                                <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? string.Empty : "s")</div>
+                                                @if (tag.PostCount > 0)
+                                                {
+                                                    <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? "" : "s")</div>
+                                                }
                                             </div>
-                                            <span class="badge text-bg-secondary">@tag.PostCount</span>
+                                            @if (tag.PostCount > 0)
+                                            {
+                                                <span class="badge text-bg-secondary">@tag.PostCount</span>
+                                            }
                                         </button>
                                     }
                                 </div>
@@ -230,7 +216,7 @@
 
                     @if (!_postResults.Items.Any())
                     {
-                        <p class="text-muted mb-0" data-testid="search-posts-empty">No posts matched.</p>
+                        @NoResults("search-posts-empty")
                     }
                     else
                     {
@@ -252,7 +238,7 @@
                 <div data-testid="search-projects-results">
                     @if (!_projectResults.Items.Any())
                     {
-                        <p class="text-muted mb-0" data-testid="search-projects-empty">No projects matched.</p>
+                        @NoResults("search-projects-empty")
                     }
                     else
                     {
@@ -272,7 +258,7 @@
                 <div data-testid="search-users-results">
                     @if (!_userResults.Items.Any())
                     {
-                        <p class="text-muted mb-0" data-testid="search-users-empty">No users matched.</p>
+                        @NoResults("search-users-empty")
                     }
                     else
                     {
@@ -301,7 +287,7 @@
                 <div data-testid="search-tags-results">
                     @if (!_tagResults.Items.Any())
                     {
-                        <p class="text-muted mb-0" data-testid="search-tags-empty">No tags matched.</p>
+                        @NoResults("search-tags-empty")
                     }
                     else
                     {
@@ -314,9 +300,15 @@
                                         @onclick="@(() => NavigateToTag(tag))">
                                     <div class="entity-row__content">
                                         <div class="entity-row__title">#@tag.Name</div>
-                                        <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? string.Empty : "s")</div>
+                                        @if (tag.PostCount > 0)
+                                        {
+                                            <div class="entity-row__meta">@tag.PostCount post@(tag.PostCount == 1 ? "" : "s")</div>
+                                        }
                                     </div>
-                                    <span class="badge text-bg-secondary">@tag.PostCount</span>
+                                    @if (tag.PostCount > 0)
+                                    {
+                                        <span class="badge text-bg-secondary">@tag.PostCount</span>
+                                    }
                                 </button>
                             }
                         </div>
@@ -350,9 +342,7 @@
 
     private string _draftQuery = string.Empty;
     private bool _loading;
-    private string? _error;
-    private ElementReference _errorPanel;
-    private bool _focusError;
+    private bool _loadFailed;
     private SearchOverviewDto _overview = new();
     private PagedResult<PostSummaryDto> _postResults = EmptyPage<PostSummaryDto>();
     private PagedResult<HobbyProjectSummaryDto> _projectResults = EmptyPage<HobbyProjectSummaryDto>();
@@ -378,21 +368,17 @@
         await LoadAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_focusError)
-        {
-            return;
-        }
-
-        _focusError = false;
-        await _errorPanel.FocusAsync();
-    }
+    private RenderFragment NoResults(string testId) =>
+        @<EmptyState Title="@($"Nothing matches \"{NormalizedQuery}\"")"
+                     Description="Check the spelling, or try a tag, a painter's name or a project title."
+                     TestId="@testId">
+            <NavLink class="btn btn-outline-primary" href="/search">Clear search</NavLink>
+        </EmptyState>;
 
     private async Task LoadAsync()
     {
         _loading = false;
-        _error = null;
+        _loadFailed = false;
         _overview = new SearchOverviewDto();
         _postResults = EmptyPage<PostSummaryDto>();
         _projectResults = EmptyPage<HobbyProjectSummaryDto>();
@@ -412,7 +398,7 @@
                 var result = await SearchService.GetOverviewAsync(NormalizedQuery);
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -425,7 +411,7 @@
                 var result = await SearchService.SearchPostsAsync(NormalizedQuery, ActiveTag, CurrentPage, SearchPageSize);
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Post search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -438,7 +424,7 @@
                 var result = await SearchService.SearchProjectsAsync(NormalizedQuery, CurrentPage, SearchPageSize);
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("Project search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -451,7 +437,7 @@
                 var result = await SearchService.SearchUsersAsync(NormalizedQuery, CurrentPage, SearchPageSize);
                 if (!result.Success || result.Value is null)
                 {
-                    SetError("User search failed. Please try again.");
+                    _loadFailed = true;
                     return;
                 }
 
@@ -462,7 +448,7 @@
             var tagResult = await SearchService.SearchTagsAsync(NormalizedQuery, CurrentPage, SearchPageSize);
             if (!tagResult.Success || tagResult.Value is null)
             {
-                SetError("Tag search failed. Please try again.");
+                _loadFailed = true;
                 return;
             }
 
@@ -472,12 +458,6 @@
         {
             _loading = false;
         }
-    }
-
-    private void SetError(string message)
-    {
-        _error = message;
-        _focusError = true;
     }
 
     private Task SubmitAsync()

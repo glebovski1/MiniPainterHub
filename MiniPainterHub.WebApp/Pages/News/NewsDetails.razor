@@ -16,23 +16,16 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_loadError))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="news-details-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load announcement</div>
-                <p class="status-panel__text mb-0">@_loadError</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" @onclick="LoadAnnouncementAsync">Retry</button>
-        </div>
+        <LoadError Part="News" TestId="news-details-error" OnRetry="LoadAnnouncementAsync" />
     }
     else if (_announcement is null)
     {
-        <EmptyState IconClass="bi bi-megaphone"
-                    Title="Announcement not found"
-                    Description="This update may have been removed."
-                    TitleClass="empty-state__title h4" />
+        <EmptyState Title="Announcement not found"
+                    Description="This update may have been removed.">
+            <NavLink class="btn btn-outline-primary" href="/news">Back to news</NavLink>
+        </EmptyState>
     }
     else
     {
@@ -59,7 +52,7 @@
 
     private NewsAnnouncementDto? _announcement;
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -69,7 +62,7 @@
     private async Task LoadAnnouncementAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
         try
         {
@@ -78,7 +71,7 @@
         catch
         {
             _announcement = null;
-            _loadError = "Announcement details are unavailable right now.";
+            _loadFailed = true;
         }
         finally
         {

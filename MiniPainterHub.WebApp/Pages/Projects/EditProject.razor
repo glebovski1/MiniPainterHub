@@ -18,6 +18,10 @@
             </div>
         </div>
     }
+    else if (_settingsLoadFailed)
+    {
+        <LoadError Part="Project settings" TestId="project-edit-error" OnRetry="LoadAsync" />
+    }
     else if (!string.IsNullOrWhiteSpace(_loadError))
     {
         <div class="status-panel status-panel--error" role="alert" data-testid="project-edit-error">
@@ -26,7 +30,7 @@
                 <div class="status-panel__title">Project settings unavailable</div>
                 <p class="status-panel__text mb-0">@_loadError</p>
             </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
+            <NavLink class="btn btn-outline-secondary" href="/projects/mine">My projects</NavLink>
         </div>
     }
     else if (_project is not null)
@@ -155,7 +159,10 @@
                             <h2 id="project-diary-manage-heading">Linked progress posts</h2>
                             <p>Label milestones, choose a cover, curate showcase posts, or remove a post from this project without deleting it.</p>
                         </div>
-                        <span class="metric-chip"><span class="metric-chip__value">@_project.EntryCount</span><span class="metric-chip__label">updates</span></span>
+                        @if (_project.EntryCount > 0)
+                        {
+                            <span class="metric-chip"><span class="metric-chip__value">@_project.EntryCount</span><span class="metric-chip__label">update@(_project.EntryCount == 1 ? "" : "s")</span></span>
+                        }
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(_entriesError))
@@ -163,8 +170,11 @@
                         <div class="status-panel status-panel--error" role="alert" data-testid="project-manage-entries-error">
                             <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
                             <p class="status-panel__text mb-0">@_entriesError</p>
-                            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadDiaryAsync">Retry</button>
                         </div>
+                    }
+                    else if (_diaryLoadFailed)
+                    {
+                        <LoadError Part="Linked posts" OnRetry="LoadDiaryAsync" TestId="project-manage-entries-error" />
                     }
                     else if (_entriesLoading)
                     {
@@ -175,12 +185,10 @@
                     }
                     else if (_diaryEntries.Count == 0)
                     {
-                        <EmptyState IconClass="bi bi-journal-text"
-                                    Title="No posts linked yet"
+                        <EmptyState Title="No posts linked yet"
                                     Description="@(_project.IsHidden
                                         ? "This project is hidden by staff, so new progress cannot be added until visibility is restored."
                                         : "Use the available-post list below or publish a new progress post from this project.")"
-                                    TitleClass="empty-state__title h4"
                                     TestId="project-manage-entries-empty">
                             @if (!_project.IsHidden && !_project.IsArchived)
                             {
@@ -328,13 +336,9 @@
                         </div>
                     </form>
 
-                    @if (!string.IsNullOrWhiteSpace(_availableError))
+                    @if (_availableLoadFailed)
                     {
-                        <div class="status-panel status-panel--error" role="alert" data-testid="available-posts-error">
-                            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                            <p class="status-panel__text mb-0">@_availableError</p>
-                            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAvailablePostsAsync">Retry</button>
-                        </div>
+                        <LoadError Part="Available posts" TestId="available-posts-error" OnRetry="LoadAvailablePostsAsync" />
                     }
                     else if (_availableLoading)
                     {
@@ -345,10 +349,8 @@
                     }
                     else if (_availablePosts.Count == 0)
                     {
-                        <EmptyState IconClass="bi bi-images"
-                                    Title="@(string.IsNullOrWhiteSpace(_availableSearch) ? "No unlinked posts available" : "No posts match that search")"
+                        <EmptyState Title="@(string.IsNullOrWhiteSpace(_availableSearch) ? "No unlinked posts available" : "No posts match that search")"
                                     Description="@(string.IsNullOrWhiteSpace(_availableSearch) ? "Publish a new progress post or continue with the entries already linked." : "Try a broader post title or clear the search.")"
-                                    TitleClass="empty-state__title h4"
                                     TestId="available-posts-empty" />
                     }
                     else
@@ -472,7 +474,11 @@
                         <div class="text-danger small" role="alert" data-testid="showcase-error">@_showcaseError</div>
                     }
 
-                    @if (_showcaseLoading)
+                    @if (_showcaseLoadFailed)
+                    {
+                        <LoadError Part="Showcase" TestId="showcase-error" OnRetry="LoadShowcaseAsync" />
+                    }
+                    else if (_showcaseLoading)
                     {
                         <div class="status-panel status-panel--info"><p class="status-panel__text mb-0">Loading showcase...</p></div>
                     }
@@ -501,7 +507,10 @@
                     <button class="btn btn-primary" type="button" data-testid="showcase-save" @onclick="SaveShowcaseAsync" disabled="@(_project.IsArchived || _showcaseBusy || !_showcaseDirty)">
                         @(_showcaseBusy ? "Saving..." : "Save showcase")
                     </button>
-                    <span class="showcase-manager__count">@_showcaseEntries.Count / @HobbyProjectRules.MaxShowcaseEntries selected</span>
+                    @if (_showcaseEntries.Count > 0)
+                    {
+                        <span class="showcase-manager__count">@_showcaseEntries.Count / @HobbyProjectRules.MaxShowcaseEntries selected</span>
+                    }
                 </section>
 
                 <section class="surface-card project-archive-card" aria-labelledby="project-archive-heading">
@@ -568,12 +577,15 @@
     private bool _hasSavedEligibleShowcase;
     private bool _availableLoading;
     private bool _archiveConfirmOpen;
+    private bool _settingsLoadFailed;
+    private bool _diaryLoadFailed;
+    private bool _showcaseLoadFailed;
     private string? _loadError;
     private string? _metadataMessage;
     private string? _lifecycleMessage;
     private string? _entriesError;
     private string? _showcaseError;
-    private string? _availableError;
+    private bool _availableLoadFailed;
     private string _announcement = string.Empty;
 
     private bool CanSaveStatus =>
@@ -589,6 +601,7 @@
     {
         _loading = true;
         _loadError = null;
+        _settingsLoadFailed = false;
         _announcement = string.Empty;
         try
         {
@@ -598,8 +611,15 @@
             if (!result.Success || result.Value is null)
             {
                 _project = null;
-                _loadError = "This project could not be found.";
-                Announce(_loadError);
+                if (result.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
+                {
+                    _loadError = "This project could not be found.";
+                    Announce(_loadError);
+                }
+                else
+                {
+                    _settingsLoadFailed = true;
+                }
                 return;
             }
 
@@ -619,8 +639,7 @@
         catch
         {
             _project = null;
-            _loadError = "We couldn't load project settings. Please try again.";
-            Announce(_loadError);
+            _settingsLoadFailed = true;
         }
         finally
         {
@@ -710,6 +729,7 @@
 
         _entriesLoading = true;
         _entriesError = null;
+        _diaryLoadFailed = false;
         try
         {
             var result = await Projects.GetDiaryAsync(Id, _diaryPage, DiaryPageSize);
@@ -717,8 +737,7 @@
             {
                 _diaryEntries = Array.Empty<HobbyProjectEntryDto>();
                 _diaryTotalPages = 1;
-                _entriesError = "Linked posts could not be loaded.";
-                Announce(_entriesError);
+                _diaryLoadFailed = true;
                 return;
             }
 
@@ -729,8 +748,7 @@
         {
             _diaryEntries = Array.Empty<HobbyProjectEntryDto>();
             _diaryTotalPages = 1;
-            _entriesError = "Linked posts could not be loaded.";
-            Announce(_entriesError);
+            _diaryLoadFailed = true;
         }
         finally
         {
@@ -747,6 +765,7 @@
 
         _showcaseLoading = true;
         _showcaseError = null;
+        _showcaseLoadFailed = false;
         try
         {
             var result = await Projects.GetShowcaseAsync(Id, 1, HobbyProjectRules.MaxShowcaseEntries);
@@ -754,8 +773,7 @@
             {
                 _showcaseEntries = new List<HobbyProjectEntryDto>();
                 _hasSavedEligibleShowcase = false;
-                _showcaseError = "Showcase selections could not be loaded.";
-                Announce(_showcaseError);
+                _showcaseLoadFailed = true;
                 return;
             }
 
@@ -767,8 +785,7 @@
         {
             _showcaseEntries = new List<HobbyProjectEntryDto>();
             _hasSavedEligibleShowcase = false;
-            _showcaseError = "Showcase selections could not be loaded.";
-            Announce(_showcaseError);
+            _showcaseLoadFailed = true;
         }
         finally
         {
@@ -784,7 +801,7 @@
         }
 
         _availableLoading = true;
-        _availableError = null;
+        _availableLoadFailed = false;
         try
         {
             var result = await Projects.GetAvailablePostsAsync(Id, _availableSearch, _availablePage, AvailablePageSize);
@@ -792,8 +809,7 @@
             {
                 _availablePosts = Array.Empty<PostSummaryDto>();
                 _availableTotalPages = 1;
-                _availableError = "Available posts could not be loaded.";
-                Announce(_availableError);
+                _availableLoadFailed = true;
                 return;
             }
 
@@ -804,8 +820,7 @@
         {
             _availablePosts = Array.Empty<PostSummaryDto>();
             _availableTotalPages = 1;
-            _availableError = "Available posts could not be loaded.";
-            Announce(_availableError);
+            _availableLoadFailed = true;
         }
         finally
         {

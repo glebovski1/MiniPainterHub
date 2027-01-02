@@ -46,6 +46,8 @@ public class MyPostsTests : BunitContext
         {
             this.CurrentPath().Should().NotBe("/login");
             cut.Markup.Should().Contain("claims-user");
+            cut.Find(".empty-state__title").TextContent.Should().Be("Nothing shared yet");
+            cut.Find(".empty-state a").GetAttribute("href").Should().Be("/posts/new");
         });
     }
 

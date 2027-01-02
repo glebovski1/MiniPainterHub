@@ -54,13 +54,12 @@ public class MiscComponentTests : BunitContext
     public void EmptyState_RendersConfiguredStructureAndTestId()
     {
         var cut = Render<EmptyState>(parameters => parameters
-            .Add(component => component.IconClass, "bi bi-brush")
             .Add(component => component.Title, "No work yet")
             .Add(component => component.Description, "Start with a first post.")
             .Add(component => component.TestId, "empty-work"));
 
         cut.Find("[data-testid='empty-work']").ClassList.Should().Contain("empty-state");
-        cut.Find(".empty-state__icon i").ClassList.Should().Contain("bi-brush");
+        cut.FindAll(".empty-state__icon, i").Should().BeEmpty();
         cut.Find(".empty-state__title").TextContent.Should().Be("No work yet");
     }
 

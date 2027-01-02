@@ -112,7 +112,7 @@ public class SupportTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='admin-support-error']").TextContent.Should().Contain("support queue");
+            cut.Find("[data-testid='admin-support-error']").TextContent.Should().Contain("Support queue didn't load");
             cut.Find("[data-testid='admin-support-inspector']").TextContent.Should().Contain("Select a request");
         });
     }

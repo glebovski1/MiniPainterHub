@@ -23,29 +23,16 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrEmpty(loadError))
+    else if (loadFailed)
     {
-        <div class="status-panel status-panel--error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load post</div>
-                <p class="status-panel__text mb-0">
-                    @loadError
-                    @if (loadStatus.HasValue)
-                    {
-                        <span class="small">(Status: @((int)loadStatus.Value))</span>
-                    }
-                </p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" @onclick="LoadPostAsync">Retry</button>
-        </div>
+        <LoadError Part="Post" OnRetry="LoadPostAsync" />
     }
     else if (post is null || viewer is null)
     {
-        <EmptyState IconClass="bi bi-binoculars"
-                    Title="Post not found"
-                    Description="This post may have been removed or never existed."
-                    TitleClass="empty-state__title h4" />
+        <EmptyState Title="Post not found"
+                    Description="This post may have been removed or never existed.">
+            <NavLink class="btn btn-outline-primary" href="/">Back to the feed</NavLink>
+        </EmptyState>
     }
     else
     {
@@ -166,8 +153,14 @@
 
                     <div class="post-details-gallery__footer">
                         <div class="mini-stat-bar">
-                            <span class="mini-stat"><i class="bi bi-images" aria-hidden="true"></i> @viewer.Images.Count image(s)</span>
-                            <span class="mini-stat"><i class="bi bi-pin-angle" aria-hidden="true"></i> @viewer.AuthorMarks.Count author note(s)</span>
+                            @if (viewer.Images.Count > 0)
+                            {
+                                <span class="mini-stat"><i class="bi bi-images" aria-hidden="true"></i> @viewer.Images.Count photo@(viewer.Images.Count == 1 ? "" : "s")</span>
+                            }
+                            @if (viewer.AuthorMarks.Count > 0)
+                            {
+                                <span class="mini-stat"><i class="bi bi-pin-angle" aria-hidden="true"></i> @viewer.AuthorMarks.Count author pin@(viewer.AuthorMarks.Count == 1 ? "" : "s")</span>
+                            }
                             <span class="mini-stat"><i class="bi bi-chat-square-text" aria-hidden="true"></i> @(viewer.CanAttachCommentMark ? "Comment anchors available" : "Sign in to add anchors")</span>
                         </div>
                     </div>

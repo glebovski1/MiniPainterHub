@@ -22,10 +22,13 @@
                     <span class="metric-chip__label">Page size</span>
                     <span class="metric-chip__value">@_pageSize</span>
                 </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Total records</span>
-                    <span class="metric-chip__value">@_totalCount</span>
-                </div>
+                @if (_totalCount > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Total records</span>
+                        <span class="metric-chip__value">@_totalCount</span>
+                    </div>
+                }
             </div>
         </div>
     </section>
@@ -66,15 +69,9 @@
             </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" data-testid="audit-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Audit history unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-        </div>
+        <LoadError Part="Audit records" TestId="audit-error" OnRetry="LoadAsync" />
     }
     else if (_loading)
     {
@@ -114,11 +111,10 @@
                         {
                             <tr>
                                 <td colspan="6" class="py-4">
-                                    <div class="empty-state" data-testid="audit-empty">
-                                        <div class="empty-state__icon"><i class="bi bi-journal-x" aria-hidden="true"></i></div>
-                                        <h3 class="empty-state__title h5">No audit records found</h3>
-                                        <p class="empty-state__text mb-0">Try broadening the filter set to see more history.</p>
-                                    </div>
+                                    <EmptyState Title="No audit records found"
+                                                Description="Try broadening the filter set to see more history."
+                                                TitleTag="h3"
+                                                TestId="audit-empty" />
                                 </td>
                             </tr>
                         }
@@ -143,7 +139,7 @@
             <div class="paginator-bar">
                 <button class="btn btn-outline-secondary" type="button" data-testid="audit-prev" @onclick="LoadPreviousPageAsync" disabled="@(!_hasPreviousPage || _loading)">Previous</button>
                 <button class="btn btn-outline-secondary" type="button" data-testid="audit-next" @onclick="LoadNextPageAsync" disabled="@(!_hasNextPage || _loading)">Next</button>
-                <span class="text-muted" data-testid="audit-page-state">Page @_page &middot; @_totalCount total</span>
+                <span class="text-muted" data-testid="audit-page-state">Page @_page@(_totalCount > 0 ? $" · {_totalCount} total" : "")</span>
             </div>
         </section>
     }
@@ -152,7 +148,7 @@
 @code {
     private readonly List<MiniPainterHub.Common.DTOs.ModerationAuditDto> _items = new();
     private bool _loading;
-    private string? _error;
+    private bool _loadFailed;
 
     private int _page = 1;
     private int _pageSize = 20;
@@ -200,7 +196,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
 
         try
         {
@@ -217,7 +213,7 @@
             {
                 _items.Clear();
                 _totalCount = 0;
-                _error = "Could not load audit records. Please try again.";
+                _loadFailed = true;
                 return;
             }
 

@@ -44,7 +44,15 @@
         }
         else
         {
-            <UsersPost UserId="@MyId" UserName="@MyName" ShowTitle="false" />
+            <UsersPost UserId="@MyId" UserName="@MyName" ShowTitle="false">
+                <EmptyContent>
+                    <EmptyState Title="Nothing shared yet"
+                                Description="Bring the piece on your desk. The awkward middle counts too."
+                                TitleTag="h3">
+                        <NavLink class="btn btn-primary" href="/posts/new">New post</NavLink>
+                    </EmptyState>
+                </EmptyContent>
+            </UsersPost>
         }
     </section>
 </div>

@@ -22,10 +22,13 @@
                     <span class="metric-chip__label">Current page</span>
                     <span class="metric-chip__value">@_page of @_totalPages</span>
                 </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Items loaded</span>
-                    <span class="metric-chip__value">@_items.Count</span>
-                </div>
+                @if (_items.Count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Items loaded</span>
+                        <span class="metric-chip__value">@_items.Count</span>
+                    </div>
+                }
                 <div class="metric-chip">
                     <span class="metric-chip__label">Filter status</span>
                     <span class="metric-chip__value">@(!string.IsNullOrWhiteSpace(_status) ? _status : "All")</span>
@@ -97,7 +100,11 @@
         </div>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_error))
+    @if (_loadFailed)
+    {
+        <LoadError Part="Reports" TestId="reports-error" OnRetry="LoadAsync" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_error))
     {
         <div class="status-panel status-panel--error" data-testid="reports-error">
             <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
@@ -119,10 +126,8 @@
     }
     else if (_items.Count == 0)
     {
-        <EmptyState IconClass="bi bi-inbox"
-                    Title="No matching reports"
+        <EmptyState Title="No matching reports"
                     Description="Try a broader filter set or switch back to open items."
-                    TitleClass="empty-state__title h4"
                     TestId="reports-empty" />
     }
     else
@@ -294,14 +299,14 @@
                          data-testid="report-project-preview-error">
                         <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
                         <div>
-                            <div class="status-panel__title">Project inspector unavailable</div>
+                            <div class="status-panel__title">Project preview didn't load</div>
                             <p class="status-panel__text mb-0">@_projectInspectorError</p>
                         </div>
                         <button class="btn btn-link btn-sm ms-auto"
                                 type="button"
                                 data-testid="report-project-preview-retry"
                                 @onclick="() => LoadProjectPreviewAsync(_inspectedProjectId.Value)">
-                            Retry
+                            Try again
                         </button>
                     </div>
                 }
@@ -419,6 +424,7 @@
 
     private bool _loading;
     private bool _resolving;
+    private bool _loadFailed;
     private string? _error;
     private int _page = 1;
     private int _pageSize = 10;
@@ -466,6 +472,7 @@
     private async Task LoadAsync()
     {
         _loading = true;
+        _loadFailed = false;
         _error = null;
 
         try
@@ -483,7 +490,7 @@
             {
                 _items.Clear();
                 _totalPages = 1;
-                _error = "Could not load reports. Please try again.";
+                _loadFailed = true;
                 return;
             }
 

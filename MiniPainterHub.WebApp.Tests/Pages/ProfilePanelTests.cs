@@ -18,7 +18,25 @@ public class ProfilePanelTests : BunitContext
 
         cut.Find("[data-testid='profile-edit']").Should().NotBeNull();
         cut.Find(".profile-panel__layout").Should().NotBeNull();
-        cut.Find(".metric-grid--profile").TextContent.Should().Contain("Followers");
+        cut.FindAll(".metric-grid--profile").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(2, 0, "Followers")]
+    [InlineData(0, 1, "Following")]
+    public void OnlyShowsNonzeroProfileCounts(int followers, int following, string label)
+    {
+        var cut = Render<ProfilePanel>(parameters => parameters
+            .Add(p => p.Profile, new UserProfileDto
+            {
+                UserId = "user-1",
+                FollowerCount = followers,
+                FollowingCount = following
+            }));
+
+        var metric = cut.FindAll(".metric-grid--profile .metric-chip").Should().ContainSingle().Subject;
+        metric.TextContent.Should().Contain(label);
+        metric.TextContent.Should().NotContain("0");
     }
 
     [Fact]

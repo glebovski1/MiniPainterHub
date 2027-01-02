@@ -49,10 +49,19 @@
             </div>
         }
 
-        <div class="hobby-project-card__metrics" aria-label="Project activity">
-            <span><strong>@Project.EntryCount</strong> update@(Project.EntryCount == 1 ? string.Empty : "s")</span>
-            <span><strong>@Project.ShowcaseCount</strong> showcase</span>
-        </div>
+        @if (Project.EntryCount > 0 || Project.ShowcaseCount > 0)
+        {
+            <div class="hobby-project-card__metrics" aria-label="Project activity">
+                @if (Project.EntryCount > 0)
+                {
+                    <span><strong>@Project.EntryCount</strong> update@(Project.EntryCount == 1 ? "" : "s")</span>
+                }
+                @if (Project.ShowcaseCount > 0)
+                {
+                    <span><strong>@Project.ShowcaseCount</strong> showcase pick@(Project.ShowcaseCount == 1 ? "" : "s")</span>
+                }
+            </div>
+        }
 
         @if (ShowOwner)
         {

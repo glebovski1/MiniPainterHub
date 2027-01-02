@@ -16,29 +16,22 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_loadError))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="guide-details-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Couldn't load guide</div>
-                <p class="status-panel__text mb-0">@_loadError</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" @onclick="LoadGuideAsync">Retry</button>
-        </div>
+        <LoadError Part="Guide" TestId="guide-details-error" OnRetry="LoadGuideAsync" />
     }
     else if (_guide is null)
     {
-        <EmptyState IconClass="bi bi-journal-x"
-                    Title="Guide not found"
-                    Description="This walkthrough may have been removed."
-                    TitleClass="empty-state__title h4" />
+        <EmptyState Title="Guide not found"
+                    Description="This walkthrough may have been removed.">
+            <NavLink class="btn btn-outline-primary" href="/guides">Back to guides</NavLink>
+        </EmptyState>
     }
     else
     {
         <PageHero Eyebrow="Painting guide"
                   Title="@_guide.Title"
-                  Description="@($"By {_guide.AuthorName} • {_guide.Steps.Count} step(s)")"
+                  Description="@(_guide.Steps.Count == 0 ? $"By {_guide.AuthorName}" : $"By {_guide.AuthorName} • {_guide.Steps.Count} {(_guide.Steps.Count == 1 ? "step" : "steps")}")"
                   FrameName="Guide Details Header">
             <Actions>
                 <button class="btn btn-outline-secondary" @onclick='() => Nav.NavigateTo("/guides")'>
@@ -105,7 +98,7 @@
 
     private PaintingGuideDto? _guide;
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -115,7 +108,7 @@
     private async Task LoadGuideAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
         try
         {
@@ -124,7 +117,7 @@
         catch
         {
             _guide = null;
-            _loadError = "Guide details are unavailable right now.";
+            _loadFailed = true;
         }
         finally
         {

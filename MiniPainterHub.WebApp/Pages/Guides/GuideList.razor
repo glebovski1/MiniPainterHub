@@ -13,10 +13,13 @@
         <Actions>
             <AuthorizeView>
                 <Authorized>
-                    <NavLink class="btn btn-primary" href="/guides/new" data-testid="guides-new-link">
-                        <i class="bi bi-journal-plus" aria-hidden="true"></i>
-                        <span>Write guide</span>
-                    </NavLink>
+                    @if (_guides.Count > 0 || _loadFailed)
+                    {
+                        <NavLink class="btn btn-primary" href="/guides/new" data-testid="guides-new-link">
+                            <i class="bi bi-journal-plus" aria-hidden="true"></i>
+                            <span>Write guide</span>
+                        </NavLink>
+                    }
                 </Authorized>
             </AuthorizeView>
         </Actions>
@@ -30,16 +33,9 @@
                        TitleClass="section-heading__title h3 mb-0"
                        SectionName="Guide List" />
 
-        @if (!string.IsNullOrWhiteSpace(_loadError))
+        @if (_loadFailed)
         {
-            <div class="status-panel status-panel--error" role="alert" data-testid="guides-error">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Couldn't load guides</div>
-                    <p class="status-panel__text mb-0">@_loadError</p>
-                </div>
-                <button class="btn btn-link btn-sm ms-auto" @onclick="LoadGuidesAsync">Retry</button>
-            </div>
+            <LoadError Part="Guides" TestId="guides-error" OnRetry="LoadGuidesAsync" />
         }
         else if (_isLoading)
         {
@@ -53,10 +49,17 @@
         }
         else if (_guides.Count == 0)
         {
-            <EmptyState IconClass="bi bi-journal-text"
-                        Title="No guides yet"
-                        Description="The first painting walkthrough will appear here."
-                        TitleClass="empty-state__title h4" />
+            <EmptyState Title="No guides yet"
+                        Description="A guide shows one technique step by step, with photos. Worked something out lately? Write it down for the next painter.">
+                <AuthorizeView>
+                    <Authorized>
+                        <NavLink class="btn btn-primary" href="/guides/new" data-testid="guides-new-link">Write a guide</NavLink>
+                    </Authorized>
+                    <NotAuthorized>
+                        <NavLink class="btn btn-outline-primary" href="/login?returnUrl=%2Fguides%2Fnew">Sign in to write one</NavLink>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </EmptyState>
         }
         else
         {
@@ -79,7 +82,10 @@
 
                         <div class="guide-card__body">
                             <div class="guide-card__meta">
-                                <span>@guide.StepCount step(s)</span>
+                                @if (guide.StepCount > 0)
+                                {
+                                    <span>@guide.StepCount step@(guide.StepCount == 1 ? "" : "s")</span>
+                                }
                                 <span>@guide.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy")</span>
                             </div>
                             <NavLink class="guide-card__title" href="@($"/guides/{guide.Id}")">@guide.Title</NavLink>
@@ -100,7 +106,7 @@
     private const int PageSize = 12;
     private List<PaintingGuideSummaryDto> _guides = new();
     private bool _isLoading = true;
-    private string? _loadError;
+    private bool _loadFailed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -110,13 +116,13 @@
     private async Task LoadGuidesAsync()
     {
         _isLoading = true;
-        _loadError = null;
+        _loadFailed = false;
 
         var result = await GuideService.GetAllAsync(1, PageSize);
         if (!result.Success)
         {
             _guides = new List<PaintingGuideSummaryDto>();
-            _loadError = "Guide list is unavailable right now.";
+            _loadFailed = true;
             _isLoading = false;
             return;
         }

@@ -24,14 +24,7 @@
     }
     else if (_methods is null)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="sign-in-methods-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Sign-in methods are unavailable</div>
-                <p class="status-panel__text mb-0">Try loading the page again.</p>
-            </div>
-        </div>
-        <button class="btn btn-primary align-self-start" @onclick="LoadAsync">Retry</button>
+        <LoadError Part="Sign-in methods" TestId="sign-in-methods-error" OnRetry="LoadAsync" />
     }
     else
     {

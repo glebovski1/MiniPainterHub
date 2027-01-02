@@ -14,14 +14,21 @@
             </div>
 
             <div class="metric-grid">
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Loaded</span>
-                    <span class="metric-chip__value">@_tickets.Count</span>
-                </div>
-                <div class="metric-chip">
-                    <span class="metric-chip__label">Awaiting admin</span>
-                    <span class="metric-chip__value">@_tickets.Count(ticket => ticket.Status is SupportTicketStatuses.New or SupportTicketStatuses.WaitingForAdmin)</span>
-                </div>
+                @if (_tickets.Count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Loaded</span>
+                        <span class="metric-chip__value">@_tickets.Count</span>
+                    </div>
+                }
+                @{ var count = _tickets.Count(ticket => ticket.Status is SupportTicketStatuses.New or SupportTicketStatuses.WaitingForAdmin); }
+                @if (count > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Awaiting admin</span>
+                        <span class="metric-chip__value">@count</span>
+                    </div>
+                }
                 <div class="metric-chip">
                     <span class="metric-chip__label">Page</span>
                     <span class="metric-chip__value">@_query.PageNumber / @_totalPages</span>
@@ -69,16 +76,9 @@
         </button>
     </section>
 
-    @if (!string.IsNullOrWhiteSpace(_queueError))
+    @if (_queueLoadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="admin-support-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Support queue unavailable</div>
-                <p class="status-panel__text mb-0">@_queueError</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadQueueAsync">Retry</button>
-        </div>
+        <LoadError Part="Support queue" TestId="admin-support-error" OnRetry="LoadQueueAsync" />
     }
 
     <div class="admin-support-layout">
@@ -95,10 +95,8 @@
             }
             else if (_tickets.Count == 0)
             {
-                <EmptyState IconClass="bi bi-inbox"
-                            Title="No matching requests"
+                <EmptyState Title="No matching requests"
                             Description="Try another status, category, or search term."
-                            TitleClass="empty-state__title h4"
                             TestId="admin-support-empty" />
             }
             else
@@ -254,7 +252,7 @@
     private bool _loading = true;
     private bool _detailLoading;
     private bool _actionBusy;
-    private string? _queueError;
+    private bool _queueLoadFailed;
     private string? _actionError;
 
     protected override Task OnInitializedAsync() => LoadQueueAsync();
@@ -262,7 +260,7 @@
     private async Task LoadQueueAsync()
     {
         _loading = true;
-        _queueError = null;
+        _queueLoadFailed = false;
         try
         {
             var result = await SupportTickets.GetAdminQueueAsync(_query);
@@ -270,7 +268,7 @@
             {
                 _tickets = Array.Empty<SupportTicketSummaryDto>();
                 _selectedTicket = null;
-                _queueError = "We couldn't load the support queue. Please try again.";
+                _queueLoadFailed = true;
                 return;
             }
 
@@ -291,7 +289,7 @@
         {
             _tickets = Array.Empty<SupportTicketSummaryDto>();
             _selectedTicket = null;
-            _queueError = "We couldn't load the support queue. Please try again.";
+            _queueLoadFailed = true;
         }
         finally
         {

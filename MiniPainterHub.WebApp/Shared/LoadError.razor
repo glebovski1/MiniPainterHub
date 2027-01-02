@@ -1,0 +1,25 @@
+<div class="status-panel status-panel--error" role="alert" data-testid="@TestId" tabindex="-1" @ref="_panel">
+    <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
+    <div>
+        <div class="status-panel__title">@Part didn't load</div>
+        <p class="status-panel__text mb-0">The connection may have dropped.</p>
+        <button class="btn btn-outline-secondary mt-2" type="button" @onclick="OnRetry">Try again</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Part { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public EventCallback OnRetry { get; set; }
+    [Parameter] public string? TestId { get; set; }
+    [Parameter] public bool FocusOnShow { get; set; }
+
+    private ElementReference _panel;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && FocusOnShow)
+        {
+            await _panel.FocusAsync();
+        }
+    }
+}

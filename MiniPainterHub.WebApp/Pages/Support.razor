@@ -11,10 +11,13 @@
               Description="Send a private request to the Roll &amp; Paint admins and keep every reply together in one thread."
               FrameName="Support Header">
         <Actions>
-            <NavLink class="btn btn-primary" href="/support/new" data-testid="support-new-link">
-                <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                <span>New request</span>
-            </NavLink>
+            @if (_tickets.Count > 0 || _loadFailed)
+            {
+                <NavLink class="btn btn-primary" href="/support/new" data-testid="support-new-link">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                    <span>New request</span>
+                </NavLink>
+            }
         </Actions>
     </PageHero>
 
@@ -24,16 +27,29 @@
             <h2>Conversations with the admin team</h2>
             <p>Replies stay private between you and Roll &amp; Paint admins.</p>
         </div>
-        <div class="support-overview__metrics">
-            <div class="metric-chip">
-                <span class="metric-chip__label">Open</span>
-                <span class="metric-chip__value">@_tickets.Count(ticket => ticket.Status != SupportTicketStatuses.Resolved)</span>
+        @{
+            var open = _tickets.Count(ticket => ticket.Status != SupportTicketStatuses.Resolved);
+            var unread = _tickets.Count(ticket => ticket.HasUnreadStaffReply);
+        }
+        @if (open > 0 || unread > 0)
+        {
+            <div class="support-overview__metrics">
+                @if (open > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Open</span>
+                        <span class="metric-chip__value">@open</span>
+                    </div>
+                }
+                @if (unread > 0)
+                {
+                    <div class="metric-chip">
+                        <span class="metric-chip__label">Unread</span>
+                        <span class="metric-chip__value">@unread</span>
+                    </div>
+                }
             </div>
-            <div class="metric-chip">
-                <span class="metric-chip__label">Unread</span>
-                <span class="metric-chip__value">@_tickets.Count(ticket => ticket.HasUnreadStaffReply)</span>
-            </div>
-        </div>
+        }
     </section>
 
     <section class="support-filter-bar" aria-label="Ticket filters">
@@ -62,25 +78,16 @@
             </div>
         </div>
     }
-    else if (!string.IsNullOrWhiteSpace(_error))
+    else if (_loadFailed)
     {
-        <div class="status-panel status-panel--error" role="alert" data-testid="support-error">
-            <div class="status-panel__icon"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Support requests unavailable</div>
-                <p class="status-panel__text mb-0">@_error</p>
-            </div>
-            <button class="btn btn-link btn-sm ms-auto" type="button" @onclick="LoadAsync">Retry</button>
-        </div>
+        <LoadError Part="Support requests" TestId="support-error" OnRetry="LoadAsync" />
     }
     else if (_tickets.Count == 0)
     {
-        <EmptyState IconClass="bi bi-life-preserver"
-                    Title="No support requests yet"
-                    Description="Need a hand with your account, a bug, or a safety concern? Start a private request."
-                    TitleClass="empty-state__title h4"
+        <EmptyState Title="No support requests"
+                    Description="Tell us about a problem with your account, or something on the site that isn't working."
                     TestId="support-empty">
-            <NavLink class="btn btn-primary mt-2" href="/support/new">Create your first request</NavLink>
+            <NavLink class="btn btn-outline-primary" href="/support/new" data-testid="support-new-link">New request</NavLink>
         </EmptyState>
     }
     else
@@ -128,21 +135,21 @@
     private IReadOnlyList<SupportTicketSummaryDto> _tickets = Array.Empty<SupportTicketSummaryDto>();
     private int _totalPages = 1;
     private bool _loading = true;
-    private string? _error;
+    private bool _loadFailed;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         _loading = true;
-        _error = null;
+        _loadFailed = false;
         try
         {
             var result = await SupportTickets.GetMineAsync(_query);
             if (!result.Success || result.Value is null)
             {
                 _tickets = Array.Empty<SupportTicketSummaryDto>();
-                _error = "We couldn't load your support history. Please try again.";
+                _loadFailed = true;
                 return;
             }
 
@@ -153,7 +160,7 @@
         catch
         {
             _tickets = Array.Empty<SupportTicketSummaryDto>();
-            _error = "We couldn't load your support history. Please try again.";
+            _loadFailed = true;
         }
         finally
         {

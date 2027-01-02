@@ -9,13 +9,7 @@
         <div class="status-panel__icon"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i></div>
         <div>
             <div class="status-panel__title">Couldn’t post comment</div>
-            <p class="status-panel__text mb-0">
-                @_submitError
-                @if (_submitStatus.HasValue)
-                {
-                    <span class="small">(Status: @((int)_submitStatus.Value))</span>
-                }
-            </p>
+            <p class="status-panel__text mb-0">@_submitError</p>
         </div>
     </div>
 }
@@ -149,7 +143,6 @@
     private bool _isSubmitting;
     private string? _submitError;
     private string? _validationError;
-    private HttpStatusCode? _submitStatus;
 
     private void HandleTextChanged(ChangeEventArgs args)
     {
@@ -160,7 +153,6 @@
     private async Task HandleSubmit()
     {
         _submitError = null;
-        _submitStatus = null;
         _validationError = null;
 
         if (string.IsNullOrWhiteSpace(_model.Text))
@@ -187,7 +179,6 @@
         }
         else
         {
-            _submitStatus = response.StatusCode;
             _submitError = response.StatusCode == HttpStatusCode.Unauthorized
                 ? "Please sign in to add a comment."
                 : "We couldn't post your comment. Please try again.";

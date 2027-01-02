@@ -21,6 +21,13 @@
             </div>
         </div>
     }
+    else if (_followers.Count == 0 && _following.Count == 0)
+    {
+        <EmptyState Title="You don't follow anyone yet"
+                    Description="Painters you follow, and painters who follow you, are listed here.">
+            <NavLink class="btn btn-outline-primary" href="/search">Find painters</NavLink>
+        </EmptyState>
+    }
     else
     {
         <div class="results-grid">
@@ -29,15 +36,15 @@
                                Title="Followers"
                                Description="Painters who are following your work."
                                SectionName="Followers" />
-                @RenderUsers(_followers, "No followers yet.")
+                @RenderUsers(_followers)
             </section>
 
             <section class="surface-card">
                 <SectionHeader Eyebrow="Following"
                                Title="Following"
-                               Description="The creators you've chosen to keep up with."
+                               Description="The painters you've chosen to keep up with."
                                SectionName="Following" />
-                @RenderUsers(_following, "You are not following anyone yet.")
+                @RenderUsers(_following)
             </section>
         </div>
     }
@@ -55,16 +62,14 @@
         _loading = false;
     }
 
-    private RenderFragment RenderUsers(IReadOnlyList<UserListItemDto> users, string emptyText) => builder =>
+    private RenderFragment RenderUsers(IReadOnlyList<UserListItemDto> users) => builder =>
     {
         if (users.Count == 0)
         {
-            builder.OpenComponent<EmptyState>(0);
-            builder.AddAttribute(1, "IconClass", "bi bi-person-plus");
-            builder.AddAttribute(2, "Title", emptyText);
-            builder.AddAttribute(3, "TitleTag", "h3");
-            builder.AddAttribute(4, "TitleClass", "empty-state__title h5");
-            builder.CloseComponent();
+            builder.OpenElement(0, "p");
+            builder.AddAttribute(1, "class", "empty-state__text");
+            builder.AddContent(2, "No one yet.");
+            builder.CloseElement();
             return;
         }
 

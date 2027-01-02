@@ -14,7 +14,7 @@
 
 .dashboard-sidebar-kicker,
 .dashboard-sidebar-section__label {
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.74rem;
     font-weight: 900;
     letter-spacing: 0.14em;
@@ -62,7 +62,7 @@
 }
 
 .dashboard-hub-card__eyebrow {
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.68rem;
     font-weight: 900;
     letter-spacing: 0.14em;

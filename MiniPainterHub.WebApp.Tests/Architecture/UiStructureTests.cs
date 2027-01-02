@@ -83,8 +83,12 @@ public class UiStructureTests
         appCss.Should().Contain(".btn-primary.active");
         appCss.Should().Contain(".btn-primary:active");
         appCss.Should().Contain(".btn-primary:focus");
-        appCss.Should().Contain("rgba(31, 91, 82, 0.3)");
-        appCss.Should().MatchRegex(@"(?s)\.btn-primary\.disabled,\s*\.btn-primary:disabled,\s*fieldset:disabled \.btn-primary\s*\{[^}]*background: rgba\(31, 91, 82, 0\.12\);[^}]*box-shadow: none;[^}]*opacity: 1;");
+        appCss.Should().Contain("outline: 3px solid var(--primary-700)");
+        appCss.Should().Contain("outline-offset: 2px");
+        appCss.Should().MatchRegex(@"(?s)\.btn:disabled,[^{]+\{[^}]*color: var\(--ink-700\);[^}]*background: var\(--sunken\);[^}]*opacity: 1;");
+        appCss.Should().Contain("--ink-500: var(--ink-700);");
+        appCss.Should().Contain("--ink-600: var(--ink-700);");
+        appCss.Should().Contain("border-color: var(--field-edge);");
         indexHtml.Should().Contain("toast-container app-toast-container position-fixed end-0");
         indexHtml.Should().NotContain("toast-container position-fixed top-0");
         indexHtml.Should().Contain("getElementById('appHeader')");

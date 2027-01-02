@@ -961,7 +961,7 @@ public partial class RichImageViewer
         }
         catch
         {
-            _authorMarkError = "We couldn't save that annotation. Your placement is still available to retry.";
+            _authorMarkError = "We couldn't save that annotation. We kept the spot you picked. Try again.";
         }
         finally
         {
@@ -988,7 +988,7 @@ public partial class RichImageViewer
         }
         catch
         {
-            _authorMarkError = "We couldn't delete that annotation. Please retry.";
+            _authorMarkError = "We couldn't delete that annotation. Please try again.";
         }
         finally
         {

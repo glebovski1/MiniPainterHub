@@ -174,7 +174,7 @@ public class SupportPagesTests : BunitContext
 
         var cut = Render<SupportListPage>();
 
-        cut.WaitForAssertion(() => cut.Find("[data-testid='support-error']").TextContent.Should().Contain("support history"));
+        cut.WaitForAssertion(() => cut.Find("[data-testid='support-error']").TextContent.Should().Contain("Support requests didn't load"));
     }
 
     private static SupportTicketSummaryDto Summary(int id, string subject, string status, bool unread = false) => new()

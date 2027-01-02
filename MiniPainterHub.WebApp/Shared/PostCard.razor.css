@@ -209,7 +209,7 @@
 
 .post-card__project-link:hover,
 .post-card__project-link:focus-visible {
-    color: var(--accent-clay);
+    color: var(--clay-text);
     text-decoration: underline;
 }
 

@@ -109,7 +109,7 @@
 
 .public-profile-card__panel-label {
     margin-bottom: 0.8rem;
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.77rem;
     font-weight: 700;
     letter-spacing: 0.16em;
@@ -164,7 +164,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    color: var(--accent-clay);
+    color: var(--clay-text);
     font-size: 0.76rem;
     font-weight: 700;
     letter-spacing: 0.14em;
