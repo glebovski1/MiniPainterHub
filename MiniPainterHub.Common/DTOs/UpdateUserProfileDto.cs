@@ -8,9 +8,8 @@ namespace MiniPainterHub.Common.DTOs
         [StringLength(100)]
         public string DisplayName { get; set; } = string.Empty;
 
-        [Required]
         [StringLength(500)]
-        public string Bio { get; set; } = string.Empty;
+        public string? Bio { get; set; }
 
     }
 }

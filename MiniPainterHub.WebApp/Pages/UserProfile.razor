@@ -1,157 +1,102 @@
 @page "/profile"
-@inject MiniPainterHub.WebApp.Services.Interfaces.IProfileService Profiles
+@attribute [Authorize]
+@inject IProfileService Profiles
+@inject NavigationManager Nav
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Your identity"
-              Title="My Profile"
-              Description="Adjust your public presentation without changing the underlying profile flow or save behavior."
-              FrameName="Profile Header" />
+<PageTitle>Edit profile | Roll &amp; Paint</PageTitle>
 
-    @if (_busyInit)
+<div class="edit-painter">
+    @if (_loading)
     {
-        <div class="status-panel status-panel--info">
-            <div class="status-panel__icon"><i class="bi bi-person-circle" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Loading your profile</div>
-                <p class="status-panel__text mb-0">Pulling in your current profile details.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="profile" Rows="true" />
     }
-    else if (_profile is null)
+    else if (_failed)
     {
-        <section class="surface-card">
-            <SectionHeader Eyebrow="Getting started"
-                           Title="Create your profile"
-                           Description="Add a name and short bio so other painters can find and follow you."
-                           SectionName="Create Profile" />
-
-            <EditForm Model="_create" OnValidSubmit="Create" class="form-grid">
-                <DataAnnotationsValidator />
-                <ValidationSummary class="text-danger small mb-0" />
-
-                <div>
-                    <label class="form-label">Display name</label>
-                    <InputText @bind-Value="_create.DisplayName" class="form-control" data-testid="profile-create-display-name" placeholder="e.g. Sam Painter" />
-                    <ValidationMessage For="@(() => _create.DisplayName)" class="text-danger" />
-                </div>
-
-                <div>
-                    <label class="form-label">Bio</label>
-                    <InputTextArea @bind-Value="_create.Bio" class="form-control" data-testid="profile-create-bio" rows="5" placeholder="A short bio..." />
-                    <div class="form-text">Max 500 characters.</div>
-                    <ValidationMessage For="@(() => _create.Bio)" class="text-danger" />
-                </div>
-
-                <button class="btn btn-primary" type="submit" data-testid="profile-create-submit" disabled="@_busy">
-                    @if (_busy)
-                    {
-                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-                    }
-                    Create profile
-                </button>
-            </EditForm>
-        </section>
+        <LoadError Part="Profile" OnRetry="LoadAsync" />
     }
     else
     {
-        <ProfilePanel Title="Profile"
-                      Profile="_profile"
-                      IsOwner="true"
-                      EditEnabled="_editing"
-                      Busy="_busy"
-                      BusyAction="_busyAction"
-                      OnBeginEdit="BeginEdit"
-                      OnCancel="CancelEdit"
-                      OnSave="Save"
-                      OnUploadAvatar="UploadAvatar"
-                      OnRemoveAvatar="RemoveAvatar" />
-
-        @if (!string.IsNullOrWhiteSpace(_error))
+        <a href="@BackLink"><i class="bi bi-arrow-left"></i> @(_profile is null ? "Feed" : "Back to your profile")</a>
+        <h1>Edit profile</h1>
+        <ProfilePanel Profile="_profile" Busy="_busy" OnCancel="Close" OnSave="SaveAsync" OnUploadAvatar="SelectAvatar" OnRemoveAvatar="RemoveAvatar" />
+        @if (_error is not null)
         {
-            <div class="status-panel status-panel--error mt-3" role="alert">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Profile update failed</div>
-                    <p class="status-panel__text mb-0">@_error</p>
-                </div>
-            </div>
+            <p role="alert" class="text-danger">@_error</p>
         }
     }
 </div>
 
 @code {
-    private bool _busyInit = true;
-    private bool _busy = false;
-    private string _busyAction = string.Empty;
-    private bool _editing = false;
+    private bool _loading = true;
+    private bool _failed;
+    private bool _busy;
     private string? _error;
-
     private UserProfileDto? _profile;
-    private CreateUserProfileDto _create = new();
+    private IBrowserFile? _file;
+    private bool _remove;
+    private string BackLink => _profile is null ? "/" : $"/users/{_profile.UserId}";
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        _loading = true;
+        _failed = false;
         try
         {
             _profile = await Profiles.GetMineAsync();
         }
-        catch (Exception ex) { _error = ex.Message; }
-        finally { _busyInit = false; }
+        catch
+        {
+            _failed = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
-    private async Task Create()
+    private void Close() => Nav.NavigateTo(BackLink);
+
+    private void SelectAvatar(IBrowserFile file)
     {
-        _error = null;
-        _busy = true; _busyAction = "create";
-        try
-        {
-            _profile = await Profiles.CreateMineAsync(_create);
-            _editing = false;
-        }
-        catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; _busyAction = string.Empty; }
+        _file = file;
+        _remove = false;
     }
 
-    private void BeginEdit() => _editing = true;
-    private void CancelEdit() => _editing = false;
-
-    private async Task Save(UpdateUserProfileDto dto)
+    private void RemoveAvatar()
     {
-        _error = null;
-        _busy = true; _busyAction = "save";
-        try
-        {
-            _profile = await Profiles.UpdateMineAsync(dto);
-            _editing = false;
-        }
-        catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; _busyAction = string.Empty; }
+        _file = null;
+        _remove = true;
     }
 
-    private async Task UploadAvatar(IBrowserFile file)
+    private async Task SaveAsync(UpdateUserProfileDto dto)
     {
-        if (!_editing) return;
+        _busy = true;
         _error = null;
-        _busy = true; _busyAction = "upload-avatar";
         try
         {
-            _profile = await Profiles.UploadAvatarAsync(file);
-            StateHasChanged();
-        }
-        catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; _busyAction = string.Empty; }
-    }
+            _profile = _profile is null
+                ? await Profiles.CreateMineAsync(new CreateUserProfileDto { DisplayName = dto.DisplayName, Bio = dto.Bio })
+                : await Profiles.UpdateMineAsync(dto);
+            if (_file is not null)
+            {
+                await Profiles.UploadAvatarAsync(_file);
+            }
+            else if (_remove && _profile.AvatarUrl is not null)
+            {
+                await Profiles.RemoveAvatarAsync();
+            }
 
-    private async Task RemoveAvatar()
-    {
-        if (!_editing) return;
-        _error = null;
-        _busy = true; _busyAction = "remove-avatar";
-        try
-        {
-            _profile = await Profiles.RemoveAvatarAsync();
+            Close();
         }
-        catch (Exception ex) { _error = ex.Message; }
-        finally { _busy = false; _busyAction = string.Empty; }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 }

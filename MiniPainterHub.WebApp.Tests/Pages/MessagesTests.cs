@@ -11,6 +11,42 @@ namespace MiniPainterHub.WebApp.Tests.Pages;
 
 public class MessagesTests : BunitContext
 {
+    public MessagesTests()
+    {
+        JSInterop.Setup<bool>("domHelpers.wideInbox").SetResult(true);
+        JSInterop.SetupVoid("domHelpers.latestMessage", _ => true).SetVoidResult();
+    }
+
+    [Fact]
+    public void ComposerWaitsForConversationAndMessages()
+    {
+        this.SetAuthenticatedUser("viewer-user", "viewer");
+        var inbox = new TaskCompletionSource<IReadOnlyList<ConversationSummaryDto>>();
+        var messages = new TaskCompletionSource<PagedResult<DirectMessageDto>>();
+        this.AddConversationStub(new StubConversationService
+        {
+            GetConversationsHandler = _ => inbox.Task,
+            GetMessagesHandler = (_, _, _) => messages.Task
+        });
+
+        var cut = Render<Messages>(parameters => parameters.Add(p => p.ConversationId, 5));
+        void AssertDisabled(bool disabled)
+        {
+            cut.Find("#message").HasAttribute("disabled").Should().Be(disabled);
+            cut.Find("button[type='submit']").HasAttribute("disabled").Should().Be(disabled);
+        }
+
+        cut.WaitForAssertion(() => AssertDisabled(true));
+        inbox.SetResult(new[] { new ConversationSummaryDto { Id = 5, OtherUser = new UserListItemDto { DisplayName = "Other Painter" } } });
+        cut.WaitForAssertion(() =>
+        {
+            cut.Markup.Should().Contain("Other Painter");
+            AssertDisabled(true);
+        });
+        messages.SetResult(new PagedResult<DirectMessageDto> { Items = System.Array.Empty<DirectMessageDto>() });
+        cut.WaitForAssertion(() => AssertDisabled(false));
+    }
+
     [Fact]
     public void RendersConversationAndSendsMessage()
     {
@@ -201,7 +237,7 @@ public class MessagesTests : BunitContext
         cut.WaitForAssertion(() =>
         {
             cut.Markup.Should().Contain("Existing message");
-            cut.Markup.Should().NotContain("Messages didn't load");
+            cut.Markup.Should().NotContain("This conversation didn't load");
         });
     }
 
@@ -299,7 +335,7 @@ public class MessagesTests : BunitContext
 
         cut.WaitForAssertion(() =>
         {
-            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("Messages didn't load");
+            cut.Find("[data-testid='messages-thread-error']").TextContent.Should().Contain("This conversation didn't load");
         });
     }
 }

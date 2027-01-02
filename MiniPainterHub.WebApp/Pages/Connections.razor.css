@@ -1,0 +1,7 @@
+.lists { display:flex; flex-wrap:wrap; gap:40px 72px; max-width:1080px; }
+section { flex:1 1 380px; min-width:0; overflow-wrap:anywhere; }
+h1 { margin:0 0 28px; font:400 clamp(36px,5vw,48px)/1.04 var(--font-display); }
+h2 { font:800 22px/1.25 var(--font-ui); }
+a { display:flex; align-items:center; gap:14px; padding:14px 0; color:var(--text-muted); border-bottom:1px solid var(--border-soft); text-decoration:none; }
+strong { display:block; color:var(--ink-900); }
+a:hover strong { text-decoration:underline; }

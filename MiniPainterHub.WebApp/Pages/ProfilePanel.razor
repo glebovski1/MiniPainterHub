@@ -1,179 +1,65 @@
-@using Microsoft.AspNetCore.Components.Forms
-@using MiniPainterHub.Common.DTOs
-
-<section class="surface-card profile-panel">
-    <SectionHeader Eyebrow="@Title"
-                   Title="@Title"
-                   Description="Shape how other painters see you across the community."
-                   SectionName="Profile Panel">
-        <Actions>
-            @if (IsOwner)
-            {
-                @if (!EditEnabled)
-                {
-                    <button class="btn btn-outline-primary btn-sm"
-                            data-testid="profile-edit"
-                            @onclick="BeginEdit"
-                            disabled="@Busy">
-                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
-                        <span>Edit</span>
-                    </button>
-                }
-                else
-                {
-                    <div class="profile-panel__actions">
-                        <button class="btn btn-primary btn-sm"
-                                data-testid="profile-save"
-                                @onclick="Save"
-                                disabled="@Busy">
-                            @if (Busy && BusyAction == "save")
-                            {
-                                <span class="spinner-border spinner-border-sm me-1" />
-                            }
-                            <span>Save</span>
-                        </button>
-                        <button class="btn btn-outline-secondary btn-sm"
-                                data-testid="profile-cancel"
-                                @onclick="Cancel"
-                                disabled="@Busy">
-                            <span>Cancel</span>
-                        </button>
-                    </div>
-                }
-            }
-        </Actions>
-    </SectionHeader>
-
-    <div class="profile-panel__layout">
-        <aside class="profile-panel__rail">
-            <div class="profile-panel__rail-stack">
-                <UserAvatar ImageUrl="@Profile?.AvatarUrl"
-                            Name="@(_displayName ?? Profile?.UserName)"
-                            Size="128"
-                            ClassName="profile-panel__avatar" />
-
-                <div class="profile-panel__identity">
-                    <div class="profile-panel__name">@(_displayName ?? Profile?.DisplayName ?? Profile?.UserName)</div>
-                    <div class="profile-panel__handle">@("@")@(Profile?.UserName ?? "painter")</div>
-                </div>
-
-                @if (Profile is { FollowerCount: > 0 } or { FollowingCount: > 0 })
-                {
-                    <div class="metric-grid metric-grid--profile">
-                        @if (Profile.FollowerCount > 0)
-                        {
-                            <article class="metric-chip">
-                                <span class="metric-chip__label">Followers</span>
-                                <strong class="metric-chip__value">@Profile.FollowerCount</strong>
-                            </article>
-                        }
-                        @if (Profile.FollowingCount > 0)
-                        {
-                            <article class="metric-chip">
-                                <span class="metric-chip__label">Following</span>
-                                <strong class="metric-chip__value">@Profile.FollowingCount</strong>
-                            </article>
-                        }
-                    </div>
-                }
-
-                @if (IsOwner && EditEnabled)
-                {
-                    <div class="profile-panel__avatar-tools">
-                        <InputFile OnChange="OnAvatarSelected"
-                                   accept="image/*"
-                                   data-testid="profile-avatar-input"
-                                   class="form-control"
-                                   disabled="@Busy" />
-                        <div class="profile-panel__avatar-actions">
-                            <button class="btn btn-outline-danger btn-sm"
-                                    data-testid="profile-avatar-remove"
-                                    @onclick="RemoveAvatar"
-                                    disabled="@(!HasAvatar || Busy)">
-                                @if (Busy && BusyAction == "remove-avatar")
-                                {
-                                    <span class="spinner-border spinner-border-sm me-1" />
-                                }
-                                <span>Remove avatar</span>
-                            </button>
-                        </div>
-                        <div class="form-text text-center">
-                            JPEG/PNG/WEBP, up to 5 MB.
-                        </div>
-                    </div>
-                }
-            </div>
-        </aside>
-
-        <div class="profile-panel__editor">
-            <div class="form-grid profile-panel__form-grid">
-                <div class="profile-panel__field">
-                    <label class="form-label">Display name</label>
-                    <input class="form-control"
-                           data-testid="profile-display-name"
-                           placeholder="e.g. Sam Painter"
-                           @bind="_displayName"
-                           disabled="@(!IsOwner || !EditEnabled || Busy)" />
-                </div>
-
-                <div class="profile-panel__field">
-                    <label class="form-label">Bio</label>
-                    <textarea class="form-control"
-                              data-testid="profile-bio"
-                              placeholder="A short bio..."
-                              rows="6"
-                              @bind="_bio"
-                              disabled="@(!IsOwner || !EditEnabled || Busy)"></textarea>
-                    <div class="form-text">Max 500 characters.</div>
-                </div>
-            </div>
+<EditForm Model="_draft" OnValidSubmit="Save">
+    <DataAnnotationsValidator />
+    <div class="photo">
+        <UserAvatar Name="@_draft.DisplayName" ImageUrl="@(_removed ? null : Profile?.AvatarUrl)" Size="88" />
+        <div>
+            <label class="btn btn-outline-secondary">
+                Change photo
+                <InputFile class="visually-hidden" data-testid="profile-avatar-input" OnChange="ChoosePhoto"
+                           accept="image/jpeg,image/png,image/webp" disabled="@Busy" />
+            </label>
+            <button type="button" class="btn btn-link" data-testid="profile-avatar-remove" @onclick="Remove"
+                    disabled="@(Busy || _removed || (_filename is null && string.IsNullOrEmpty(Profile?.AvatarUrl)))">Remove</button>
+            <p>@_filename</p>
+            <small>JPEG, PNG or WEBP, up to 5 MB.</small>
         </div>
     </div>
-</section>
+    <label class="form-label" for="painter-name">Name</label>
+    <InputText id="painter-name" class="form-control" data-testid="@(Profile is null ? "profile-create-display-name" : "profile-display-name")"
+               @bind-Value="_draft.DisplayName" maxlength="80" />
+    <ValidationMessage For="@(() => _draft.DisplayName)" />
+    <label class="form-label mt-4" for="painter-bio">About you</label>
+    <InputTextArea id="painter-bio" class="form-control" data-testid="@(Profile is null ? "profile-create-bio" : "profile-bio")"
+                   @bind-Value="_draft.Bio" rows="5" maxlength="500" aria-describedby="bio-help" />
+    <small id="bio-help">What you paint, and what you'd like to talk about. Up to 500 characters.</small>
+    <ValidationMessage For="@(() => _draft.Bio)" />
+    <div class="d-flex gap-3 mt-4">
+        <button class="btn btn-primary" type="submit" disabled="@Busy" data-testid="@(Profile is null ? "profile-create-submit" : "profile-save")">Save changes</button>
+        <button class="btn btn-outline-secondary" type="button" disabled="@Busy" data-testid="profile-cancel" @onclick="OnCancel">Cancel</button>
+    </div>
+</EditForm>
 
 @code {
-    [Parameter] public string Title { get; set; } = "Profile";
     [Parameter] public UserProfileDto? Profile { get; set; }
-    [Parameter] public bool IsOwner { get; set; }
-    [Parameter] public bool EditEnabled { get; set; }
     [Parameter] public bool Busy { get; set; }
-    [Parameter] public string BusyAction { get; set; } = string.Empty;
-
-    [Parameter] public EventCallback OnBeginEdit { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback<UpdateUserProfileDto> OnSave { get; set; }
     [Parameter] public EventCallback<IBrowserFile> OnUploadAvatar { get; set; }
     [Parameter] public EventCallback OnRemoveAvatar { get; set; }
 
-    private string _displayName = string.Empty;
-    private string? _bio;
+    private readonly UpdateUserProfileDto _draft = new();
+    private bool _removed;
+    private string? _filename;
 
-    protected override void OnParametersSet()
+    protected override void OnInitialized()
     {
-        _displayName = Profile?.DisplayName ?? "";
-        _bio = Profile?.Bio;
+        _draft.DisplayName = Profile?.DisplayName ?? Profile?.UserName ?? string.Empty;
+        _draft.Bio = Profile?.Bio;
     }
 
-    private bool HasAvatar => !string.IsNullOrWhiteSpace(Profile?.AvatarUrl);
+    private Task Save() => OnSave.InvokeAsync(_draft);
 
-    private Task BeginEdit() => OnBeginEdit.InvokeAsync();
-    private Task Cancel() => OnCancel.InvokeAsync();
-
-    private async Task Save()
+    private Task ChoosePhoto(InputFileChangeEventArgs e)
     {
-        var dto = new UpdateUserProfileDto
-        {
-            DisplayName = _displayName,
-            Bio = _bio ?? string.Empty
-        };
-        await OnSave.InvokeAsync(dto);
+        _removed = false;
+        _filename = e.File.Name;
+        return OnUploadAvatar.InvokeAsync(e.File);
     }
 
-    private async Task OnAvatarSelected(InputFileChangeEventArgs e)
+    private Task Remove()
     {
-        var file = e.File;
-        await OnUploadAvatar.InvokeAsync(file);
+        _removed = true;
+        _filename = null;
+        return OnRemoveAvatar.InvokeAsync();
     }
-
-    private Task RemoveAvatar() => OnRemoveAvatar.InvokeAsync();
 }

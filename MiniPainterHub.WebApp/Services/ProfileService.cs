@@ -122,13 +122,11 @@ namespace MiniPainterHub.WebApp.Services
         public async Task<PublicUserProfileDto> GetPublicProfileById(string id)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"api/profiles/{id}");
-            var result = await _api.SendAsync<PublicUserProfileDto>(request);
-            if (result is null)
+            var result = await _api.SendForResultAsync<PublicUserProfileDto>(request, new ApiRequestOptions
             {
-                throw new InvalidOperationException($"API returned no data when fetching the profile for user '{id}'.");
-            }
-
-            return result;
+                SuppressedStatusCodes = new HashSet<HttpStatusCode> { HttpStatusCode.NotFound }
+            });
+            return result.Value ?? throw new HttpRequestException("Profile unavailable.", null, result.StatusCode);
         }
 
         public void ClearCache()
