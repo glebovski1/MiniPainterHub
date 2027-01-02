@@ -9,27 +9,39 @@
         else
         {
             <span class="hobby-project-card__placeholder" aria-hidden="true">
-                <i class="bi @KindIcon"></i>
+                <i class="bi bi-images"></i>
             </span>
         }
     </a>
     <a class="hobby-project-card__title" href="@ProjectUrl">@Project.Title</a>
-    <div>
-        @FormatStatus(Project.Status)@(Project.EntryCount > 0 ? $", {Project.EntryCount} update{(Project.EntryCount == 1 ? "" : "s")}" : "")
+    <div class="@(Project.IsHidden ? "text-danger" : null)">
         @if (Project.IsHidden)
         {
-            <span data-testid="hobby-project-hidden-badge">Hidden by staff</span>
+            <span data-testid="hobby-project-hidden-badge"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden by staff</span>
+            @if (Project.IsArchived) { <span>, Archived</span> }
         }
-        @if (Project.IsArchived)
+        else if (Project.IsArchived)
         {
             <span>Archived</span>
+        }
+        else if (ShowManage && Project.EntryCount == 0)
+        {
+            <span><i class="bi bi-eye-slash" aria-hidden="true"></i> Only you can see it until it has a post</span>
+        }
+        else
+        {
+            @FormatStatus(Project.Status)
+        }
+        @if (Project.EntryCount > 0)
+        {
+            <text>, @Project.EntryCount @(Project.EntryCount == 1 ? "update" : "updates")</text>
         }
     </div>
     @if (ShowManage)
     {
         <div class="hobby-project-card__footer">
-            <span>Updated @Project.UpdatedUtc.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)</span>
-            <a href="@($"/projects/{Project.Id}/edit")" data-testid="hobby-project-manage-link">Manage</a>
+            <span>@(Project.EntryCount > 0 ? $"Last update {PainterDate.List(Project.UpdatedUtc)}" : $"Started {PainterDate.List(Project.CreatedUtc)}")</span>
+            <a class="btn btn-outline-secondary btn-sm" href="@($"/projects/{Project.Id}/edit")" data-testid="hobby-project-manage-link">Manage</a>
         </div>
     }
     else if (ShowOwner)
@@ -54,17 +66,6 @@
     private string OpenProjectLabel => $"Open {Project.Title}";
     private string? DisplayCoverUrl => Project.CoverThumbnailUrl ?? Project.CoverImageUrl;
     private string OwnerName => string.IsNullOrWhiteSpace(Project.OwnerDisplayName) ? Project.OwnerUserName : Project.OwnerDisplayName;
-
-    private string KindIcon => Project.Kind switch
-    {
-        HobbyProjectKinds.Army => "bi-images",
-        HobbyProjectKinds.Warband => "bi-people",
-        HobbyProjectKinds.Unit => "bi-journal-text",
-        HobbyProjectKinds.Terrain => "bi-image",
-        HobbyProjectKinds.Diorama => "bi-image",
-        HobbyProjectKinds.Miniature => "bi-person",
-        _ => "bi-palette2"
-    };
 
     private static string FormatStatus(string status) => status switch
     {

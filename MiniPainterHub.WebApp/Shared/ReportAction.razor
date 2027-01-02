@@ -23,6 +23,7 @@
                     <button type="button" class="dropdown-item" data-testid="@($"{TestIdPrefix}-toggle")" @onclick="Open">
                         @MenuLabel
                     </button>
+                    @MenuActions
                 </ActionMenu>
             }
             else
@@ -81,6 +82,7 @@
     [Parameter, EditorRequired] public string TargetId { get; set; } = default!;
     [Parameter] public string? OwnerUserId { get; set; }
     [Parameter] public string TestIdPrefix { get; set; } = "report";
+    [Parameter] public RenderFragment? MenuActions { get; set; }
     [Parameter] public bool InMenu { get; set; } = true;
     [Parameter] public string ButtonClass { get; set; } = "btn btn-outline-secondary";
     [Parameter] public string? ContainerClass { get; set; }

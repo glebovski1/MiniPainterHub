@@ -86,7 +86,7 @@ public partial class Program
             return;
         }
 
-        app.MapPost("/api/test-support/reset", async (HttpContext context, AppDbContext db) =>
+        app.MapPost("/api/test-support/reset", async (HttpContext context, AppDbContext db, ProjectVisibilityRevision revision) =>
         {
             var requestToken = context.Request.Headers["X-Test-Support-Token"].ToString();
             if (string.IsNullOrWhiteSpace(requestToken))
@@ -130,6 +130,8 @@ public partial class Program
             }
 
             await DataSeeder.SeedAsync(app.Services);
+            // The new test database can reuse post IDs from the previous run.
+            revision.Advance();
 
             return Results.Ok(new { ok = true });
         });

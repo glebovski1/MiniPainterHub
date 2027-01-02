@@ -1,0 +1,37 @@
+.project-shelf { display: grid; gap: 24px; grid-template-columns: minmax(0,1fr); }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+header > div { flex: 1 1 320px; }
+h1 { font: 400 48px/1.04 var(--font-display); margin: 0; }
+p { margin: 8px 0 0; color: var(--ink-soft); }
+nav { display: flex; padding: 3px; background: var(--sunken); border-radius: 10px; }
+nav ::deep a {
+    flex: 1;
+    min-height: 38px;
+    padding: 8px 16px;
+    text-decoration: none;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink-900);
+    border-radius: 8px;
+}
+nav ::deep a.active { background: var(--surface); color: var(--primary-700); }
+.project-shelf ::deep form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+}
+.project-shelf ::deep form > div { flex: 1 0 130px; min-width: 0; }
+.project-shelf ::deep form > div:first-child { flex: 2 0 180px; }
+.project-shelf ::deep form > div:last-child { display: flex; flex: 0 0 auto; gap: 8px; }
+.project-shelf ::deep form > label { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+.project-shelf ::deep form .form-label { font-size: 14px; margin-bottom: 6px; }
+.project-shelf ::deep .shelf-grid { display: grid; gap: 32px 24px; grid-template-columns: repeat(auto-fill,minmax(min(100%,280px),1fr)); }
+@media (max-width: 991.98px) {
+    h1 { font-size: 36px; }
+    header > div, nav { flex-basis: 100%; }
+    header > a { flex: 1; }
+    .project-shelf { gap: 16px; }
+    .project-shelf ::deep form > div:first-child { flex-basis: 100%; }
+}

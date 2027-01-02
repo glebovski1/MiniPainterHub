@@ -1826,14 +1826,20 @@ test("admin can hide and restore comment using comment visibility filter", async
     expect(bounds.childBottom).toBeLessThanOrEqual(bounds.parentBottom + 1);
   }).toPass({ timeout: 3_000 });
 
+  const hideResponse = page.waitForResponse(response =>
+    response.request().method() === "POST" && /\/api\/moderation\/comments\/\d+\/hide$/.test(response.url()));
   await page.getByTestId("comment-inline-hide").first().click();
+  expect((await hideResponse).ok()).toBeTruthy();
   await page.getByTestId("comment-visibility-select").selectOption("hidden");
 
   const hiddenComment = page.getByTestId("comment-item").first();
   await expect(hiddenComment).toContainText(commentText);
   await expect(hiddenComment.getByTestId("comment-hidden-badge")).toBeVisible();
   await checkPublicCounts(0);
+  const restoreResponse = page.waitForResponse(response =>
+    response.request().method() === "POST" && /\/api\/moderation\/comments\/\d+\/restore$/.test(response.url()));
   await hiddenComment.getByTestId("comment-inline-restore").click();
+  expect((await restoreResponse).ok()).toBeTruthy();
 
   await page.getByTestId("comment-visibility-select").selectOption("active");
   await expect(page.getByTestId("comment-item").first()).toContainText(commentText);
@@ -1914,6 +1920,7 @@ test("hobby project lifecycle stays connected across diary, showcase, discovery,
   await page.getByTestId("project-create-title").fill(projectTitle);
   await page.getByTestId("project-create-description").fill("A winter army diary moving from first basecoat to a curated finished showcase.");
   await page.getByTestId("project-create-kind").selectOption("Army");
+  await page.getByText("More about it", { exact: false }).first().click();
   await page.getByTestId("project-create-game-system").fill("Smokehammer");
   await page.getByTestId("project-create-faction-theme").fill("Alpine expedition");
   await page.getByTestId("project-create-goal").fill("Finish and document two image-backed checkpoints");

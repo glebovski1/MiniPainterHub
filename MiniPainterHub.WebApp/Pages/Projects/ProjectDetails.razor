@@ -7,23 +7,15 @@
 
 <PageTitle>@($"{_project?.Title ?? "Miniature painting project"} | Roll & Paint")</PageTitle>
 
-<div class="page-shell content-stack project-details-page">
+<div class="project-page">
     @if (_loading)
     {
-        <div class="status-panel status-panel--info" aria-live="polite" data-testid="project-details-loading">
-            <div class="status-panel__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-            <div>
-                <div class="status-panel__title">Opening the project workbench</div>
-                <p class="status-panel__text mb-0">Loading project details and its latest progress.</p>
-            </div>
-        </div>
+        <LoadingShapes Part="project" TestId="project-details-loading" Count="2" />
     }
     else if (_projectMissing)
     {
-        <EmptyState Title="Project unavailable"
-                    Description="This project may be private, archived, hidden, or no longer available."
-                    TestId="project-details-error">
-            <NavLink class="btn btn-outline-primary" href="/projects">Back to projects</NavLink>
+        <EmptyState Title="This project isn't here" Description="It may be archived, or the link is wrong." TestId="project-details-error">
+            <a class="btn btn-outline-primary" href="/projects">All projects</a>
         </EmptyState>
     }
     else if (_project is null)
@@ -32,209 +24,172 @@
     }
     else
     {
-        <nav aria-label="Breadcrumb">
-            <NavLink class="project-details-back" href="@(_isOwner ? "/projects/mine" : "/projects")">
+        <div class="project-back">
+            <a href="@(_isOwner ? "/projects/mine" : "/projects")">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
-                <span>@(_isOwner ? "Back to my projects" : "Back to projects")</span>
-            </NavLink>
-        </nav>
-
-        @if (_project.IsHidden)
-        {
-            <div class="status-panel status-panel--warning" role="status" data-testid="project-hidden-state">
-                <div class="status-panel__icon"><i class="bi bi-eye-slash" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Hidden by moderation</div>
-                    <p class="status-panel__text mb-0">This project is not visible in public project lists.</p>
-                </div>
-            </div>
-        }
-        else if (_project.IsArchived)
-        {
-            <div class="status-panel status-panel--info" role="status" data-testid="project-archived-state">
-                <div class="status-panel__icon"><i class="bi bi-inbox" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Archived project</div>
-                    <p class="status-panel__text mb-0">Restore it from project settings when you are ready to continue.</p>
-                </div>
-            </div>
-        }
-
-        <section class="project-details-hero" data-testid="project-details-hero">
-            <div class="project-details-hero__cover">
-                @if (!string.IsNullOrWhiteSpace(ProjectCoverUrl))
+                <span class="d-none d-lg-inline">Back to </span>@(_isOwner ? "My projects" : "Projects")
+            </a>
+        </div>
+        <section class="project-top" data-testid="project-details-hero">
+            <a class="cover" href="@(_project.CoverPostId is int postId ? $"/posts/{postId}" : null)">
+                @if (!string.IsNullOrEmpty(ProjectCoverUrl))
                 {
                     <img src="@ProjectCoverUrl" alt="@ProjectCoverAlt" />
                 }
                 else
                 {
-                    <div class="project-details-hero__placeholder" aria-hidden="true">
-                        <i class="bi bi-images"></i>
-                        <span>The first linked image can become this cover</span>
-                    </div>
+                    <i class="bi bi-images" aria-hidden="true"></i>
                 }
-            </div>
-
-            <div class="project-details-hero__body">
-                <div class="project-details-hero__badges">
-                    <span class="@StatusClass">@FormatStatus(_project.Status)</span>
-                    <span class="badge text-bg-light">@_project.Kind</span>
-                    @if (!_project.IsPublic && !_project.IsArchived && !_project.IsHidden)
+            </a>
+            <div class="project-intro">
+                <h1>@_project.Title</h1>
+                <p>@_project.Description</p>
+                <div class="project-person">
+                    <a href="@($"/users/{_project.OwnerUserId}")">
+                        <UserAvatar Name="@OwnerName" ImageUrl="@_project.OwnerAvatarUrl" Size="44" />
+                        <span>@OwnerName<small>@FormatStatus(_project.Status)@(_project.EntryCount > 0 ? $", {_project.EntryCount} {(_project.EntryCount == 1 ? "update" : "updates")}" : "")</small></span>
+                    </a>
+                    @if (_isAuthenticated && !_isOwner)
                     {
-                        <span class="badge text-bg-light">Visible to owner</span>
-                    }
-                </div>
-
-                <div>
-                    <h1>@_project.Title</h1>
-                    <p class="project-details-hero__description">@_project.Description</p>
-                </div>
-
-                <NavLink class="project-details-owner" href="@($"/users/{_project.OwnerUserId}")">
-                    <UserAvatar ImageUrl="@_project.OwnerAvatarUrl"
-                                Name="@OwnerName"
-                                Size="36"
-                                ClassName="project-details-owner__avatar" />
-                    <span>
-                        <small>Project by</small>
-                        <strong>@OwnerName</strong>
-                    </span>
-                </NavLink>
-
-                @if (!string.IsNullOrWhiteSpace(_project.Goal))
-                {
-                    <div class="project-details-goal">
-                        <i class="bi bi-crosshair2" aria-hidden="true"></i>
-                        <div>
-                            <span>Project goal</span>
-                            <strong>@_project.Goal</strong>
+                        <div class="project-menu">
+                            <ReportAction TargetType="@ReportTargetTypes.HobbyProject" TargetId="@(Id.ToString())"
+                                          OwnerUserId="@_project.OwnerUserId" TestIdPrefix="project-report">
+                                <MenuActions>
+                                    @if (_canModerate)
+                                    {
+                                        <div data-testid="project-moderation-controls">
+                                            <button type="button" class="dropdown-item" disabled="@_moderationBusy"
+                                                    data-testid="@(_project.IsHidden ? "project-restore" : "project-hide")"
+                                                    @onclick="OpenModerationPanel">@(_project.IsHidden ? "Restore project" : "Hide project")</button>
+                                        </div>
+                                    }
+                                </MenuActions>
+                            </ReportAction>
                         </div>
-                    </div>
-                }
-
-                <div class="project-details-hero__actions">
-                    @if (_isOwner)
-                    {
-                        @if (!_project.IsHidden && !_project.IsArchived)
-                        {
-                            <NavLink class="btn btn-primary" href="@($"/posts/new?projectId={_project.Id}")" data-testid="project-add-update-link">
-                                <i class="bi bi-plus-circle" aria-hidden="true"></i>
-                                <span>Add progress post</span>
-                            </NavLink>
-                        }
-                        <NavLink class="btn btn-outline-secondary" href="@($"/projects/{_project.Id}/edit")" data-testid="project-edit-link">
-                            <i class="bi bi-pencil" aria-hidden="true"></i>
-                            <span>Manage project</span>
-                        </NavLink>
                     }
                 </div>
+                @if (_isOwner)
+                {
+                    <div class="project-actions">
+                        @if (!_project.IsArchived && !_project.IsHidden)
+                        {
+                            <a class="btn btn-primary" data-testid="project-add-update-link" href="@($"/posts/new?projectId={Id}")">
+                                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add an update
+                            </a>
+                        }
+                        <a class="btn btn-outline-secondary" data-testid="project-edit-link" href="@($"/projects/{Id}/edit")">
+                            Manage<span class="d-none d-lg-inline">project</span>
+                        </a>
+                    </div>
+                    @if (_project.IsHidden)
+                    {
+                        <div class="status-panel status-panel--warning" role="status" data-testid="project-hidden-state">
+                            <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                            <div><strong>Staff hid this project</strong><p>Nobody else can see it, and you can't add updates for now.</p>
+                                <a href="/support">Write to support</a></div>
+                        </div>
+                    }
+                    else if (_project.IsArchived)
+                    {
+                        <div class="status-panel status-panel--info" data-testid="project-archived-state">
+                            <i class="bi bi-archive" aria-hidden="true"></i>
+                            <div><strong>This project is archived</strong><p>Nobody else can see it. Restore it to add updates.</p>
+                                <button class="btn btn-outline-primary" disabled="@_moderationBusy" @onclick="RestoreAsync">Restore project</button>
+                                @if (_restoreError is not null) { <p role="alert">@_restoreError</p> }
+                            </div>
+                        </div>
+                    }
+                    else if (_project.EntryCount == 0)
+                    {
+                        <div class="status-panel status-panel--info"><i class="bi bi-eye-slash" aria-hidden="true"></i>
+                            <div><strong>Only you can see this project</strong><p>It becomes public when you add its first post.</p></div>
+                        </div>
+                    }
+                }
+                <dl>
+                    @if (!string.IsNullOrWhiteSpace(_project.Goal)) { <dt>Goal</dt><dd>@_project.Goal</dd> }
+                    <dt>Kind</dt><dd>@_project.Kind</dd>
+                    @if (!string.IsNullOrWhiteSpace(_project.GameSystem)) { <dt>Game system</dt><dd>@_project.GameSystem</dd> }
+                    @if (!string.IsNullOrWhiteSpace(_project.FactionTheme)) { <dt>Faction or theme</dt><dd>@_project.FactionTheme</dd> }
+                    <dt>Started</dt><dd>@FormatStartDate(_project)</dd>
+                    @if (_project.CompletedUtc is DateTime completed)
+                    {
+                        <dt>Completed</dt><dd>@PainterDate.Full(completed)</dd>
+                    }
+                    else if (_project.EntryCount > 0)
+                    {
+                        <dt>Last update</dt><dd>@PainterDate.Full(_project.UpdatedUtc)</dd>
+                    }
+                </dl>
             </div>
         </section>
-
-        <section class="project-detail-facts" aria-label="Project details">
-            @if (_project.EntryCount > 0)
-            {
-                <div>
-                    <span>Updates</span>
-                    <strong>@_project.EntryCount</strong>
+        @if (_canModerate && _moderationPanelOpen)
+        {
+            <ActionDialog Title="@(_project.IsHidden ? "Restore project?" : "Hide project?")">
+                <label class="form-label" for="project-moderation-reason">Reason</label>
+                <p>Kept in the audit log.</p>
+                <InputTextArea id="project-moderation-reason" class="form-control" rows="3" @bind-Value="_moderationReason" />
+                @if (_moderationError is not null)
+                {
+                    <p role="alert" class="text-danger" data-testid="project-moderation-error">@_moderationError</p>
+                }
+                <div class="project-actions mt-3">
+                    <button class="btn btn-outline-danger" data-testid="project-moderation-confirm" @onclick="ModerateAsync" disabled="@_moderationBusy">
+                        @(_project.IsHidden ? "Restore project" : "Hide project")
+                    </button>
+                    <button class="btn btn-outline-secondary" data-dialog-cancel @onclick="CloseModerationPanel" disabled="@_moderationBusy">Cancel</button>
                 </div>
-            }
-            @if (_project.ShowcaseCount > 0)
-            {
-                <div>
-                    <span>Showcase picks</span>
-                    <strong>@_project.ShowcaseCount</strong>
-                </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(_project.GameSystem))
-            {
-                <div>
-                    <span>Game system</span>
-                    <strong>@_project.GameSystem</strong>
-                </div>
-            }
-            @if (!string.IsNullOrWhiteSpace(_project.FactionTheme))
-            {
-                <div>
-                    <span>Faction or theme</span>
-                    <strong>@_project.FactionTheme</strong>
-                </div>
-            }
-            <div>
-                <span>Started</span>
-                <strong>@FormatStartDate(_project)</strong>
-            </div>
-            <div>
-                <span>Last update</span>
-                <strong>@_project.UpdatedUtc.ToLocalTime().ToString("MMM d, yyyy")</strong>
-            </div>
-        </section>
-
-        @if (_project.HasCurationWarning && _isOwner)
+            </ActionDialog>
+        }
+        @if (_moderationResult is not null)
+        {
+            <p role="status" data-testid="project-moderation-result">@_moderationResult</p>
+        }
+        @if (_isOwner && _project.HasCurationWarning)
         {
             <div class="status-panel status-panel--warning" role="status" data-testid="project-curation-warning">
-                <div class="status-panel__icon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
-                <div>
-                    <div class="status-panel__title">Showcase needs a finishing pass</div>
-                    <p class="status-panel__text mb-0">Choose at least one image-backed update before marking this project completed.</p>
-                </div>
-                <NavLink class="btn btn-outline-secondary btn-sm ms-auto" href="@($"/projects/{_project.Id}/edit")">Curate showcase</NavLink>
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div><strong>Your showcase is empty</strong><p>This project is finished. Choose at least one photo for people to see first.</p>
+                    <a href="@($"/projects/{Id}/edit#showcase")">Choose photos</a></div>
             </div>
         }
-
-        <section class="project-content-section" aria-labelledby="project-content-heading">
-            <div class="project-content-heading">
-                <div>
-                    <h2 id="project-content-heading">@(_activeView == ProjectView.Diary ? "Painting diary" : "Finished showcase")</h2>
-                </div>
-                <div class="project-view-tabs" role="tablist" aria-label="Project views">
-                    <button class="@GetTabClass(ProjectView.Diary)"
-                            id="project-diary-tab"
-                            type="button"
-                            role="tab"
-                            aria-selected="@GetAriaSelected(ProjectView.Diary)"
-                            aria-controls="project-diary-panel"
-                            data-testid="project-diary-tab"
-                            @onclick="() => SelectViewAsync(ProjectView.Diary)">
-                        <i class="bi bi-journal-text" aria-hidden="true"></i>
-                        Diary
-                        @if (_project.EntryCount > 0)
-                        {
-                            <span>@_project.EntryCount</span>
-                        }
-                    </button>
-                    <button class="@GetTabClass(ProjectView.Showcase)"
-                            id="project-showcase-tab"
-                            type="button"
-                            role="tab"
-                            aria-selected="@GetAriaSelected(ProjectView.Showcase)"
-                            aria-controls="project-showcase-panel"
-                            data-testid="project-showcase-tab"
-                            @onclick="() => SelectViewAsync(ProjectView.Showcase)">
-                        <i class="bi bi-images" aria-hidden="true"></i>
-                        Showcase
-                        @if (_project.ShowcaseCount > 0)
-                        {
-                            <span>@_project.ShowcaseCount</span>
-                        }
-                    </button>
-                </div>
+        @if (ShowTabs)
+        {
+            <div class="project-view-tabs" role="tablist" aria-label="Project views">
+                <button class="@GetTabClass(ProjectView.Diary)"
+                        id="project-diary-tab"
+                        type="button"
+                        role="tab"
+                        aria-selected="@GetAriaSelected(ProjectView.Diary)"
+                        aria-controls="project-diary-panel"
+                        data-testid="project-diary-tab"
+                        @onclick="() => SelectViewAsync(ProjectView.Diary)">
+                    Diary
+                    @if (_project.EntryCount > 0)
+                    {
+                        <span>@_project.EntryCount</span>
+                    }
+                </button>
+                <button class="@GetTabClass(ProjectView.Showcase)"
+                        id="project-showcase-tab"
+                        type="button"
+                        role="tab"
+                        aria-selected="@GetAriaSelected(ProjectView.Showcase)"
+                        aria-controls="project-showcase-panel"
+                        data-testid="project-showcase-tab"
+                        @onclick="() => SelectViewAsync(ProjectView.Showcase)">
+                    Showcase
+                    @if (_project.ShowcaseCount > 0)
+                    {
+                        <span>@_project.ShowcaseCount</span>
+                    }
+                </button>
             </div>
-
-            <div id="@ActivePanelId"
-                 class="project-view-panel"
-                 role="tabpanel"
-                 aria-labelledby="@ActiveTabId"
-                 tabindex="0">
+        }
+        <section id="@ActivePanelId" role="@(ShowTabs ? "tabpanel" : null)" aria-labelledby="@(ShowTabs ? ActiveTabId : null)">
             @if (_entriesLoading)
             {
-                <div class="status-panel status-panel--info" aria-live="polite" data-testid="project-entries-loading">
-                    <div class="status-panel__icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
-                    <div>
-                        <div class="status-panel__title">Loading @(_activeView == ProjectView.Diary ? "diary" : "showcase")</div>
-                        <p class="status-panel__text mb-0">Preparing the selected project posts.</p>
-                    </div>
-                </div>
+                <LoadingShapes Part="updates" TestId="project-entries-loading" Rows="true" />
             }
             else if (_entriesLoadFailed)
             {
@@ -242,76 +197,68 @@
             }
             else if (_entries.Count == 0)
             {
-                <EmptyState Title="@(_activeView == ProjectView.Diary ? "No diary updates yet" : "No showcase picks yet")"
-                            Description="@BuildEmptyDescription()"
-                            TestId="project-entries-empty">
-                    @if (_isOwner && (_activeView == ProjectView.Showcase || (!_project.IsHidden && !_project.IsArchived)))
+                var diary = _activeView == ProjectView.Diary;
+                <EmptyState Title="@(diary ? "No updates yet" : "No showcase yet")" TestId="project-entries-empty"
+                            Description="@(diary ? "Share a post from here, or add one you already shared." : "Pick the photos that show the finished piece.")">
+                    @if (_isOwner && !_project.IsHidden && !_project.IsArchived)
                     {
-                        <NavLink class="btn btn-primary mt-2" href="@(_activeView == ProjectView.Diary ? $"/posts/new?projectId={_project.Id}" : $"/projects/{_project.Id}/edit")">
-                            @(_activeView == ProjectView.Diary ? "Publish the first update" : "Choose showcase posts")
-                        </NavLink>
+                        @if (diary)
+                        {
+                            <a class="btn btn-outline-primary" href="@($"/posts/new?projectId={Id}")">Add an update</a>
+                            <a class="btn btn-outline-secondary" href="@($"/projects/{Id}/edit#older")">Add an older post</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-outline-primary" href="@($"/projects/{Id}/edit#showcase")">Choose photos</a>
+                        }
                     }
                 </EmptyState>
             }
-            else if (_activeView == ProjectView.Diary)
-            {
-                <ol class="project-diary" data-testid="project-diary">
-                    @foreach (var entry in _entries)
-                    {
-                        <li id="@GetPostAnchor(entry.PostId)" class="project-diary__entry">
-                            <div class="project-diary__rail" aria-hidden="true">
-                                <span class="@(string.IsNullOrWhiteSpace(entry.MilestoneLabel) ? string.Empty : "project-diary__dot--milestone")"></span>
-                            </div>
-                            <div class="project-diary__content">
-                                <div class="project-diary__meta">
-                                    <span>@entry.Post.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
-                                    @if (!string.IsNullOrWhiteSpace(entry.MilestoneLabel))
-                                    {
-                                        <strong><i class="bi bi-flag" aria-hidden="true"></i>@entry.MilestoneLabel</strong>
-                                    }
-                                </div>
-                                <PostCard Post="entry.Post" />
-                            </div>
-                        </li>
-                    }
-                </ol>
-            }
             else
             {
-                <div class="project-showcase" data-testid="project-showcase">
+                var diary = _activeView == ProjectView.Diary;
+                <div class="@(diary ? "project-diary" : "project-showcase")" data-testid="@(diary ? "project-diary" : "project-showcase")">
                     @foreach (var entry in _entries)
                     {
-                        <article class="project-showcase-card">
-                            <NavLink class="project-showcase-card__media" href="@($"/posts/{entry.PostId}")">
-                                @if (!string.IsNullOrWhiteSpace(ResolvePostImage(entry.Post)))
+                        var post = entry.Post;
+                        var photo = ResolvePostImage(post);
+                        <a class="entry" id="@GetPostAnchor(entry.PostId)" href="@($"/posts/{entry.PostId}")">
+                            @if (diary)
+                            {
+                                <div class="date">@PainterDate.Full(post.CreatedAt)<strong>@entry.MilestoneLabel</strong></div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(photo))
+                            {
+                                <img src="@photo" alt="@post.Title" width="@post.Width" height="@post.Height" loading="lazy"
+                                     @onerror="() => HandlePostImageError(post)" />
+                            }
+                            else
+                            {
+                                <div class="note">@FirstSentence(post.Snippet)</div>
+                            }
+                            <div>
+                                <h2>@post.Title</h2>
+                                @if (diary)
                                 {
-                                    <img src="@ResolvePostImage(entry.Post)"
-                                         alt="@GetShowcaseAlt(entry)"
-                                         loading="lazy"
-                                         @onerror="() => HandlePostImageError(entry.Post)" />
+                                    @if (photo is not null) { <p>@post.Snippet</p> }
+                                    @if (!string.IsNullOrWhiteSpace(post.Techniques))
+                                    {
+                                        <strong><i class="bi bi-brush" aria-hidden="true"></i> Recipe: @post.Techniques</strong>
+                                    }
+                                    @if (post.CommentCount > 0)
+                                    {
+                                        <small>@post.CommentCount @(post.CommentCount == 1 ? "comment" : "comments")</small>
+                                    }
                                 }
                                 else
                                 {
-                                    <span aria-hidden="true"><i class="bi bi-image"></i></span>
+                                    <small>@(string.IsNullOrWhiteSpace(entry.MilestoneLabel) ? "" : entry.MilestoneLabel + ", ")@PainterDate.Full(post.CreatedAt)</small>
                                 }
-                                @if (entry.ShowcaseOrder.HasValue)
-                                {
-                                    <small>#@entry.ShowcaseOrder.Value</small>
-                                }
-                            </NavLink>
-                            <div class="project-showcase-card__body">
-                                @if (!string.IsNullOrWhiteSpace(entry.MilestoneLabel))
-                                {
-                                    <span class="project-showcase-card__milestone"><i class="bi bi-flag" aria-hidden="true"></i>@entry.MilestoneLabel</span>
-                                }
-                                <NavLink href="@($"/posts/{entry.PostId}")">@entry.Post.Title</NavLink>
-                                <span>@entry.Post.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</span>
                             </div>
-                        </article>
+                        </a>
                     }
                 </div>
             }
-
             @if (!_entriesLoading && !_entriesLoadFailed && _entries.Count > 0 && _entryTotalPages > 1)
             {
                 <nav class="paginator-bar" aria-label="Project post pages">
@@ -320,55 +267,7 @@
                     <button class="btn btn-outline-secondary btn-sm" type="button" @onclick="NextEntriesPageAsync" disabled="@(_entryPage >= _entryTotalPages || _entriesLoading)">Next</button>
                 </nav>
             }
-            </div>
         </section>
-
-        @if (_isAuthenticated && !_isOwner)
-        {
-            <section class="project-safety-actions" aria-label="Project safety actions">
-                <ReportAction TargetType="@ReportTargetTypes.HobbyProject"
-                              TargetId="@(Id.ToString())"
-                              OwnerUserId="@_project.OwnerUserId"
-                              TestIdPrefix="project-report" />
-
-                @if (_canModerate)
-                {
-                    <div class="project-moderation" data-testid="project-moderation-controls">
-                        <button class="@(_project.IsHidden ? "btn btn-outline-secondary btn-sm" : "btn btn-outline-warning btn-sm")"
-                                type="button"
-                                data-testid="@(_project.IsHidden ? "project-restore" : "project-hide")"
-                                @onclick="OpenModerationPanel"
-                                disabled="@_moderationBusy">
-                            <i class="bi @(_project.IsHidden ? "bi-check-circle" : "bi-eye-slash")" aria-hidden="true"></i>
-                            <span>@(_project.IsHidden ? "Restore project" : "Hide project")</span>
-                        </button>
-
-                        @if (_moderationPanelOpen)
-                        {
-                            <div class="project-moderation__panel">
-                                <label class="form-label" for="project-moderation-reason">Moderation reason</label>
-                                <InputTextArea id="project-moderation-reason" class="form-control" rows="3" @bind-Value="_moderationReason" />
-                                <div class="project-moderation__actions">
-                                    <button class="btn btn-link btn-sm" type="button" @onclick="CloseModerationPanel" disabled="@_moderationBusy">Cancel</button>
-                                    <button class="btn btn-warning btn-sm" type="button" data-testid="project-moderation-confirm" @onclick="ModerateAsync" disabled="@_moderationBusy">
-                                        @(_moderationBusy ? "Saving..." : (_project.IsHidden ? "Confirm restore" : "Confirm hide"))
-                                    </button>
-                                </div>
-                            </div>
-                        }
-
-                        @if (!string.IsNullOrWhiteSpace(_moderationError))
-                        {
-                            <div class="text-danger small" role="alert" data-testid="project-moderation-error">@_moderationError</div>
-                        }
-                        else if (!string.IsNullOrWhiteSpace(_moderationResult))
-                        {
-                            <div class="text-success small" role="status" data-testid="project-moderation-result">@_moderationResult</div>
-                        }
-                    </div>
-                }
-            </section>
-        }
     }
 </div>
 
@@ -410,13 +309,34 @@
     private string ActiveTabId => _activeView == ProjectView.Diary ? "project-diary-tab" : "project-showcase-tab";
     private string GetAriaSelected(ProjectView view) => _activeView == view ? "true" : "false";
 
-    private string StatusClass => _project?.Status switch
+    private bool ShowTabs => _isOwner || _project?.ShowcaseCount > 0;
+    private string? _restoreError;
+
+    private async Task RestoreAsync()
     {
-        HobbyProjectStatuses.InProgress => "badge text-bg-primary",
-        HobbyProjectStatuses.OnHold => "badge text-bg-warning",
-        HobbyProjectStatuses.Completed => "badge text-bg-success",
-        _ => "badge text-bg-secondary"
-    };
+        if (_moderationBusy || !_isOwner)
+        {
+            return;
+        }
+
+        _moderationBusy = true;
+        try
+        {
+            var result = await Projects.UnarchiveAsync(Id);
+            if (result.Success)
+            {
+                await LoadProjectAsync();
+            }
+            else
+            {
+                _restoreError = "The project wasn't restored. Try again.";
+            }
+        }
+        finally
+        {
+            _moderationBusy = false;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -443,9 +363,15 @@
             }
 
             _project = result.Value;
-            _isOwner = string.Equals(currentUserId, _project.OwnerUserId, StringComparison.Ordinal);
+            _isOwner = _isAuthenticated && string.Equals(currentUserId, _project.OwnerUserId, StringComparison.Ordinal);
             var isStaff = authState.User.IsInRole("Admin") || authState.User.IsInRole("Moderator");
             _canModerate = isStaff && !_isOwner;
+            if (!_isOwner && (_project.IsArchived || (_project.IsHidden && !isStaff)))
+            {
+                _projectMissing = true;
+                _project = null;
+                return;
+            }
             _activeView = ResolveRequestedView(_project);
             _entryPage = 1;
             await LoadEntriesAsync();
@@ -588,14 +514,6 @@
         ? "project-view-tab project-view-tab--active"
         : "project-view-tab";
 
-    private string BuildEmptyDescription() => _activeView == ProjectView.Diary
-        ? _isOwner
-            ? "Publish or attach a post to begin the chronological painting diary."
-            : "The painter has not published a project update yet."
-        : _isOwner
-            ? "Choose the strongest image-backed posts in project settings."
-            : "The painter has not curated the finished view yet.";
-
     private static string FormatStatus(string status) => status switch
     {
         HobbyProjectStatuses.InProgress => "In progress",
@@ -605,28 +523,32 @@
     };
 
     private static string FormatStartDate(HobbyProjectDto project) => project.StartDate.HasValue
-        ? project.StartDate.Value.ToString("MMM d, yyyy")
-        : project.CreatedUtc.ToLocalTime().ToString("MMM d, yyyy");
+        ? project.StartDate.Value.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
+        : PainterDate.Full(project.CreatedUtc);
 
     private string? ResolvePostImage(PostSummaryDto post) =>
         _fullImagePostIds.Contains(post.Id)
             ? post.ImageUrl ?? post.ThumbnailUrl
-            : post.ThumbnailUrl ?? post.ImageUrl;
+            : post.PreviewUrl ?? post.ImageUrl ?? post.ThumbnailUrl;
 
     private void HandlePostImageError(PostSummaryDto post)
     {
         if (!string.IsNullOrWhiteSpace(post.ImageUrl)
-            && !string.Equals(post.ThumbnailUrl, post.ImageUrl, StringComparison.OrdinalIgnoreCase))
+            && !string.Equals(post.PreviewUrl, post.ImageUrl, StringComparison.OrdinalIgnoreCase))
         {
             _fullImagePostIds.Add(post.Id);
         }
     }
-    private static string GetShowcaseAlt(HobbyProjectEntryDto entry) => $"{entry.Post.Title} showcase image";
+    private static string FirstSentence(string text)
+    {
+        var end = text.IndexOfAny(['.', '?', '!']);
+        return end < 0 ? text : text[..(end + 1)];
+    }
     private static string GetPostAnchor(int postId) => $"post-{postId}";
 
     private ProjectView ResolveRequestedView(HobbyProjectDto project)
     {
-        if (string.Equals(View, "diary", StringComparison.OrdinalIgnoreCase))
+        if (!ShowTabs || string.Equals(View, "diary", StringComparison.OrdinalIgnoreCase))
         {
             return ProjectView.Diary;
         }
