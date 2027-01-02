@@ -239,6 +239,8 @@ public class CreateTests : BunitContext
             title = "Draft title",
             content = "Draft body",
             miniatureName = "Test miniature",
+            feedbackQuestion = "Does the light read?",
+            inspiredBy = "The sky",
             tags = "glazing, nmm"
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
@@ -248,6 +250,8 @@ public class CreateTests : BunitContext
         {
             cut.Find("[data-testid='create-post-draft-restored']").TextContent.Should().Contain("We kept your draft");
             cut.Find("[data-testid='create-post-title']").GetAttribute("value").Should().Be("Draft title");
+            cut.Find("#post-question").GetAttribute("value").Should().Be("Does the light read?");
+            cut.Find("#post-inspiration").GetAttribute("value").Should().Be("The sky");
             cut.FindAll("[data-testid='create-post-tag-chip']").Select(chip => chip.TextContent.Trim())
                 .Should().Equal("#glazing", "#nmm");
         });
@@ -700,9 +704,13 @@ public class CreateTests : BunitContext
         cut.FindAll("input[type='file'], #post-project").Should().BeEmpty();
         cut.Find("#post-recipe").HasAttribute("hidden").Should().BeFalse();
         cut.Find("#post-paints-used").Change("Brown wash");
+        cut.Find("#post-question").Change("Is the metal bright enough?");
+        cut.Find("#post-inspiration").Change("Workshop");
         await cut.Find("form").SubmitAsync();
         saved.Should().NotBeNull();
         saved!.PaintsUsed.Should().Be("Brown wash");
+        saved.FeedbackQuestion.Should().Be("Is the metal bright enough?");
+        saved.InspiredBy.Should().Be("Workshop");
         saved.Content.Should().Be("Base coat applied");
         saved.Tags.Should().Equal("copper");
         js.LocalStorage[DraftStorageKey].Should().Contain("Another post");

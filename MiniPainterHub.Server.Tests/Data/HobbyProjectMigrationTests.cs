@@ -56,9 +56,8 @@ public sealed class HobbyProjectMigrationTests
                 ConcurrencyStamp = Guid.NewGuid().ToString("N")
             };
             context.Users.Add(owner);
-            var existingPost = NewPost(owner.Id, "Existing post", DateTime.UtcNow.AddDays(-1));
-            context.Posts.Add(existingPost);
             await context.SaveChangesAsync();
+            var existingPostId = await InsertPostAsync(context, owner.Id, "Existing post", DateTime.UtcNow.AddDays(-1));
 
             await migrator.MigrateAsync(HobbyProjectMigration);
             (await TableExistsAsync(context, "HobbyProjects")).Should().BeTrue();
@@ -66,9 +65,8 @@ public sealed class HobbyProjectMigrationTests
             (await context.Posts.CountAsync()).Should().Be(1);
             (await context.HobbyProjectEntries.CountAsync()).Should().Be(0, "the migration must not backfill existing posts");
 
-            var secondPost = NewPost(owner.Id, "Post 2", DateTime.UtcNow);
-            var thirdPost = NewPost(owner.Id, "Post 3", DateTime.UtcNow);
-            context.Posts.AddRange(secondPost, thirdPost);
+            var secondPostId = await InsertPostAsync(context, owner.Id, "Post 2", DateTime.UtcNow);
+            var thirdPostId = await InsertPostAsync(context, owner.Id, "Post 3", DateTime.UtcNow);
             var firstProject = NewProject(owner.Id, "First project");
             var secondProject = NewProject(owner.Id, "Second project");
             context.HobbyProjects.AddRange(firstProject, secondProject);
@@ -77,7 +75,7 @@ public sealed class HobbyProjectMigrationTests
             context.HobbyProjectEntries.Add(new HobbyProjectEntry
             {
                 ProjectId = firstProject.Id,
-                PostId = existingPost.Id,
+                PostId = existingPostId,
                 LinkedUtc = DateTime.UtcNow
             });
             await context.SaveChangesAsync();
@@ -87,7 +85,7 @@ public sealed class HobbyProjectMigrationTests
                 duplicateContext.HobbyProjectEntries.Add(new HobbyProjectEntry
                 {
                     ProjectId = secondProject.Id,
-                    PostId = existingPost.Id,
+                    PostId = existingPostId,
                     LinkedUtc = DateTime.UtcNow
                 });
                 await FluentActions.Invoking(async () => await duplicateContext.SaveChangesAsync())
@@ -95,11 +93,11 @@ public sealed class HobbyProjectMigrationTests
             }
 
             context.HobbyProjectEntries.AddRange(
-                new HobbyProjectEntry { ProjectId = firstProject.Id, PostId = secondPost.Id, LinkedUtc = DateTime.UtcNow },
-                new HobbyProjectEntry { ProjectId = firstProject.Id, PostId = thirdPost.Id, LinkedUtc = DateTime.UtcNow });
+                new HobbyProjectEntry { ProjectId = firstProject.Id, PostId = secondPostId, LinkedUtc = DateTime.UtcNow },
+                new HobbyProjectEntry { ProjectId = firstProject.Id, PostId = thirdPostId, LinkedUtc = DateTime.UtcNow });
             await context.SaveChangesAsync();
             var showcaseEntries = await context.HobbyProjectEntries
-                .Where(entry => entry.ProjectId == firstProject.Id && entry.PostId != existingPost.Id)
+                .Where(entry => entry.ProjectId == firstProject.Id && entry.PostId != existingPostId)
                 .OrderBy(entry => entry.PostId)
                 .ToListAsync();
             showcaseEntries[0].ShowcaseOrder = 1;
@@ -136,15 +134,15 @@ public sealed class HobbyProjectMigrationTests
             UpdatedUtc = DateTime.UtcNow
         };
 
-    private static Post NewPost(string ownerUserId, string title, DateTime createdUtc) =>
-        new()
-        {
-            CreatedById = ownerUserId,
-            Title = title,
-            Content = "Migration constraint check.",
-            CreatedUtc = createdUtc,
-            UpdatedUtc = createdUtc
-        };
+    // Seed only columns present in both historical schemas under test.
+    private static async Task<int> InsertPostAsync(AppDbContext context, string ownerId, string title, DateTime createdUtc)
+    {
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Posts (CreatedById, Title, Content, CreatedUtc, UpdatedUtc, IsDeleted)
+            VALUES ({ownerId}, {title}, N'Migration constraint check.', {createdUtc}, {createdUtc}, 0)
+            """);
+        return await context.Posts.Where(p => p.Title == title).Select(p => p.Id).SingleAsync();
+    }
 
     private static async Task<bool> TableExistsAsync(AppDbContext context, string tableName)
     {

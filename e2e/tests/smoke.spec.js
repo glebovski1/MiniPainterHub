@@ -1616,6 +1616,32 @@ test("unauthenticated user cannot access create-post form", async ({ page }) => 
   await expect(page.getByTestId("create-post-form")).toHaveCount(0);
 });
 
+for (const withPhoto of [false, true]) {
+  test("feedback and credit survive drafts, publishing and edits " + (withPhoto ? "with a photo" : "as a note"), async ({ page }) => {
+    await loginAsSeedUser(page);
+    await page.goto("/posts/new");
+    await page.locator("#post-title").fill("Lighting study");
+    await page.locator("#post-content").fill("Finishing touches");
+    await page.locator("#post-question").fill("Does the light read?");
+    await page.locator("#post-inspiration").fill("Evening skies");
+    await page.locator("#post-inspiration").blur();
+    await expect(page.getByTestId("create-post-draft-saved")).toBeVisible();
+    await page.reload();
+    await expect(page.locator("#post-question")).toHaveValue("Does the light read?");
+    await expect(page.locator("#post-inspiration")).toHaveValue("Evening skies");
+    if (withPhoto) await page.getByTestId("create-post-images").setInputFiles(SAMPLE_IMAGE_PATH);
+    await page.getByTestId("create-post-submit").click();
+    await expect(page.getByTestId("post-feedback-question")).toContainText("Does the light read?");
+    await expect(page.getByTestId("post-inspiration")).toContainText("Evening skies");
+    await page.getByTestId("post-details-edit").click();
+    await expect(page.locator("#post-question")).toHaveValue("Does the light read?");
+    await page.locator("#post-question").fill("How about the base?");
+    await page.getByTestId("create-post-submit").click();
+    await expect(page.getByTestId("post-feedback-question")).toContainText("How about the base?");
+    await expect(page.getByTestId("post-inspiration")).toContainText("Evening skies");
+  });
+}
+
 test("owner can add a recipe without replacing photos", async ({ page }) => {
   await loginAsSeedUser(page);
   await createPost(page, "recipe", { imagePath: SAMPLE_IMAGE_PATH });

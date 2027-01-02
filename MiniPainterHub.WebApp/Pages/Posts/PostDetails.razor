@@ -112,6 +112,10 @@
                 {
                     <p class="post-story">@post.Content</p>
                 }
+                @if (!string.IsNullOrWhiteSpace(post.InspiredBy))
+                {
+                    <p class="post-credit" data-testid="post-inspiration">Inspired by <strong>@post.InspiredBy</strong></p>
+                }
                 @if (HasPaintRecipe || IsOwnPost)
                 {
                     <section class="post-recipe" data-testid="post-details-recipe">
@@ -208,6 +212,7 @@
 
                 <section id="comments" class="post-comments" data-testid="post-details-comments">
                     <CommentList @ref="_commentList" PostId="@PostId"
+                                 FeedbackQuestion="@post.FeedbackQuestion" AuthorName="@post.AuthorName" IsOwnPost="@IsOwnPost"
                                  ActiveCommentId="@_activeCommentId"
                                  LoadingViewerMarkCommentId="@_markLoadingCommentId"
                                  ViewerMarkErrorCommentId="@_markErrorCommentId"

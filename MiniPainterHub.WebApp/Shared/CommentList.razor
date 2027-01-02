@@ -31,6 +31,13 @@
     </AuthorizeView>
 
     </div>
+    @if (!IsViewerPanel && !string.IsNullOrWhiteSpace(FeedbackQuestion))
+    {
+        <div class="feedback-question" data-testid="post-feedback-question">
+            <strong>@(IsOwnPost ? "You asked for feedback on" : $"{AuthorName} would like feedback on")</strong>
+            <p>@FeedbackQuestion</p>
+        </div>
+    }
     @if (!IsViewerPanel && ChildContent is not null)
     {
         <div data-testid="post-details-comment-composer">
@@ -138,6 +145,9 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    [Parameter] public string? FeedbackQuestion { get; set; }
+    [Parameter] public string? AuthorName { get; set; }
+    [Parameter] public bool IsOwnPost { get; set; }
     [Parameter] public int PostId { get; set; }
     [Parameter] public int? ActiveCommentId { get; set; }
     [Parameter] public int? LoadingViewerMarkCommentId { get; set; }

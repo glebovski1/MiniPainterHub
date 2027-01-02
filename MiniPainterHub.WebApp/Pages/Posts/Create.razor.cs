@@ -63,6 +63,8 @@ public partial class Create
                 Techniques = post.Techniques,
                 Difficulty = post.Difficulty,
                 TimeSpent = post.TimeSpent,
+                FeedbackQuestion = post.FeedbackQuestion,
+                InspiredBy = post.InspiredBy,
                 Tags = post.Tags.Select(tag => tag.Name).ToList()
             };
             _recipeOpen = OpenRecipe;
@@ -210,6 +212,8 @@ public partial class Create
                     Techniques = newPost.Techniques,
                     Difficulty = newPost.Difficulty,
                     TimeSpent = newPost.TimeSpent,
+                    FeedbackQuestion = newPost.FeedbackQuestion,
+                    InspiredBy = newPost.InspiredBy,
                     Tags = newPost.Tags
                 }, DraftOwner);
                 Nav.NavigateTo($"/posts/{original.Id}");
@@ -258,6 +262,8 @@ public partial class Create
         AddStringContentIfNotBlank(content, nameof(newPost.Techniques), newPost.Techniques);
         AddStringContentIfNotBlank(content, nameof(newPost.Difficulty), newPost.Difficulty);
         AddStringContentIfNotBlank(content, nameof(newPost.TimeSpent), newPost.TimeSpent);
+        AddStringContentIfNotBlank(content, nameof(newPost.FeedbackQuestion), newPost.FeedbackQuestion);
+        AddStringContentIfNotBlank(content, nameof(newPost.InspiredBy), newPost.InspiredBy);
         if (newPost.ProjectId.HasValue)
         {
             content.Add(new StringContent(newPost.ProjectId.Value.ToString(CultureInfo.InvariantCulture)), "projectId");
@@ -304,6 +310,8 @@ public partial class Create
             Techniques = draft.Techniques,
             Difficulty = draft.Difficulty,
             TimeSpent = draft.TimeSpent,
+            FeedbackQuestion = draft.FeedbackQuestion,
+            InspiredBy = draft.InspiredBy,
             ProjectId = draft.ProjectId,
             MilestoneLabel = draft.MilestoneLabel
         };
@@ -333,6 +341,8 @@ public partial class Create
             Techniques = newPost.Techniques,
             Difficulty = newPost.Difficulty,
             TimeSpent = newPost.TimeSpent,
+            FeedbackQuestion = newPost.FeedbackQuestion,
+            InspiredBy = newPost.InspiredBy,
             Tags = string.Join(", ", newPost.Tags.Append(tagInput).Where(tag => !string.IsNullOrWhiteSpace(tag))),
             ProjectId = newPost.ProjectId,
             MilestoneLabel = newPost.MilestoneLabel
@@ -375,6 +385,8 @@ public partial class Create
         public string? Techniques { get; set; }
         public string? Difficulty { get; set; }
         public string? TimeSpent { get; set; }
+        public string? FeedbackQuestion { get; set; }
+        public string? InspiredBy { get; set; }
         public string? Tags { get; set; }
         public int? ProjectId { get; set; }
         public string? MilestoneLabel { get; set; }
@@ -387,6 +399,8 @@ public partial class Create
             || !string.IsNullOrWhiteSpace(Techniques)
             || !string.IsNullOrWhiteSpace(Difficulty)
             || !string.IsNullOrWhiteSpace(TimeSpent)
+            || !string.IsNullOrWhiteSpace(FeedbackQuestion)
+            || !string.IsNullOrWhiteSpace(InspiredBy)
             || !string.IsNullOrWhiteSpace(Tags)
             || ProjectId.HasValue
             || !string.IsNullOrWhiteSpace(MilestoneLabel);
