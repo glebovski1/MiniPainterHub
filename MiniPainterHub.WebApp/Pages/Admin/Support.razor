@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject ISupportTicketService SupportTickets
 
-<PageTitle>Admin Support</PageTitle>
+<PageTitle>Support requests | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-support-page">
+<div class="staff content-stack admin-support-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Admin tools</p>
-                <h1 class="page-hero__title">Support queue</h1>
-                <p class="page-hero__description">Read private support requests, reply as the admin team, and close conversations when the user has what they need.</p>
+                <h1>Support requests</h1>
             </div>
 
             <div class="metric-grid">
@@ -71,7 +69,7 @@
             <label class="form-label" for="admin-support-search">Search</label>
             <input id="admin-support-search" class="form-control form-control-sm" data-testid="admin-support-search" placeholder="Subject, message, or user" @bind="_query.Search" />
         </div>
-        <button class="btn btn-primary btn-sm" type="button" data-testid="admin-support-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
+        <button class="btn btn-outline-secondary" type="button" data-testid="admin-support-apply" @onclick="ApplyFiltersAsync" disabled="@_loading">
             @(_loading ? "Loading..." : "Apply")
         </button>
     </section>
@@ -116,19 +114,19 @@
                             @foreach (var ticket in _tickets)
                             {
                                 <tr class="@(ticket.Id == _selectedTicket?.Id ? "is-selected" : string.Empty)" data-testid="admin-support-row">
-                                    <td class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
-                                    <td>
+                                    <td data-label="Updated" class="text-nowrap">@ticket.UpdatedUtc.ToLocalTime().ToString("MMM d, HH:mm")</td>
+                                    <td data-label="Requester">
                                         <div class="admin-support-cell-main">@ticket.RequesterDisplayName</div>
                                         <div class="admin-support-cell-muted">@@@ticket.RequesterUserName</div>
                                     </td>
-                                    <td>
+                                    <td data-label="Request">
                                         <button class="admin-support-select-link" type="button" @onclick="() => SelectTicketAsync(ticket.Id)">
                                             @ticket.Subject
                                         </button>
                                         <div class="admin-support-cell-muted">@FormatCategory(ticket.Category) - @ticket.LatestMessagePreview</div>
                                     </td>
-                                    <td><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
-                                    <td class="text-end">
+                                    <td data-label="Status"><span class="@GetStatusClass(ticket.Status)">@FormatStatus(ticket.Status)</span></td>
+                                    <td data-label="" class="text-end">
                                         <button class="btn btn-outline-secondary btn-sm" type="button" data-testid="admin-support-select" @onclick="() => SelectTicketAsync(ticket.Id)">Inspect</button>
                                     </td>
                                 </tr>

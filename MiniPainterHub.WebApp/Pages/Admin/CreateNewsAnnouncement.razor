@@ -4,13 +4,10 @@
 @inject INewsAnnouncementService NewsService
 @inject NavigationManager Nav
 
-<PageTitle>Write announcement</PageTitle>
+<PageTitle>Write an announcement | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack">
-    <PageHero Eyebrow="Admin"
-              Title="Write announcement"
-              Description="Publish a site update, release note, challenge notice, or featured guide roundup."
-              FrameName="Announcement Composer Header" />
+<div class="staff announcement content-stack">
+    <h1>Write an announcement</h1>
 
     <section class="surface-card">
         <EditForm Model="@_announcement" OnValidSubmit="HandleSubmitAsync" data-testid="news-create-form" class="form-grid">

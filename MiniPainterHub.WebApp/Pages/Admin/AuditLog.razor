@@ -2,15 +2,13 @@
 @attribute [Authorize(Roles = "Moderator,Admin")]
 @inject Services.Interfaces.IModerationService ModerationService
 
-<PageTitle>Audit Log</PageTitle>
+<PageTitle>Audit log | Roll &amp; Paint</PageTitle>
 
-<div class="page-shell content-stack admin-tools-page">
+<div class="staff content-stack admin-tools-page">
     <section class="page-hero admin-tools-hero">
         <div class="content-stack">
             <div>
-                <p class="page-hero__eyebrow">Activity history</p>
-                <h1 class="page-hero__title">Audit log</h1>
-                <p class="page-hero__description">Trace moderator and admin actions across posts, comments, and users with clearer filters and a more readable history table.</p>
+                <h1>Audit log</h1>
             </div>
 
             <div class="metric-grid">
@@ -64,7 +62,7 @@
             </div>
             <div class="admin-filter-strip__actions">
             <button class="btn btn-primary btn-sm" type="button" data-testid="audit-apply-filters" @onclick="ApplyFiltersAsync" disabled="@_loading">
-                @(_loading ? "Loading..." : "Apply filters")
+                @(_loading ? "Loading..." : "Apply")
             </button>
             </div>
     </section>
@@ -88,7 +86,6 @@
         <section class="admin-table-panel">
             <div class="surface-card__header">
                 <div>
-                    <p class="section-label">History</p>
                     <h2 class="surface-card__title">Moderation activity</h2>
                     <p class="surface-card__subtitle">A readable log of who acted, what changed, and why.</p>
                 </div>
@@ -123,12 +120,12 @@
                             @foreach (var item in _items)
                             {
                                 <tr data-testid="audit-row">
-                                    <td>@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
-                                    <td>@item.ActorUserId</td>
-                                    <td>@item.ActorRole</td>
-                                    <td>@item.ActionType</td>
-                                    <td>@item.TargetType/@item.TargetId</td>
-                                    <td>@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
+                                    <td data-label="Created (UTC)">@item.CreatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td data-label="Actor">@item.ActorUserId</td>
+                                    <td data-label="Role">@item.ActorRole</td>
+                                    <td data-label="Action">@item.ActionType</td>
+                                    <td data-label="Target">@item.TargetType/@item.TargetId</td>
+                                    <td data-label="Reason">@(string.IsNullOrWhiteSpace(item.Reason) ? "-" : item.Reason)</td>
                                 </tr>
                             }
                         }
